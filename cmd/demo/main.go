@@ -129,6 +129,7 @@ func write(ctx context.Context, path string, page templ.Component) {
 		`href="/ui/`, `href="`+*base+`/ui/`,
 		`action="/ui/`, `action="`+*base+`/ui/`,
 		"</body>", script+"</body>",
+		">headscale-aio</a>", `>headscale-aio <span class="badge" data-variant="secondary">DEMO</span></a>`,
 	).Replace(b.String())
 
 	file := filepath.Join(*out, path, "index.html")
