@@ -329,6 +329,8 @@ templ editor(title, hint, data string) {
 		.ace-basecoat .ace_constant { color: #fcd34d; }
 	</style>
 	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous"></script>
+	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js" integrity="sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs" crossorigin="anonymous"></script>
+	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js" integrity="sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o" crossorigin="anonymous"></script>
 	<script>
 		const el = document.querySelector('.editor');
 		const editor = ace.edit(el, {
@@ -344,6 +346,7 @@ templ editor(title, hint, data string) {
 		editor.renderer.setPadding(0);
 		editor.renderer.setScrollMargin(8, 8);
 		editor.commands.bindKey('Ctrl-S|Cmd-S', () => el.closest('form').requestSubmit());
+		editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
 	</script>
 }
 
