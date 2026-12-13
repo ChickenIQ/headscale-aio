@@ -1,10 +1,21 @@
 package accounts
 
-import (
-	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
+import "context"
+
+type Account struct {
+	UserID string `gorm:"primaryKey"`
+	Name   string
+	Hash   string
+	Role   Role
+}
+
+type Role string
+
+const (
+	None   Role = "none"
+	Viewer Role = "viewer"
+	Member Role = "member"
+	Admin  Role = "admin"
 )
 
 type ctxKey struct{}
@@ -16,27 +27,4 @@ func WithAccount(ctx context.Context, a Account) context.Context {
 func FromContext(ctx context.Context) Account {
 	a, _ := ctx.Value(ctxKey{}).(Account)
 	return a
-}
-
-func (s *Store) Login(token string) (Account, bool) {
-	return s.FromHash(hash(token))
-}
-
-func (s *Store) FromHash(hash string) (Account, bool) {
-	return find(s.db, "hash = ?", hash)
-}
-
-func (s *Store) NewToken(userID string) (string, string, error) {
-	token := newToken()
-	h := hash(token)
-	return token, h, update(s.db, userID, "hash", h)
-}
-
-func newToken() string {
-	return rand.Text() + rand.Text()
-}
-
-func hash(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
 }

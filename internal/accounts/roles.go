@@ -1,28 +1,6 @@
 package accounts
 
-import (
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
-	"gorm.io/gorm"
-)
-
-func (s *Store) SetRole(userID string, role Role) error {
-	if !role.isValid() {
-		return errUnknownRole
-	}
-
-	return s.db.Transaction(func(tx *gorm.DB) error {
-		if role != Admin && isLastAdmin(tx, userID) {
-			return errLastAdmin
-		}
-
-		return update(tx, userID, "role", role)
-	})
-}
-
-func (s *Store) HasAdmin() bool {
-	_, ok := find(s.db, "role = ?", Admin)
-	return ok
-}
+import api "github.com/juanfont/headscale/gen/client/headscale/v0"
 
 func (a Account) IsAdmin() bool {
 	return a.Role == Admin
@@ -38,7 +16,11 @@ func (a Account) CanManage(owner api.UserOrTags) bool {
 }
 
 func (r Role) AtLeast(min Role) bool {
-	return min.isValid() && r.rank() >= min.rank()
+	return min.IsValid() && r.rank() >= min.rank()
+}
+
+func (r Role) IsValid() bool {
+	return r.rank() > 0
 }
 
 func (r Role) rank() int {
@@ -52,13 +34,4 @@ func (r Role) rank() int {
 	}
 
 	return 0
-}
-
-func (r Role) isValid() bool {
-	return r.rank() > 0
-}
-
-func isLastAdmin(db *gorm.DB, userID string) bool {
-	_, other := find(db, "role = ? AND user_id <> ?", Admin, userID)
-	return !other
 }

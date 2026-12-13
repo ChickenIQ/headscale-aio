@@ -1,4 +1,4 @@
-package accounts
+package store
 
 import (
 	"errors"
@@ -13,23 +13,7 @@ var (
 	errUnknownRole = errors.New("unknown role")
 )
 
-type Account struct {
-	UserID string `gorm:"primaryKey"`
-	Name   string
-	Hash   string
-	Role   Role
-}
-
 type Store struct {
 	db *gorm.DB
 	hs *hs.Headscale
 }
-
-type Role string
-
-const (
-	None   Role = "none"
-	Viewer Role = "viewer"
-	Member Role = "member"
-	Admin  Role = "admin"
-)

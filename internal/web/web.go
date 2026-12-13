@@ -12,20 +12,21 @@ import (
 	"github.com/alexedwards/scs/v2"
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	"gorm.io/gorm"
 )
 
-func New(ctx context.Context, h *hs.Headscale, ac *accounts.Store, db *gorm.DB, restart func()) (*http.ServeMux, error) {
-	store, err := gormstore.New(db)
+func New(ctx context.Context, h *hs.Headscale, ac *store.Store, db *gorm.DB, restart func()) (*http.ServeMux, error) {
+	sessions, err := gormstore.New(db)
 	if err != nil {
 		return nil, err
 	}
-	context.AfterFunc(ctx, store.StopCleanup)
+	context.AfterFunc(ctx, sessions.StopCleanup)
 
 	sm := scs.New()
 	sm.Lifetime = 30 * 24 * time.Hour
 	sm.Cookie.Path = "/ui"
-	sm.Store = store
+	sm.Store = sessions
 
 	s := &server{sm: sm, ac: ac, hs: h, restart: restart}
 	if !ac.HasAdmin() {

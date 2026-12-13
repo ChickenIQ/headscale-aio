@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	"github.com/chickeniq/headscale-aio/internal/web"
 	"github.com/glebarez/sqlite"
 	"golang.org/x/sync/errgroup"
@@ -105,7 +105,7 @@ func serve(ctx context.Context, cfgPath string, db *gorm.DB, ui *atomic.Pointer[
 		return err
 	}
 
-	ac, err := accounts.New(db, hc)
+	ac, err := store.New(db, hc)
 	if err != nil {
 		return err
 	}
