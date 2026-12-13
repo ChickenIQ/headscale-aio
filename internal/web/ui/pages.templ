@@ -1,0 +1,386 @@
+package ui
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/chickeniq/headscale-aio/internal/accounts"
+	"github.com/dustin/go-humanize"
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+)
+
+templ Login() {
+	@layout("Log in", "") {
+		<form method="post" class="mx-auto mt-[20vh] max-w-sm">
+			@card("Log in to headscale-aio", "Use the token you were given.") {
+				<input class="input" type="password" name="token" placeholder="Token" autofocus/>
+				<button class="btn">Log in</button>
+			}
+		</form>
+	}
+}
+
+templ Setup(serverURL string) {
+	@layout("Set up", "") {
+		<form method="post" class="mx-auto mt-[20vh] max-w-sm">
+			@card("Set up headscale-aio", "Create the first admin.") {
+				@field("Email", "name", "admin@example.com")
+				<div class="field">
+					<label for="server_url">Server URL</label>
+					<input id="server_url" class="input" name="server_url" value={ serverURL } placeholder="https://headscale.example.com"/>
+				</div>
+				<script>document.getElementById('server_url').value ||= location.origin</script>
+				<button class="btn">Create admin</button>
+			}
+		</form>
+	}
+}
+
+templ Register(users []accounts.Account) {
+	@layout("Add device", "/ui/nodes") {
+		{{ a := accounts.FromContext(ctx) }}
+		<form method="post" class="mx-auto mt-[15vh] max-w-sm">
+			@card("Add this device?", "It joins the tailnet.") {
+				if a.IsAdmin() {
+					@userSelect(users, a.UserID)
+				}
+				<button class="btn">Add device</button>
+			}
+		</form>
+	}
+}
+
+templ Nodes(nodes []api.Node, serverURL string) {
+	@layout("Nodes", "/ui/nodes") {
+		@heading("Nodes", "Devices in the tailnet.") {
+			if accounts.FromContext(ctx).Role.AtLeast(accounts.Member) {
+				<button type="button" class="btn" data-variant="primary" commandfor="add-node" command="show-modal">Add node</button>
+				<dialog id="add-node" class="dialog text-start whitespace-normal" closedby="any">
+					<div>
+						<header>
+							<h2>Add a node</h2>
+							<p>Run this on the device, then open the link it prints.</p>
+						</header>
+						<section>
+							@copyField("tailscale up --login-server " + serverURL)
+						</section>
+						<footer class="sm:justify-between">
+							<a href="/ui/keys" class="btn" data-variant="outline">Use a key instead</a>
+							<button type="button" class="btn" data-variant="outline" commandfor="add-node" command="close">Close</button>
+						</footer>
+					</div>
+				</dialog>
+			}
+		}
+		@table("Name", "Owner", "Last seen", "Status") {
+			for _, n := range nodes {
+				<tr class="relative">
+					<td>
+						<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
+						<div class="font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
+					</td>
+					<td>{ owner(n.Owner) }</td>
+					<td class="text-muted-foreground">{ ago(n.LastSeen) }</td>
+					<td>
+						@statusDot(status(n))
+					</td>
+				</tr>
+			}
+		}
+	}
+}
+
+templ Node(n *api.Node) {
+	@layout(n.Name, "/ui/nodes") {
+		{{ a := accounts.FromContext(ctx) }}
+		@heading(n.Name, n.Fqdn) {
+			@statusDot(status(*n))
+			if a.CanManage(n.Owner) {
+				@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire") {
+					It is logged out until it logs in again.
+				}
+				@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete") {
+					This cannot be undone.
+				}
+			}
+		}
+		<div class="grid max-w-3xl gap-6">
+			@card("Details", "") {
+				<dl class="grid gap-3 sm:grid-cols-[10rem_1fr] [&_dt]:text-muted-foreground">
+					<dt>Owner</dt>
+					<dd>{ owner(n.Owner) }</dd>
+					<dt>Addresses</dt>
+					<dd class="font-mono text-xs">{ strings.Join(n.Addresses, ", ") }</dd>
+					<dt>Hostname</dt>
+					<dd>{ n.Hostname }</dd>
+					<dt>OS</dt>
+					<dd>{ n.Os } { n.ClientVersion }</dd>
+					<dt>Routes</dt>
+					<dd class="font-mono text-xs">{ strings.Join(n.EnabledRoutes, ", ") }</dd>
+					<dt>Last seen</dt>
+					<dd>{ ago(n.LastSeen) }</dd>
+					<dt>Key expires</dt>
+					<dd>{ ago(n.Expiry) }</dd>
+					<dt>Created</dt>
+					<dd>{ humanize.Time(n.Created) }</dd>
+				</dl>
+			}
+			if a.CanManage(n.Owner) {
+				@card("Name", "The name in the tailnet's DNS.") {
+					@inlineForm("/ui/nodes/"+n.Id+"/rename", "name", n.Name, "Rename")
+				}
+				@card("Key expiry", "Whether the node has to log in again from time to time.") {
+					<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" }>
+						if n.Expiry.IsNull() {
+							<button class="btn" data-variant="outline" name="expiry" value="on">Turn on</button>
+						} else {
+							<button class="btn" data-variant="outline" name="expiry" value="off">Turn off</button>
+						}
+					</form>
+				}
+			}
+			if a.IsAdmin() {
+				@card("Tags", "Tagged nodes belong to their tags, like tag:server, instead of a user.") {
+					@inlineForm("/ui/nodes/"+n.Id+"/tags", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "Save")
+				}
+				if len(n.AdvertisedRoutes) > 0 {
+					@card("Routes", "Approve the routes the node offers.") {
+						<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } class="grid gap-3">
+							for _, r := range n.AdvertisedRoutes {
+								<label class="label font-mono text-xs">
+									<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
+									{ r }
+								</label>
+							}
+							<button class="btn w-fit" data-variant="secondary">Save</button>
+						</form>
+					}
+				}
+			}
+		</div>
+	}
+}
+
+templ dot(s string) {
+	<span class="size-2 shrink-0 rounded-full bg-muted-foreground/50 data-[s=online]:bg-emerald-500 data-[s=valid]:bg-emerald-500 data-[s=expired]:bg-destructive data-[s=revoked]:bg-destructive" data-s={ s }></span>
+}
+
+templ statusDot(s string) {
+	<span class="inline-flex items-center gap-2 capitalize">
+		@dot(s)
+		{ s }
+	</span>
+}
+
+templ Keys(keys []api.AuthKey, users []accounts.Account) {
+	@layout("Keys", "/ui/keys") {
+		{{ a := accounts.FromContext(ctx) }}
+		@heading("Keys", "Auth keys let devices join without logging in.") {
+			if a.Role.AtLeast(accounts.Member) {
+				@dialog("Create key", "primary", "Create a key", "/ui/keys") {
+					@field("Description", "description", "What the key is for")
+					if a.IsAdmin() {
+						@userSelect(users, a.UserID)
+						@field("Tags, to give the devices to instead of the user", "tags", "tag:server, tag:web")
+					}
+					@field("Expires in days, 0 for never", "days", "1")
+					<label class="label">
+						<input type="checkbox" class="input" name="reusable" value="1"/>
+						Reusable: more than one device can join with it
+					</label>
+					<label class="label">
+						<input type="checkbox" class="input" name="ephemeral" value="1"/>
+						Ephemeral: devices are removed when they go offline
+					</label>
+				}
+			}
+		}
+		@table("Key", "Owner", "Expires", "Description", "") {
+			for _, k := range keys {
+				<tr>
+					<td>
+						<div class="flex items-center gap-3">
+							@dot(string(k.State))
+							<div>
+								<div class="font-mono">{ k.Prefix }</div>
+								<div class="mt-1 flex gap-1">
+									if k.Reusable {
+										<span class="badge" data-variant="outline">Reusable</span>
+									} else {
+										<span class="badge" data-variant="outline">Single use</span>
+									}
+									if k.Ephemeral {
+										<span class="badge" data-variant="outline">Ephemeral</span>
+									}
+								</div>
+							</div>
+						</div>
+					</td>
+					<td>{ owner(k.Owner) }</td>
+					<td class="text-muted-foreground">
+						if k.State == api.AuthKeyStateUsed || k.State == api.AuthKeyStateRevoked {
+							<span class="capitalize">{ string(k.State) }</span>
+						} else {
+							{ ago(k.Expiry) }
+						}
+					</td>
+					<td class="truncate text-muted-foreground">{ k.Description }</td>
+					<td class="text-right">
+						if a.CanManage(k.Owner) && k.State != api.AuthKeyStateRevoked {
+							@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/keys/"+k.Id+"/revoke") {
+								Nodes that joined with it stay.
+							}
+						}
+					</td>
+				</tr>
+			}
+		}
+	}
+}
+
+templ Users(users []accounts.Account) {
+	@layout("Users", "/ui/users") {
+		{{ admin := accounts.FromContext(ctx).IsAdmin() }}
+		@heading("Users", "People who can log in. Each is a headscale user.") {
+			if admin {
+				@dialog("Add user", "primary", "Add a user", "/ui/users") {
+					@field("Email", "name", "user@example.com")
+					<div class="field">
+						<label for="role">Role</label>
+						@roleSelect(accounts.Member)
+					</div>
+				}
+			}
+		}
+		@table("Email", "Role") {
+			for _, u := range users {
+				<tr class="relative">
+					<td>
+						if admin {
+							<a href={ "/ui/users/" + u.UserID } class="font-medium after:absolute after:inset-0">{ u.Name }</a>
+						} else {
+							<span class="font-medium">{ u.Name }</span>
+						}
+					</td>
+					<td class="capitalize">{ string(u.Role) }</td>
+				</tr>
+			}
+		}
+	}
+}
+
+templ User(u accounts.Account) {
+	@layout(u.Name, "/ui/users") {
+		@heading(u.Name, "Everyone sees all nodes. Viewers see their keys, members manage their nodes and keys, admins manage everything.") {
+			@dialog("New token", "outline", "Make a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token") {
+				They are logged out until they use it.
+			}
+			@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete") {
+				Their nodes are deleted too. This cannot be undone.
+			}
+		}
+		<div class="grid max-w-3xl gap-6">
+			@card("Email", "Also the headscale user's name, used in the policy.") {
+				@inlineForm("/ui/users/"+u.UserID+"/rename", "name", u.Name, "Rename")
+			}
+			@card("Role", "") {
+				<form method="post" action={ "/ui/users/" + u.UserID + "/role" } class="flex gap-2">
+					@roleSelect(u.Role)
+					<button class="btn" data-variant="secondary">Save</button>
+				</form>
+			}
+		</div>
+	}
+}
+
+templ Policy(data string) {
+	@layout("Policy", "/ui/policy") {
+		@editor("Policy", "The access control policy, in HuJSON. It applies as soon as it is saved.", data)
+	}
+}
+
+templ Config(data string) {
+	@layout("Config", "/ui/config") {
+		@editor("Config", "headscale's config file, in HuJSON. Saving restarts headscale.", data)
+	}
+}
+
+templ editor(title, hint, data string) {
+	<form method="post" onsubmit="this.data.value = ace.edit(this.querySelector('.editor')).getValue()">
+		@heading(title, hint) {
+			<button class="btn">Save</button>
+		}
+		<div class="editor h-[calc(100vh-15rem)] rounded-xl border"></div>
+		<textarea name="data" hidden>{ data }</textarea>
+	</form>
+	<style>
+		.ace-basecoat, .ace-basecoat .ace_gutter { background: var(--card); color: var(--muted-foreground); }
+		.ace-basecoat { color: var(--foreground); line-height: 1.6; }
+		.ace-basecoat.ace_focus .ace_gutter-active-line { background: color-mix(in oklab, var(--accent) 60%, transparent); }
+		.ace-basecoat .ace_selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
+		.ace-basecoat .ace_cursor { color: var(--foreground); }
+		.ace-basecoat .ace_hidden-cursors .ace_cursor { opacity: 0; }
+		.ace-basecoat .ace_bracket { border: 1px solid var(--border); }
+		.ace-basecoat .ace_fold { background: var(--accent); border: none; border-radius: 4px; color: var(--muted-foreground); height: auto; margin: 0; vertical-align: baseline; line-height: inherit; pointer-events: none; }
+		.ace-basecoat .ace_indent-guide { background: none; box-shadow: inset -1px 0 var(--border); }
+		.ace-basecoat :is(.ace_comment, .ace_paren, .ace_punctuation, .ace_keyword) { color: var(--muted-foreground); }
+		.ace-basecoat :is(.ace_variable, .ace_meta.ace_tag) { color: var(--chart-1); }
+		.ace-basecoat .ace_string { color: #86efac; }
+		.ace-basecoat .ace_constant { color: #fcd34d; }
+	</style>
+	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous"></script>
+	<script>
+		const el = document.querySelector('.editor');
+		const editor = ace.edit(el, {
+			value: el.closest('form').data.value,
+			mode: 'ace/mode/json5',
+			theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
+			fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+			fontSize: 14,
+			tabSize: 2,
+			highlightActiveLine: false,
+			showPrintMargin: false,
+		});
+		editor.renderer.setPadding(0);
+		editor.renderer.setScrollMargin(8, 8);
+		editor.commands.bindKey('Ctrl-S|Cmd-S', () => el.closest('form').requestSubmit());
+	</script>
+}
+
+templ Restarting() {
+	@layout("Restarting", "/ui/config") {
+		<p class="mt-[30vh] animate-pulse text-center text-muted-foreground">Config saved, restarting headscale…</p>
+		<script>
+			history.replaceState(null, '', '/ui/config')
+			const poll = () => fetch('/ui/login').then(() => location.assign('/ui/config'), () => setTimeout(poll, 1000));
+			setTimeout(poll, 2000);
+		</script>
+	}
+}
+
+templ Error(msg string) {
+	@layout("Error", "") {
+		@heading("Something went wrong", msg)
+	}
+}
+
+templ userSelect(users []accounts.Account, selected string) {
+	<div class="field">
+		<label for="user">User</label>
+		@dropdown("user", selected) {
+			for _, u := range users {
+				@option(u.UserID, u.Name, u.UserID == selected)
+			}
+		}
+	</div>
+}
+
+templ roleSelect(selected accounts.Role) {
+	<div class="w-full capitalize [&_button]:capitalize">
+		@dropdown("role", string(selected)) {
+			for _, r := range []accounts.Role{accounts.Viewer, accounts.Member, accounts.Admin} {
+				@option(string(r), string(r), r == selected)
+			}
+		}
+	</div>
+}

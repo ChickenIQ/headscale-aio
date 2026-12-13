@@ -1,0 +1,128 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/alexedwards/scs/gormstore"
+	"github.com/alexedwards/scs/v2"
+	"github.com/chickeniq/headscale-aio/internal/accounts"
+	"github.com/chickeniq/headscale-aio/internal/hs"
+	"gorm.io/gorm"
+)
+
+func New(ctx context.Context, h *hs.Headscale, ac *accounts.Store, db *gorm.DB, restart func()) (*http.ServeMux, error) {
+	store, err := gormstore.New(db)
+	if err != nil {
+		return nil, err
+	}
+	context.AfterFunc(ctx, store.StopCleanup)
+
+	sm := scs.New()
+	sm.Lifetime = 30 * 24 * time.Hour
+	sm.Cookie.Path = "/ui"
+	sm.Store = store
+
+	s := &server{sm: sm, ac: ac, hs: h, restart: restart}
+	if !ac.HasAdmin() {
+		log.Printf("no admin yet, log in with setup token %s", setupToken)
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle("/", h.HTTPHandler())
+	mux.Handle("GET /{$}", http.RedirectHandler("/ui/nodes", http.StatusFound))
+	mux.Handle("GET /ui/", http.RedirectHandler("/ui/nodes", http.StatusFound))
+
+	mux.HandleFunc("GET /register/{id}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/ui/register/"+r.PathValue("id"), http.StatusFound)
+	})
+
+	public := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.None, fn)) }
+	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Viewer, fn)) }
+	member := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Member, fn)) }
+	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Admin, fn)) }
+
+	public("GET /ui/login", s.loginPage)
+	public("POST /ui/login", s.login)
+	public("GET /ui/setup", s.setupPage)
+	public("POST /ui/setup", s.setup)
+
+	viewer("POST /ui/logout", s.logout)
+	viewer("GET /ui/keys", s.keysPage)
+	viewer("GET /ui/users", s.usersPage)
+	viewer("GET /ui/nodes", s.nodesPage)
+	viewer("GET /ui/nodes/{id}", s.nodePage)
+
+	member("GET /ui/register/{id}", s.registerPage)
+	member("POST /ui/register/{id}", s.registerNode)
+
+	member("POST /ui/keys", s.createKey)
+	member("POST /ui/keys/{id}/revoke", s.revokeKey)
+
+	member("POST /ui/nodes/{id}/rename", s.requireNodeManager(s.renameNode))
+	member("POST /ui/nodes/{id}/expire", s.requireNodeManager(s.expireNode))
+	member("POST /ui/nodes/{id}/delete", s.requireNodeManager(s.deleteNode))
+	member("POST /ui/nodes/{id}/expiry", s.requireNodeManager(s.setNodeExpiry))
+
+	admin("POST /ui/nodes/{id}/tags", s.setNodeTags)
+	admin("POST /ui/nodes/{id}/routes", s.setNodeRoutes)
+
+	admin("GET /ui/users/{id}", s.userPage)
+	admin("POST /ui/users", s.createUser)
+	admin("POST /ui/users/{id}/token", s.newToken)
+	admin("POST /ui/users/{id}/role", s.setUserRole)
+	admin("POST /ui/users/{id}/rename", s.renameUser)
+	admin("POST /ui/users/{id}/delete", s.deleteUser)
+
+	admin("GET /ui/policy", s.policyPage)
+	admin("POST /ui/policy", s.savePolicy)
+
+	admin("GET /ui/config", s.configPage)
+	admin("POST /ui/config", s.saveConfig)
+
+	return mux, nil
+}
+
+func Serve(ctx context.Context, addr string, h http.Handler) error {
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
+
+	done := make(chan error, 1)
+	context.AfterFunc(ctx, func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		done <- srv.Shutdown(shutdownCtx)
+	})
+
+	log.Printf("listening on http://%s", addr)
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+
+	return <-done
+}
+
+func (s *server) fetchAccounts(r *http.Request) ([]accounts.Account, error) {
+	if !currentAccount(r).IsAdmin() {
+		return nil, nil
+	}
+
+	return s.ac.FetchAccounts()
+}
+
+func selectedUserID(r *http.Request) string {
+	a := currentAccount(r)
+	if !a.IsAdmin() {
+		return a.UserID
+	}
+
+	return r.FormValue("user")
+}
+
+func splitTags(s string) []string {
+	return strings.Fields(strings.ReplaceAll(s, ",", " "))
+}

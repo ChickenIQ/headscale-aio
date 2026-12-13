@@ -1,0 +1,57 @@
+package hs
+
+import (
+	"cmp"
+	"context"
+	"time"
+
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/oapi-codegen/nullable"
+)
+
+func (h *Headscale) FetchNodes(ctx context.Context) ([]api.Node, error) {
+	return h.Client.ListNodesAll(ctx, &api.ListNodesParams{PageSize: new(pageSize)})
+}
+
+func (h *Headscale) FetchNode(ctx context.Context, id string) (*api.Node, error) {
+	return Value(h.Client.GetNodeWithResponse(ctx, id))
+}
+
+func (h *Headscale) RegisterNode(ctx context.Context, authID, userID string) (*api.Node, error) {
+	return Value(h.Client.RegisterAuthRequestWithResponse(ctx, authID, api.RegisterAuthRequestBody{UserId: userID}))
+}
+
+func (h *Headscale) RenameNode(ctx context.Context, id, name string) error {
+	return h.updateNode(ctx, id, api.UpdateNodeBody{Name: &name})
+}
+
+func (h *Headscale) ExpireNode(ctx context.Context, id string) error {
+	return Err(h.Client.ExpireNodeWithResponse(ctx, id, nil))
+}
+
+func (h *Headscale) SetNodeExpiry(ctx context.Context, id string, expires bool) error {
+	if !expires {
+		return h.updateNode(ctx, id, api.UpdateNodeBody{Expiry: nullable.NewNullNullable[string]()})
+	}
+
+	expiry := time.Now().Add(cmp.Or(h.Config.Node.Expiry, defaultNodeExpiry)).Format(time.RFC3339)
+	return h.updateNode(ctx, id, api.UpdateNodeBody{Expiry: nullable.NewNullableWithValue(expiry)})
+}
+
+func (h *Headscale) SetNodeTags(ctx context.Context, id string, tags []string) error {
+	return Err(h.Client.SetNodeTagsWithResponse(ctx, id, nil, api.SetNodeTagsBody{Tags: tags}))
+}
+
+func (h *Headscale) SetNodeRoutes(ctx context.Context, id string, routes []string) error {
+	routes = append([]string{}, routes...)
+
+	return Err(h.Client.SetNodeRoutesWithResponse(ctx, id, nil, api.SetNodeRoutesBody{Routes: routes}))
+}
+
+func (h *Headscale) DeleteNode(ctx context.Context, id string) error {
+	return Empty(h.Client.DeleteNodeWithResponse(ctx, id, nil))
+}
+
+func (h *Headscale) updateNode(ctx context.Context, id string, body api.UpdateNodeBody) error {
+	return Err(h.Client.UpdateNodeWithResponse(ctx, id, nil, body))
+}
