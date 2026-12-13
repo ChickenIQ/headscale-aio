@@ -1,0 +1,15 @@
+[build]
+  image = "ghcr.io/chickeniq/headscale-aio:latest"
+
+[http_service]
+  auto_stop_machines = "off"
+  min_machines_running = 1
+  internal_port = 8080
+  force_https = true
+
+[mounts]
+  source = "data"
+  destination = "/var/lib/headscale"
+
+[[vm]]
+  memory = "256mb"
