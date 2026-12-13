@@ -8,7 +8,7 @@ The goal is a simple and functional web UI for headscale with close to 1-click d
 
 It runs basically anywhere, so pick your favorite runtime and deploy.
 
-Prebuilt container images are available for amd64 and arm64.
+Prebuilt binaries and container images for amd64 and arm64 are published with every [release](https://github.com/ChickenIQ/headscale-aio/releases). Use the `main` image tag for unstable builds.
 
 The setup token is printed in the logs, use it for the initial login.
 
