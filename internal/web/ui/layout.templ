@@ -39,6 +39,7 @@ templ layout(title, section string) {
 				}
 				@layer base {
 					*, ::before, ::after { border-color: var(--border); }
+					::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
 				}
 				@layer components {
 					.dialog > * > header > h2 { @apply text-base; }
