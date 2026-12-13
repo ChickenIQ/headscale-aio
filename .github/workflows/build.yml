@@ -4,15 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ["v*"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
+  TAG: "${{ github.ref_type == 'tag' && github.ref_name || 'main' }}"
   REGISTRY: ghcr.io/${{ github.repository_owner }}
   NAME: "${{ github.event.repository.name }}"
-  TAG: "latest"
 
 jobs:
   build:
@@ -70,3 +71,10 @@ jobs:
             "${{ steps.vars.outputs.image }}" \
             "${{ steps.vars.outputs.image }}-amd64" \
             "${{ steps.vars.outputs.image }}-arm64"
+
+      - name: Tag latest
+        if: github.ref_type == 'tag'
+        run: |
+          docker buildx imagetools create -t \
+            "${REGISTRY,,}/${NAME,,}:latest" \
+            "${{ steps.vars.outputs.image }}"
