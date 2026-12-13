@@ -9,7 +9,7 @@
       build =
         pkg:
         pkgs.buildGoModule {
-          vendorHash = "sha256-GRTLhQBS+1jlH99IgXPjkGTjaVAr2dr74VHObnnI6sg=";
+          vendorHash = "sha256-EuE5leKPCZP/LSK+1TLWR9GrUGcPQU1lsXImBeydPso=";
           nativeBuildInputs = genTools;
           preBuild = "templ generate";
           subPackages = [ "cmd/${pkg}" ];
