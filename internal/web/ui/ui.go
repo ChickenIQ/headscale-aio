@@ -27,9 +27,13 @@ type Message struct {
 
 type messagesKey struct{}
 
-func WithMessages(ctx context.Context, messages ...Message) context.Context {
-	existing, _ := ctx.Value(messagesKey{}).([]Message)
-	return context.WithValue(ctx, messagesKey{}, slices.Concat(existing, messages))
+func WithMessages(ctx context.Context, m ...Message) context.Context {
+	return context.WithValue(ctx, messagesKey{}, slices.Concat(messages(ctx), m))
+}
+
+func messages(ctx context.Context) []Message {
+	m, _ := ctx.Value(messagesKey{}).([]Message)
+	return m
 }
 
 func owner(o api.UserOrTags) string {

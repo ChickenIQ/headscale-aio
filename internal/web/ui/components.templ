@@ -4,12 +4,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/chickeniq/headscale-aio/internal/accounts"
 )
 
 templ heading(title, desc string) {
 	<div class="mb-6 flex items-center justify-between gap-4">
 		<div class="min-w-0">
-			<h1 class="text-2xl font-semibold wrap-break-word">
+			<h1 class="text-2xl font-semibold wrap-break-word max-sm:text-xl">
 				if name, domain, ok := strings.Cut(title, "@"); ok {
 					{ name + "@" }<wbr/>{ domain }
 				} else {
@@ -38,6 +40,14 @@ templ card(title, desc string) {
 			{ children... }
 		</section>
 	</div>
+}
+
+templ formCard(title, desc string) {
+	<form method="post" class="mx-auto mt-[20vh] max-w-sm">
+		@card(title, desc) {
+			{ children... }
+		}
+	</form>
 }
 
 templ table(headers ...string) {
@@ -69,7 +79,12 @@ templ dialog(label, variant, title, action string) {
 			</section>
 			<footer>
 				<button type="button" class="btn" data-variant="outline" commandfor={ action } command="close">Cancel</button>
-				<button class="btn">{ label }</button>
+				<button
+					class="btn"
+					if variant == "destructive" {
+						data-variant="destructive"
+					}
+				>{ label }</button>
 			</footer>
 		</form>
 	</dialog>
@@ -140,4 +155,36 @@ templ dropdown(name, selected string) {
 
 templ option(value, label string, selected bool) {
 	<div role="option" data-value={ value } aria-selected={ strconv.FormatBool(selected) }>{ label }</div>
+}
+
+templ dot(s string) {
+	<span class="size-2 shrink-0 rounded-full bg-muted-foreground/50 data-[s=online]:bg-emerald-500 data-[s=valid]:bg-emerald-500 data-[s=expired]:bg-destructive data-[s=revoked]:bg-destructive" data-s={ s }></span>
+}
+
+templ statusDot(s string) {
+	<span class="inline-flex items-center gap-2 capitalize">
+		@dot(s)
+		{ s }
+	</span>
+}
+
+templ userSelect(users []accounts.Account, selected string) {
+	<div class="field">
+		<label for="user">User</label>
+		@dropdown("user", selected) {
+			for _, u := range users {
+				@option(u.UserID, u.Name, u.UserID == selected)
+			}
+		}
+	</div>
+}
+
+templ roleSelect(selected accounts.Role) {
+	<div class="w-full capitalize [&_button]:capitalize">
+		@dropdown("role", string(selected)) {
+			for _, r := range []accounts.Role{accounts.Admin, accounts.Member, accounts.Viewer} {
+				@option(string(r), string(r), r == selected)
+			}
+		}
+	</div>
 }

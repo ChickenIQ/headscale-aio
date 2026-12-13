@@ -11,42 +11,36 @@ import (
 
 templ Login() {
 	@layout("Log in", "") {
-		<form method="post" class="mx-auto mt-[20vh] max-w-sm">
-			@card("Log in to headscale-aio", "Use the token you were given.") {
-				<input class="input" type="password" name="token" placeholder="Token" autofocus/>
-				<button class="btn">Log in</button>
-			}
-		</form>
+		@formCard("Log in to headscale-aio", "Use the token you were given.") {
+			<input class="input" type="password" name="token" placeholder="Token" autofocus/>
+			<button class="btn">Log in</button>
+		}
 	}
 }
 
 templ Setup(serverURL string) {
 	@layout("Set up", "") {
-		<form method="post" class="mx-auto mt-[20vh] max-w-sm">
-			@card("Set up headscale-aio", "Create the first admin.") {
-				@field("Email", "name", "admin@example.com")
-				<div class="field">
-					<label for="server_url">Server URL</label>
-					<input id="server_url" class="input" name="server_url" value={ serverURL } placeholder="https://headscale.example.com"/>
-				</div>
-				<script>document.getElementById('server_url').value ||= location.origin</script>
-				<button class="btn">Create admin</button>
-			}
-		</form>
+		@formCard("Set up headscale-aio", "Create the first admin.") {
+			@field("Email", "name", "admin@example.com")
+			<div class="field">
+				<label for="server_url">Server URL</label>
+				<input id="server_url" class="input" name="server_url" value={ serverURL } placeholder="https://headscale.example.com"/>
+			</div>
+			<script>document.getElementById('server_url').value ||= location.origin</script>
+			<button class="btn">Create admin</button>
+		}
 	}
 }
 
 templ Register(users []accounts.Account) {
 	@layout("Add device", "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
-		<form method="post" class="mx-auto mt-[15vh] max-w-sm">
-			@card("Add this device?", "It joins the tailnet.") {
-				if a.IsAdmin() {
-					@userSelect(users, a.UserID)
-				}
-				<button class="btn">Add device</button>
+		@formCard("Add this device?", "It joins the tailnet.") {
+			if a.IsAdmin() {
+				@userSelect(users, a.UserID)
 			}
-		</form>
+			<button class="btn">Add device</button>
+		}
 	}
 }
 
@@ -54,7 +48,7 @@ templ Nodes(nodes []api.Node, serverURL string) {
 	@layout("Nodes", "/ui/nodes") {
 		@heading("Nodes", "Devices in the tailnet.") {
 			if accounts.FromContext(ctx).Role.AtLeast(accounts.Member) {
-				<button type="button" class="btn" data-variant="primary" commandfor="add-node" command="show-modal">Add node</button>
+				<button type="button" class="btn" commandfor="add-node" command="show-modal">Add node</button>
 				<dialog id="add-node" class="dialog text-start whitespace-normal" closedby="any">
 					<div>
 						<header>
@@ -94,7 +88,6 @@ templ Node(n *api.Node) {
 	@layout(n.Name, "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
 		@heading(n.Name, n.Fqdn) {
-			@statusDot(status(*n))
 			if a.CanManage(n.Owner) {
 				@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire") {
 					It is logged out until it logs in again.
@@ -107,6 +100,10 @@ templ Node(n *api.Node) {
 		<div class="grid max-w-3xl gap-6">
 			@card("Details", "") {
 				<dl class="grid gap-3 sm:grid-cols-[10rem_1fr] [&_dt]:text-muted-foreground">
+					<dt>Status</dt>
+					<dd>
+						@statusDot(status(*n))
+					</dd>
 					<dt>Owner</dt>
 					<dd>{ owner(n.Owner) }</dd>
 					<dt>Addresses</dt>
@@ -115,8 +112,10 @@ templ Node(n *api.Node) {
 					<dd>{ n.Hostname }</dd>
 					<dt>OS</dt>
 					<dd>{ n.Os } { n.ClientVersion }</dd>
-					<dt>Routes</dt>
-					<dd class="font-mono text-xs">{ strings.Join(n.EnabledRoutes, ", ") }</dd>
+					if len(n.EnabledRoutes) > 0 {
+						<dt>Routes</dt>
+						<dd class="font-mono text-xs">{ strings.Join(n.EnabledRoutes, ", ") }</dd>
+					}
 					<dt>Last seen</dt>
 					<dd>{ ago(n.LastSeen) }</dd>
 					<dt>Key expires</dt>
@@ -159,17 +158,6 @@ templ Node(n *api.Node) {
 			}
 		</div>
 	}
-}
-
-templ dot(s string) {
-	<span class="size-2 shrink-0 rounded-full bg-muted-foreground/50 data-[s=online]:bg-emerald-500 data-[s=valid]:bg-emerald-500 data-[s=expired]:bg-destructive data-[s=revoked]:bg-destructive" data-s={ s }></span>
-}
-
-templ statusDot(s string) {
-	<span class="inline-flex items-center gap-2 capitalize">
-		@dot(s)
-		{ s }
-	</span>
 }
 
 templ Keys(keys []api.AuthKey, users []accounts.Account) {
@@ -306,7 +294,7 @@ templ Config(data string) {
 }
 
 templ editor(title, hint, data string) {
-	<form method="post" onsubmit="this.data.value = ace.edit(this.querySelector('.editor')).getValue()">
+	<form method="post">
 		@heading(title, hint) {
 			<button class="btn">Save</button>
 		}
@@ -333,8 +321,9 @@ templ editor(title, hint, data string) {
 	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js" integrity="sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o" crossorigin="anonymous"></script>
 	<script>
 		const el = document.querySelector('.editor');
+		const form = el.closest('form');
 		const editor = ace.edit(el, {
-			value: el.closest('form').data.value,
+			value: form.data.value,
 			mode: 'ace/mode/json5',
 			theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
 			fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -342,10 +331,12 @@ templ editor(title, hint, data string) {
 			tabSize: 2,
 			highlightActiveLine: false,
 			showPrintMargin: false,
+			wrap: true,
 		});
 		editor.renderer.setPadding(0);
 		editor.renderer.setScrollMargin(8, 8);
-		editor.commands.bindKey('Ctrl-S|Cmd-S', () => el.closest('form').requestSubmit());
+		editor.commands.bindKey('Ctrl-S|Cmd-S', () => form.requestSubmit());
+		form.onsubmit = () => { form.data.value = editor.getValue() };
 		editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
 	</script>
 }
@@ -365,25 +356,4 @@ templ Error(msg string) {
 	@layout("Error", "") {
 		@heading("Something went wrong", msg)
 	}
-}
-
-templ userSelect(users []accounts.Account, selected string) {
-	<div class="field">
-		<label for="user">User</label>
-		@dropdown("user", selected) {
-			for _, u := range users {
-				@option(u.UserID, u.Name, u.UserID == selected)
-			}
-		}
-	</div>
-}
-
-templ roleSelect(selected accounts.Role) {
-	<div class="w-full capitalize [&_button]:capitalize">
-		@dropdown("role", string(selected)) {
-			for _, r := range []accounts.Role{accounts.Admin, accounts.Member, accounts.Viewer} {
-				@option(string(r), string(r), r == selected)
-			}
-		}
-	</div>
 }

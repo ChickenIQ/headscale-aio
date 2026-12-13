@@ -43,7 +43,6 @@ const policy = `{
 
 const config = `{
 	"server_url": "https://headscale.example.com",
-	"listen_addr": "0.0.0.0:8080",
 	"prefixes": {
 		"v4": "100.64.0.0/10",
 		"v6": "fd7a:115c:a1e0::/48",

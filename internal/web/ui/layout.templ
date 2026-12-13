@@ -8,7 +8,7 @@ import (
 
 templ layout(title, section string) {
 	{{ a := accounts.FromContext(ctx) }}
-	{{ messages, _ := ctx.Value(messagesKey{}).([]Message) }}
+	{{ messages := messages(ctx) }}
 	<!DOCTYPE html>
 	<html lang="en" class="dark">
 		<head>
@@ -29,7 +29,6 @@ templ layout(title, section string) {
 				}
 				@theme inline {
 					--color-card: var(--card);
-					--color-foreground: var(--foreground);
 					--color-muted-foreground: var(--muted-foreground);
 					--color-accent: var(--accent);
 					--color-destructive: var(--destructive);
@@ -59,7 +58,7 @@ templ layout(title, section string) {
 							@navLink(section, "/ui/config", "Config")
 						}
 						<form method="post" action="/ui/logout" class="ml-auto">
-							<button class="btn" data-variant="ghost" data-size="sm">Log out</button>
+							<button class="btn max-sm:px-1.5" data-variant="ghost" data-size="sm">Log out</button>
 						</form>
 					</nav>
 				</header>
@@ -80,7 +79,7 @@ templ layout(title, section string) {
 }
 
 templ navLink(section, href, label string) {
-	<a href={ href } class="btn data-active:bg-accent max-sm:px-2" data-variant="ghost" data-size="sm" data-active?={ strings.HasPrefix(section, href) }>{ label }</a>
+	<a href={ href } class="btn data-active:bg-accent max-sm:px-1.5" data-variant="ghost" data-size="sm" data-active?={ strings.HasPrefix(section, href) }>{ label }</a>
 }
 
 templ toast(m Message) {
