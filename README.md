@@ -15,13 +15,29 @@ The setup token is printed in the logs, use it for the initial login.
 On Fly.io:
 
 ```sh
-fly launch --from https://github.com/ChickenIQ/headscale-aio
+fly launch --copy-config --into "$(mktemp -d)" --from https://github.com/ChickenIQ/headscale-aio --name <name>
 ```
 
-Podman:
+Docker, with HTTPS from Caddy:
 
 ```sh
-podman run -d -p 8080:8080 -v headscale:/var/lib/headscale ghcr.io/chickeniq/headscale-aio
+curl -O https://raw.githubusercontent.com/ChickenIQ/headscale-aio/main/compose.yaml
+echo DOMAIN=headscale.example.com > .env
+docker compose up -d
+```
+
+## Updating
+
+On Fly.io:
+
+```sh
+fly deploy -a <name> --image ghcr.io/chickeniq/headscale-aio
+```
+
+Docker:
+
+```sh
+docker compose pull && docker compose up -d
 ```
 
 ## Contributing

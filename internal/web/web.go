@@ -24,6 +24,7 @@ func New(ctx context.Context, h *hs.Headscale, ac *store.Store, db *gorm.DB, res
 	context.AfterFunc(ctx, sessions.StopCleanup)
 
 	sm := scs.New()
+	sm.Cookie.Secure = strings.HasPrefix(h.Config.ServerURL, "https://")
 	sm.Lifetime = 30 * 24 * time.Hour
 	sm.Cookie.Path = "/ui"
 	sm.Store = sessions

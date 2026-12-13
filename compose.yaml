@@ -1,0 +1,27 @@
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: >
+      caddy reverse-proxy --from ${DOMAIN:?set DOMAIN} --to 127.0.0.1:8080
+        --header-up "True-Client-IP: {remote_host}"
+        --header-up "X-Real-IP: {remote_host}"
+    ports:
+      - 80:80
+      - 443:443
+    volumes:
+      - caddy:/data
+
+  headscale:
+    image: ghcr.io/chickeniq/headscale-aio
+    network_mode: service:caddy
+    restart: unless-stopped
+    volumes:
+      - headscale:/var/lib/headscale
+    environment:
+      # Overrides trusted_proxies in the config
+      HEADSCALE_TRUSTED_PROXIES: 127.0.0.1/32
+
+volumes:
+  headscale:
+  caddy:
