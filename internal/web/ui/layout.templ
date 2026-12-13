@@ -43,7 +43,9 @@ templ layout(title, section string) {
 				}
 				@layer components {
 					.dialog > * > header > h2 { @apply text-base; }
-					.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
+					@media (max-height: 40rem) {
+						.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
+					}
 				}
 			</style>
 		</head>
