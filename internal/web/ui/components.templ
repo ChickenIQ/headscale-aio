@@ -3,17 +3,24 @@ package ui
 import (
 	"slices"
 	"strconv"
+	"strings"
 )
 
 templ heading(title, desc string) {
-	<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-		<div>
-			<h1 class="text-2xl font-semibold">{ title }</h1>
+	<div class="mb-6 flex items-center justify-between gap-4">
+		<div class="min-w-0">
+			<h1 class="text-2xl font-semibold wrap-break-word">
+				if name, domain, ok := strings.Cut(title, "@"); ok {
+					{ name + "@" }<wbr/>{ domain }
+				} else {
+					{ title }
+				}
+			</h1>
 			if desc != "" {
 				<p class="whitespace-pre-line text-sm text-muted-foreground">{ desc }</p>
 			}
 		</div>
-		<div class="flex items-center gap-2">
+		<div class="flex shrink-0 items-center gap-2">
 			{ children... }
 		</div>
 	</div>
@@ -35,7 +42,7 @@ templ card(title, desc string) {
 
 templ table(headers ...string) {
 	<div class="table-container rounded-xl border bg-card">
-		<table class="table table-fixed [&_td]:h-15 [&_td]:px-4 [&_th]:px-4">
+		<table class="table lg:table-fixed [&_td]:h-15 [&_td]:px-4 [&_th]:px-4">
 			<thead>
 				<tr>
 					for _, h := range headers {

@@ -15,7 +15,7 @@ templ layout(title, section string) {
 	<html lang="en" class="dark">
 		<head>
 			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content"/>
 			<meta name="color-scheme" content="dark"/>
 			<meta name="darkreader-lock"/>
 			<title>{ title } · headscale-aio</title>
@@ -42,6 +42,7 @@ templ layout(title, section string) {
 				}
 				@layer components {
 					.dialog > * > header > h2 { @apply text-base; }
+					.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
 				}
 			</style>
 		</head>

@@ -271,7 +271,7 @@ templ Users(users []accounts.Account) {
 
 templ User(u accounts.Account) {
 	@layout(u.Name, "/ui/users") {
-		@heading(u.Name, "Everyone sees all nodes. Viewers see their keys, members manage their nodes and keys, admins manage everything.") {
+		@heading(u.Name, "") {
 			@dialog("New token", "outline", "Make a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token") {
 				They are logged out until they use it.
 			}
@@ -283,7 +283,7 @@ templ User(u accounts.Account) {
 			@card("Email", "Also the headscale user's name, used in the policy.") {
 				@inlineForm("/ui/users/"+u.UserID+"/rename", "name", u.Name, "Rename")
 			}
-			@card("Role", "") {
+			@card("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes and keys, admins manage everything.") {
 				<form method="post" action={ "/ui/users/" + u.UserID + "/role" } class="flex gap-2">
 					@roleSelect(u.Role)
 					<button class="btn" data-variant="secondary">Save</button>
