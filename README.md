@@ -1,4 +1,4 @@
-# headscale-aio
+# headscale-aio (W.I.P)
 
 A distribution of [headscale](https://github.com/juanfont/headscale) with an insanely lightweight web UI.
 
