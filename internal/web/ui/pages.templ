@@ -378,7 +378,7 @@ templ userSelect(users []accounts.Account, selected string) {
 templ roleSelect(selected accounts.Role) {
 	<div class="w-full capitalize [&_button]:capitalize">
 		@dropdown("role", string(selected)) {
-			for _, r := range []accounts.Role{accounts.Viewer, accounts.Member, accounts.Admin} {
+			for _, r := range []accounts.Role{accounts.Admin, accounts.Member, accounts.Viewer} {
 				@option(string(r), string(r), r == selected)
 			}
 		}
