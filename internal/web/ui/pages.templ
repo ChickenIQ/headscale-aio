@@ -35,7 +35,7 @@ templ Setup(serverURL string) {
 templ Register(users []accounts.Account) {
 	@layout("Add device", "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
-		@formCard("Add this device?", "It joins the tailnet.") {
+		@formCard("Add this device?", "It will join your tailnet.") {
 			if a.IsAdmin() {
 				@userSelect(users, a.UserID)
 			}
@@ -46,7 +46,7 @@ templ Register(users []accounts.Account) {
 
 templ Nodes(nodes []api.Node, serverURL string) {
 	@layout("Nodes", "/ui/nodes") {
-		@heading("Nodes", "Devices in the tailnet.") {
+		@heading("Nodes", "Devices in your tailnet.") {
 			if accounts.FromContext(ctx).Role.AtLeast(accounts.Member) {
 				<button type="button" class="btn" commandfor="add-node" command="show-modal">Add node</button>
 				<dialog id="add-node" class="dialog text-start whitespace-normal" closedby="any">
@@ -90,7 +90,7 @@ templ Node(n *api.Node) {
 		@heading(n.Name, n.Fqdn) {
 			if a.CanManage(n.Owner) {
 				@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire") {
-					It is logged out until it logs in again.
+					It will have to log in again.
 				}
 				@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete") {
 					This cannot be undone.
@@ -125,10 +125,10 @@ templ Node(n *api.Node) {
 				</dl>
 			}
 			if a.CanManage(n.Owner) {
-				@card("Name", "The name in the tailnet's DNS.") {
+				@card("Name", "Used for MagicDNS.") {
 					@inlineForm("/ui/nodes/"+n.Id+"/rename", "name", n.Name, "Rename")
 				}
-				@card("Key expiry", "Whether the node has to log in again from time to time.") {
+				@card("Key expiry", "Make the node log in again when its key expires.") {
 					<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" }>
 						if n.Expiry.IsNull() {
 							<button class="btn" data-variant="outline" name="expiry" value="on">Turn on</button>
@@ -139,11 +139,11 @@ templ Node(n *api.Node) {
 				}
 			}
 			if a.IsAdmin() {
-				@card("Tags", "Tagged nodes belong to their tags, like tag:server, instead of a user.") {
+				@card("Tags", "Tagged nodes are owned by their tags instead of a user.") {
 					@inlineForm("/ui/nodes/"+n.Id+"/tags", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "Save")
 				}
 				if len(n.AdvertisedRoutes) > 0 {
-					@card("Routes", "Approve the routes the node offers.") {
+					@card("Routes", "Approve the subnet routes this node advertises.") {
 						<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } class="grid gap-3">
 							for _, r := range n.AdvertisedRoutes {
 								<label class="label font-mono text-xs">
@@ -169,12 +169,12 @@ templ Keys(keys []api.AuthKey, users []accounts.Account) {
 					@field("Description", "description", "What the key is for")
 					if a.IsAdmin() {
 						@userSelect(users, a.UserID)
-						@field("Tags, to give the devices to instead of the user", "tags", "tag:server, tag:web")
+						@field("Tags (optional)", "tags", "tag:server, tag:web")
 					}
-					@field("Expires in days, 0 for never", "days", "1")
+					@field("Expiry in days (0 = never)", "days", "1")
 					<label class="label">
 						<input type="checkbox" class="input" name="reusable" value="1"/>
-						Reusable: more than one device can join with it
+						Reusable: can be used more than once
 					</label>
 					<label class="label">
 						<input type="checkbox" class="input" name="ephemeral" value="1"/>
@@ -216,7 +216,7 @@ templ Keys(keys []api.AuthKey, users []accounts.Account) {
 					<td class="text-right">
 						if a.CanManage(k.Owner) && k.State != api.AuthKeyStateRevoked {
 							@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/keys/"+k.Id+"/revoke") {
-								Nodes that joined with it stay.
+								Nodes that already joined with it are not affected.
 							}
 						}
 					</td>
@@ -229,7 +229,7 @@ templ Keys(keys []api.AuthKey, users []accounts.Account) {
 templ Users(users []accounts.Account) {
 	@layout("Users", "/ui/users") {
 		{{ admin := accounts.FromContext(ctx).IsAdmin() }}
-		@heading("Users", "People who can log in. Each is a headscale user.") {
+		@heading("Users", "People who can log in. Each one is also a headscale user.") {
 			if admin {
 				@dialog("Add user", "primary", "Add a user", "/ui/users") {
 					@field("Email", "name", "user@example.com")
@@ -260,15 +260,15 @@ templ Users(users []accounts.Account) {
 templ User(u accounts.Account) {
 	@layout(u.Name, "/ui/users") {
 		@heading(u.Name, "") {
-			@dialog("New token", "outline", "Make a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token") {
-				They are logged out until they use it.
+			@dialog("New token", "outline", "Create a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token") {
+				Their current token stops working.
 			}
 			@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete") {
-				Their nodes are deleted too. This cannot be undone.
+				Their nodes will be deleted too. This cannot be undone.
 			}
 		}
 		<div class="grid max-w-3xl gap-6">
-			@card("Email", "Also the headscale user's name, used in the policy.") {
+			@card("Email", "Also their headscale username, used in the policy.") {
 				@inlineForm("/ui/users/"+u.UserID+"/rename", "name", u.Name, "Rename")
 			}
 			@card("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes and keys, admins manage everything.") {
@@ -283,13 +283,13 @@ templ User(u accounts.Account) {
 
 templ Policy(data string) {
 	@layout("Policy", "/ui/policy") {
-		@editor("Policy", "The access control policy, in HuJSON. It applies as soon as it is saved.", data)
+		@editor("Policy", "Access control policy in HuJSON. Changes apply when saved.", data)
 	}
 }
 
 templ Config(data string) {
 	@layout("Config", "/ui/config") {
-		@editor("Config", "headscale's config file, in HuJSON. Saving restarts headscale.", data)
+		@editor("Config", "headscale config in HuJSON. Saving restarts headscale.", data)
 	}
 }
 

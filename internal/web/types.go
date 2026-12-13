@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	errToken    = errors.New("this token is not valid")
+	errToken    = errors.New("invalid token")
 	errDenied   = errors.New("not allowed")
 	errNotFound = errors.New("not found")
 )

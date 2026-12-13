@@ -28,14 +28,14 @@ document.addEventListener('submit', e => {
 </script>`
 
 const policy = `{
-	// Who may tag their devices as servers.
+	// Only admins can tag servers.
 	"tagOwners": {
 		"tag:server": ["admin@example.com"],
 	},
 	"acls": [
-		// Admins reach everything.
+		// Admins can access everything.
 		{"action": "accept", "src": ["admin@example.com"], "dst": ["*:*"]},
-		// Everyone reaches their own devices and the web servers.
+		// Users can access their own devices and the web servers.
 		{"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self:*", "tag:server:80,443"]},
 	],
 }
@@ -68,8 +68,8 @@ func main() {
 	admin := accounts.Account{UserID: "1", Name: "admin@example.com", Role: accounts.Admin}
 	users := []accounts.Account{
 		admin,
-		{UserID: "2", Name: "maria@example.com", Role: accounts.Member},
-		{UserID: "3", Name: "sam@example.com", Role: accounts.Viewer},
+		{UserID: "2", Name: "john@example.com", Role: accounts.Member},
+		{UserID: "3", Name: "jane@example.com", Role: accounts.Viewer},
 	}
 
 	nodes := []api.Node{
@@ -77,10 +77,10 @@ func main() {
 		node(2, "web-1", "linux", tags("tag:server"), 0),
 		node(3, "web-2", "linux", tags("tag:server"), 3*time.Hour),
 		node(4, "router", "linux", tags("tag:server"), 0),
-		node(5, "maria-laptop", "macOS", user(users[1]), 0),
-		node(6, "maria-phone", "iOS", user(users[1]), 26*time.Hour),
-		node(7, "sam-desktop", "windows", user(users[2]), 15*time.Minute),
-		node(8, "old-laptop", "linux", user(users[0]), 40*24*time.Hour),
+		node(5, "john-macbook", "macOS", user(users[1]), 0),
+		node(6, "john-iphone", "iOS", user(users[1]), 26*time.Hour),
+		node(7, "jane-pc", "windows", user(users[2]), 15*time.Minute),
+		node(8, "thinkpad", "linux", user(users[0]), 40*24*time.Hour),
 	}
 	nodes[3].AdvertisedRoutes = []string{"0.0.0.0/0", "::/0", "192.168.1.0/24"}
 	nodes[3].EnabledRoutes = []string{"192.168.1.0/24"}
@@ -88,11 +88,11 @@ func main() {
 	nodes[7].Expiry = nullable.NewNullableWithValue(now.Add(-3 * 24 * time.Hour))
 
 	keys := []api.AuthKey{
-		key(1, "a1b2c3d4e5f6", tags("tag:server"), api.AuthKeyStateValid, "Servers", true, false, 30*24*time.Hour),
-		key(2, "0f9e8d7c6b5a", user(users[1]), api.AuthKeyStateUsed, "Maria's phone", false, false, 20*time.Hour),
-		key(3, "5a6b7c8d9e0f", tags("tag:server"), api.AuthKeyStateValid, "CI runners", true, true, 100*365*24*time.Hour),
-		key(4, "f6e5d4c3b2a1", user(users[2]), api.AuthKeyStateRevoked, "", false, false, 6*24*time.Hour),
-		key(5, "9c8b7a6f5e4d", tags("tag:server"), api.AuthKeyStateExpired, "Old servers", true, false, -3*24*time.Hour),
+		key(1, "7f3a91c2e04b", tags("tag:server"), api.AuthKeyStateValid, "Servers", true, false, 30*24*time.Hour),
+		key(2, "c58e2d10a9f7", user(users[1]), api.AuthKeyStateUsed, "John's phone", false, false, 20*time.Hour),
+		key(3, "4b6e0f83d2a1", tags("tag:server"), api.AuthKeyStateValid, "CI runners", true, true, 100*365*24*time.Hour),
+		key(4, "e1d97a5c3b08", user(users[2]), api.AuthKeyStateRevoked, "", false, false, 6*24*time.Hour),
+		key(5, "92ac4f17be6d", tags("tag:server"), api.AuthKeyStateExpired, "Old servers", true, false, -3*24*time.Hour),
 	}
 
 	pages := map[string]templ.Component{
