@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -42,8 +41,8 @@ templ card(title, desc string) {
 	</div>
 }
 
-templ formCard(title, desc string) {
-	<form method="post" class="mx-auto mt-[20vh] max-w-sm">
+templ formCard(title, desc string, attrs templ.Attributes) {
+	<form method="post" class="mx-auto mt-[20vh] max-w-sm" { attrs... }>
 		@card(title, desc) {
 			{ children... }
 		}
@@ -67,10 +66,10 @@ templ table(headers ...string) {
 	</div>
 }
 
-templ dialog(label, variant, title, action string) {
+templ dialog(label, variant, title, action string, attrs templ.Attributes) {
 	<button type="button" class="btn" data-variant={ variant } commandfor={ action } command="show-modal">{ label }</button>
-	<dialog id={ action } class="dialog text-start whitespace-normal" closedby="any">
-		<form method="post" action={ action }>
+	<dialog id={ action } class="dialog" closedby="any">
+		<form method="post" action={ action } { attrs... }>
 			<header>
 				<h2>{ title }</h2>
 			</header>
@@ -97,8 +96,8 @@ templ field(label, name, placeholder string) {
 	</div>
 }
 
-templ inlineForm(action, name, value, submit string) {
-	<form method="post" action={ action } class="flex gap-2">
+templ inlineForm(action, name, value, submit, msg string) {
+	<form method="post" action={ action } class="flex gap-2" data-toast={ msg }>
 		<input class="input" name={ name } value={ value } autocomplete="off"/>
 		<button class="btn" data-variant="secondary">{ submit }</button>
 	</form>
@@ -109,33 +108,6 @@ templ copyField(value string) {
 		<input class="input font-mono text-xs" readonly value={ value }/>
 		<button type="button" class="btn" data-variant="outline" onclick="this.previousElementSibling.select(); document.execCommand('copy'); this.textContent = 'Copied'">Copy</button>
 	</div>
-}
-
-templ secretDialog(messages []Message, section string) {
-	if slices.ContainsFunc(messages, func(m Message) bool { return m.Type == MessageSecret }) {
-		<dialog id="secret" class="dialog text-start whitespace-normal">
-			<div>
-				<header>
-					<h2>Copy it now</h2>
-					<p>You won't be able to see it again.</p>
-				</header>
-				<section class="grid gap-4">
-					for _, m := range messages {
-						if m.Type == MessageSecret {
-							@copyField(m.Text)
-						}
-					}
-				</section>
-				<footer>
-					<button type="button" class="btn" commandfor="secret" command="close">Done</button>
-				</footer>
-			</div>
-		</dialog>
-		<script>
-			document.getElementById('secret').showModal()
-			history.replaceState(null, '', {{ section }})
-		</script>
-	}
 }
 
 templ dropdown(name, selected string) {

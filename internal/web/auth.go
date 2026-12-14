@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
@@ -11,9 +10,16 @@ import (
 )
 
 func (s *server) wrap(minRole accounts.Role, handle handler) http.Handler {
-	return http.NewCrossOriginProtection().Handler(s.sm.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r, ok := s.authorize(w, r, minRole)
-		if !ok {
+	h := func(w http.ResponseWriter, r *http.Request) {
+		acc, ok := s.ac.FromHash(s.sm.GetString(r.Context(), "hash"))
+		if minRole != accounts.None && !ok {
+			http.Redirect(w, r, "/ui/login", http.StatusSeeOther)
+			return
+		}
+
+		r = r.WithContext(accounts.WithAccount(r.Context(), acc))
+		if minRole != accounts.None && !acc.Role.AtLeast(minRole) {
+			handleError(w, r, errDenied)
 			return
 		}
 
@@ -23,34 +29,11 @@ func (s *server) wrap(minRole accounts.Role, handle handler) http.Handler {
 		}
 
 		if err := handle(w, r); err != nil {
-			s.handleError(w, r, err)
+			handleError(w, r, err)
 		}
-	})))
-}
-
-func (s *server) authorize(w http.ResponseWriter, r *http.Request, minRole accounts.Role) (*http.Request, bool) {
-	if minRole == accounts.None {
-		return r, true
 	}
 
-	acc, ok := s.ac.FromHash(s.sm.GetString(r.Context(), "hash"))
-	if !ok {
-		target := "/ui/login"
-		if r.Method == http.MethodGet {
-			target += "?next=" + url.QueryEscape(r.URL.RequestURI())
-		}
-
-		http.Redirect(w, r, target, http.StatusSeeOther)
-		return r, false
-	}
-
-	r = r.WithContext(accounts.WithAccount(r.Context(), acc))
-	if !acc.Role.AtLeast(minRole) {
-		s.handleError(w, r, errDenied)
-		return r, false
-	}
-
-	return r, true
+	return http.NewCrossOriginProtection().Handler(s.sm.LoadAndSave(http.HandlerFunc(h)))
 }
 
 func (s *server) requireNodeManager(next handler) handler {
@@ -69,7 +52,7 @@ func (s *server) requireNodeManager(next handler) handler {
 }
 
 func (s *server) loginPage(w http.ResponseWriter, r *http.Request) error {
-	return s.render(w, r, http.StatusOK, ui.Login())
+	return render(w, r, ui.Login())
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) error {
@@ -80,20 +63,14 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) error {
 
 	a, ok := s.ac.Login(token)
 	if !ok {
-		return s.render(w, withMessages(r, errMessage(errToken)), http.StatusUnauthorized, ui.Login())
+		return errToken
 	}
 
 	if err := s.renewSession(r.Context(), "hash", a.Hash); err != nil {
 		return err
 	}
 
-	next := r.URL.Query().Get("next")
-	if !strings.HasPrefix(next, "/ui/") {
-		next = "/ui/nodes"
-	}
-
-	http.Redirect(w, r, next, http.StatusSeeOther)
-	return nil
+	return redirect(w, r, "/ui/nodes")
 }
 
 func (s *server) renewSession(ctx context.Context, key string, value any) error {
@@ -110,8 +87,7 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	http.Redirect(w, r, "/ui/login", http.StatusSeeOther)
-	return nil
+	return redirect(w, r, "/ui/login")
 }
 
 func currentAccount(r *http.Request) accounts.Account {

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -18,6 +17,8 @@ func statusCode(err error) int {
 	}
 
 	switch {
+	case errors.Is(err, errToken):
+		return http.StatusUnauthorized
 	case errors.Is(err, errDenied):
 		return http.StatusForbidden
 	case errors.Is(err, errNotFound):
@@ -55,8 +56,4 @@ func message(err error) string {
 	}
 
 	return strings.Join(lines, "\n")
-}
-
-func errMessage(err error) ui.Message {
-	return ui.Message{Text: message(err), Type: ui.MessageError}
 }

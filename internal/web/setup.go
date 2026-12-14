@@ -22,13 +22,12 @@ func (s *server) startSetup(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	http.Redirect(w, r, "/ui/setup", http.StatusSeeOther)
-	return nil
+	return redirect(w, r, "/ui/setup")
 }
 
 func (s *server) setupPage(w http.ResponseWriter, r *http.Request) error {
 	if !s.setupAllowed(r) {
-		return errNotFound
+		return redirect(w, r, "/ui/")
 	}
 
 	serverURL := s.hs.Config.ServerURL
@@ -36,7 +35,7 @@ func (s *server) setupPage(w http.ResponseWriter, r *http.Request) error {
 		serverURL = ""
 	}
 
-	return s.render(w, r, http.StatusOK, ui.Setup(serverURL))
+	return render(w, r, ui.Setup(serverURL))
 }
 
 func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
@@ -47,7 +46,6 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
 	if err := s.hs.SetServerURL(strings.TrimSpace(r.FormValue("server_url"))); err != nil {
 		return err
 	}
-	defer s.restart()
 
 	a, token, err := s.ac.CreateAccount(r.Context(), strings.TrimSpace(r.FormValue("name")), accounts.Admin)
 	if err != nil {
@@ -58,11 +56,8 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	r = r.WithContext(accounts.WithAccount(r.Context(), a))
-	return s.usersPage(w, withMessages(r,
-		ui.Message{Text: "Admin " + a.Name + " created"},
-		ui.Message{Text: token, Type: ui.MessageSecret},
-	))
+	defer s.restart()
+	return render(w, r, ui.Secret(token))
 }
 
 func (s *server) setupAllowed(r *http.Request) bool {

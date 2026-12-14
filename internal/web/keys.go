@@ -27,7 +27,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.render(w, r, http.StatusOK, ui.Keys(keys, users))
+	return render(w, r, ui.Keys(keys, users))
 }
 
 func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
@@ -58,11 +58,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.keysPage(w, withMessages(r,
-		ui.Message{Text: "Auth key created"},
-		ui.Message{Text: key, Type: ui.MessageSecret},
-		ui.Message{Text: s.hs.JoinCommand(key), Type: ui.MessageSecret},
-	))
+	return render(w, r, ui.Secret(key, s.hs.JoinCommand(key)))
 }
 
 func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {
@@ -79,5 +75,5 @@ func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/keys", "Key revoked")
+	return s.keysPage(w, r)
 }

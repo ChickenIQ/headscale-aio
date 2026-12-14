@@ -14,7 +14,7 @@ func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.render(w, r, http.StatusOK, ui.Users(users))
+	return render(w, r, ui.Users(users))
 }
 
 func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
@@ -23,40 +23,35 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return errNotFound
 	}
 
-	return s.render(w, r, http.StatusOK, ui.User(u))
+	return render(w, r, ui.User(u))
 }
 
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 	name := strings.TrimSpace(r.FormValue("name"))
 	role := accounts.Role(r.FormValue("role"))
 
-	u, token, err := s.ac.CreateAccount(r.Context(), name, role)
+	_, token, err := s.ac.CreateAccount(r.Context(), name, role)
 	if err != nil {
 		return err
 	}
 
-	return s.usersPage(w, withMessages(r,
-		ui.Message{Text: "User " + u.Name + " created"},
-		ui.Message{Text: token, Type: ui.MessageSecret},
-	))
+	return render(w, r, ui.Secret(token))
 }
 
 func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("id")
-	if err := s.ac.RenameAccount(r.Context(), id, strings.TrimSpace(r.FormValue("name"))); err != nil {
+	if err := s.ac.RenameAccount(r.Context(), r.PathValue("id"), strings.TrimSpace(r.FormValue("name"))); err != nil {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/users/"+id, "User renamed")
+	return s.userPage(w, r)
 }
 
 func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("id")
-	if err := s.ac.SetRole(id, accounts.Role(r.FormValue("role"))); err != nil {
+	if err := s.ac.SetRole(r.PathValue("id"), accounts.Role(r.FormValue("role"))); err != nil {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/users/"+id, "Role updated")
+	return s.userPage(w, r)
 }
 
 func (s *server) newToken(w http.ResponseWriter, r *http.Request) error {
@@ -70,10 +65,7 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) error {
 		s.sm.Put(r.Context(), "hash", hash)
 	}
 
-	return s.userPage(w, withMessages(r,
-		ui.Message{Text: "New token created"},
-		ui.Message{Text: token, Type: ui.MessageSecret},
-	))
+	return render(w, r, ui.Secret(token))
 }
 
 func (s *server) deleteUser(w http.ResponseWriter, r *http.Request) error {
@@ -81,5 +73,5 @@ func (s *server) deleteUser(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/users", "User deleted")
+	return redirect(w, r, "/ui/users")
 }

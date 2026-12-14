@@ -2,38 +2,19 @@ package ui
 
 import (
 	"cmp"
-	"context"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/oapi-codegen/nullable"
 )
 
-type MessageType int
+var secretModal = templ.Attributes{"hx-target": "body", "hx-swap": "beforeend ignoreTitle:true", "hx-select": "#secret"}
 
-const (
-	MessageInfo MessageType = iota
-	MessageError
-	MessageSecret
-)
-
-type Message struct {
-	Text string
-	Type MessageType
-}
-
-type messagesKey struct{}
-
-func WithMessages(ctx context.Context, m ...Message) context.Context {
-	return context.WithValue(ctx, messagesKey{}, slices.Concat(messages(ctx), m))
-}
-
-func messages(ctx context.Context) []Message {
-	m, _ := ctx.Value(messagesKey{}).([]Message)
-	return m
+func toast(msg string) templ.Attributes {
+	return templ.Attributes{"data-toast": msg}
 }
 
 func owner(o api.UserOrTags) string {

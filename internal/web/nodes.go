@@ -13,7 +13,7 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.render(w, r, http.StatusOK, ui.Nodes(nodes, s.hs.Config.ServerURL))
+	return render(w, r, ui.Nodes(nodes, s.hs.Config.ServerURL))
 }
 
 func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
@@ -22,7 +22,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.render(w, r, http.StatusOK, ui.Node(n))
+	return render(w, r, ui.Node(n))
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
@@ -31,7 +31,7 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.render(w, r, http.StatusOK, ui.Register(users))
+	return render(w, r, ui.Register(users))
 }
 
 func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
@@ -40,52 +40,47 @@ func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/nodes/"+n.Id, "Device added")
+	return redirect(w, r, "/ui/nodes/"+n.Id)
 }
 
 func (s *server) renameNode(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("id")
-	if err := s.hs.RenameNode(r.Context(), id, strings.TrimSpace(r.FormValue("name"))); err != nil {
+	if err := s.hs.RenameNode(r.Context(), r.PathValue("id"), strings.TrimSpace(r.FormValue("name"))); err != nil {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/nodes/"+id, "Node renamed")
+	return s.nodePage(w, r)
 }
 
 func (s *server) expireNode(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("id")
-	if err := s.hs.ExpireNode(r.Context(), id); err != nil {
+	if err := s.hs.ExpireNode(r.Context(), r.PathValue("id")); err != nil {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/nodes/"+id, "Node expired")
+	return s.nodePage(w, r)
 }
 
 func (s *server) setNodeExpiry(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("id")
-	if err := s.hs.SetNodeExpiry(r.Context(), id, r.FormValue("expiry") == "on"); err != nil {
+	if err := s.hs.SetNodeExpiry(r.Context(), r.PathValue("id"), r.FormValue("expiry") == "on"); err != nil {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/nodes/"+id, "Key expiry updated")
+	return s.nodePage(w, r)
 }
 
 func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("id")
-	if err := s.hs.SetNodeTags(r.Context(), id, splitTags(r.FormValue("tags"))); err != nil {
+	if err := s.hs.SetNodeTags(r.Context(), r.PathValue("id"), splitTags(r.FormValue("tags"))); err != nil {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/nodes/"+id, "Tags updated")
+	return s.nodePage(w, r)
 }
 
 func (s *server) setNodeRoutes(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("id")
-	if err := s.hs.SetNodeRoutes(r.Context(), id, r.PostForm["route"]); err != nil {
+	if err := s.hs.SetNodeRoutes(r.Context(), r.PathValue("id"), r.PostForm["route"]); err != nil {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/nodes/"+id, "Routes updated")
+	return s.nodePage(w, r)
 }
 
 func (s *server) deleteNode(w http.ResponseWriter, r *http.Request) error {
@@ -93,5 +88,5 @@ func (s *server) deleteNode(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.redirect(w, r, "/ui/nodes", "Node deleted")
+	return redirect(w, r, "/ui/nodes")
 }

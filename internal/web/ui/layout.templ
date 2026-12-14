@@ -8,7 +8,7 @@ import (
 
 templ layout(title, section string) {
 	{{ a := accounts.FromContext(ctx) }}
-	{{ messages := messages(ctx) }}
+	{{ onError := "select:#error>li target:#toaster swap:'beforeend show:none ignoreTitle:true' push:false replace:false" }}
 	<!DOCTYPE html>
 	<html lang="en" class="dark">
 		<head>
@@ -23,6 +23,24 @@ templ layout(title, section string) {
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/basecoat.min.js" integrity="sha384-8quVTucELYP8gr//1Xmp9K6SgzUwJ+tAxvHrBlcYeRYIEi4hd9nkcLZJjqmEVZJ1" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/select.min.js" integrity="sha384-p+S+yllCiHir61A2br83M5/fDlOo3h9nF6HvphfRCInyBshtr5XH7LYHpoePF8M+" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous" defer></script>
+			<script>
+				document.addEventListener('htmx:before:history:update', e => {
+					const { history, sourceElement, response } = e.detail
+					if (history.path === location.pathname + location.search || sourceElement.tagName === 'FORM' && !response.raw.redirected) e.preventDefault()
+				})
+				document.addEventListener('htmx:after:request', e => {
+					if (e.detail.ctx.response.status < 400) e.detail.ctx.toast = e.target.dataset.toast
+				})
+				document.addEventListener('htmx:after:swap', e => {
+					const title = e.detail.ctx.toast
+					if (title) document.getElementById('toaster').toast({ category: 'success', title })
+				})
+				document.addEventListener('htmx:response:error', () => document.querySelector('dialog[open]')?.close())
+			</script>
+			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous"></script>
+			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js" integrity="sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs" crossorigin="anonymous"></script>
+			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js" integrity="sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o" crossorigin="anonymous"></script>
 			<style type="text/tailwindcss">
 				@theme {
 					--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
@@ -38,6 +56,7 @@ templ layout(title, section string) {
 					::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
 				}
 				@layer components {
+					.dialog { @apply text-start whitespace-normal; }
 					.dialog > * > header > h2 { @apply text-base; }
 					@media (max-height: 40rem) {
 						.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
@@ -45,7 +64,11 @@ templ layout(title, section string) {
 				}
 			</style>
 		</head>
-		<body>
+		<body
+			hx-boost:inherited="true"
+			hx-status:4xx:inherited={ onError }
+			hx-status:5xx:inherited={ onError }
+		>
 			if a.UserID != "" {
 				<header class="border-b">
 					<nav class="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
@@ -66,14 +89,7 @@ templ layout(title, section string) {
 			<main class="mx-auto max-w-6xl px-4 py-8">
 				{ children... }
 			</main>
-			<ol id="toaster" class="toaster">
-				for _, m := range messages {
-					if m.Text != "" && m.Type != MessageSecret {
-						@toast(m)
-					}
-				}
-			</ol>
-			@secretDialog(messages, section)
+			<ol id="toaster" class="toaster"></ol>
 		</body>
 	</html>
 }
@@ -82,26 +98,12 @@ templ navLink(section, href, label string) {
 	<a href={ href } class="btn data-active:bg-accent max-sm:px-1.5" data-variant="ghost" data-size="sm" data-active?={ strings.HasPrefix(section, href) }>{ label }</a>
 }
 
-templ toast(m Message) {
-	<li
-		class="toast"
-		if m.Type == MessageError {
-			data-category="error"
-			role="alert"
-			data-duration="-1"
-		} else {
-			data-category="success"
-			role="status"
-		}
-	>
+templ errorToast(msg string) {
+	<li class="toast" data-category="error" role="alert" data-duration="-1">
 		<div class="toast-content">
-			if m.Type == MessageError {
-				<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
-			} else {
-				<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
-			}
+			<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
 			<section>
-				<h2 class="whitespace-pre-line first-letter:uppercase">{ m.Text }</h2>
+				<h2 class="whitespace-pre-line first-letter:uppercase">{ msg }</h2>
 			</section>
 			<footer>
 				<button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Close">

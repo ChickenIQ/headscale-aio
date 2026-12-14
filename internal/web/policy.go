@@ -12,14 +12,13 @@ func (s *server) policyPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.render(w, r, http.StatusOK, ui.Policy(data))
+	return render(w, r, ui.Policy(data))
 }
 
 func (s *server) savePolicy(w http.ResponseWriter, r *http.Request) error {
-	data := r.FormValue("data")
-	if err := s.hs.SavePolicy(r.Context(), data); err != nil {
-		return s.render(w, withMessages(r, errMessage(err)), http.StatusUnprocessableEntity, ui.Policy(data))
+	if err := s.hs.SavePolicy(r.Context(), r.FormValue("data")); err != nil {
+		return err
 	}
 
-	return s.redirect(w, r, "/ui/policy", "Policy saved")
+	return s.policyPage(w, r)
 }

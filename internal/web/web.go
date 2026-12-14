@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -40,7 +41,7 @@ func New(ctx context.Context, h *hs.Headscale, ac *store.Store, db *gorm.DB, res
 	mux.Handle("GET /ui/", http.RedirectHandler("/ui/nodes", http.StatusFound))
 
 	mux.HandleFunc("GET /register/{id}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/ui/register/"+r.PathValue("id"), http.StatusFound)
+		http.Redirect(w, r, "/ui/register/"+url.PathEscape(r.PathValue("id")), http.StatusFound)
 	})
 
 	public := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.None, fn)) }

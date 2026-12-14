@@ -11,7 +11,7 @@ import (
 
 templ Login() {
 	@layout("Log in", "") {
-		@formCard("Log in to headscale-aio", "Use the token you were given.") {
+		@formCard("Log in to headscale-aio", "Use the token you were given.", nil) {
 			<input class="input" type="password" name="token" placeholder="Token" autofocus/>
 			<button class="btn">Log in</button>
 		}
@@ -20,7 +20,7 @@ templ Login() {
 
 templ Setup(serverURL string) {
 	@layout("Set up", "") {
-		@formCard("Set up headscale-aio", "Create the first admin.") {
+		@formCard("Set up headscale-aio", "Create the first admin.", secretModal) {
 			@field("Email", "name", "admin@example.com")
 			<div class="field">
 				<label for="server_url">Server URL</label>
@@ -35,7 +35,7 @@ templ Setup(serverURL string) {
 templ Register(users []accounts.Account) {
 	@layout("Add device", "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
-		@formCard("Add this device?", "It will join your tailnet.") {
+		@formCard("Add this device?", "It will join your tailnet.", toast("Device added")) {
 			if a.IsAdmin() {
 				@userSelect(users, a.UserID)
 			}
@@ -49,7 +49,7 @@ templ Nodes(nodes []api.Node, serverURL string) {
 		@heading("Nodes", "Devices in your tailnet.") {
 			if accounts.FromContext(ctx).Role.AtLeast(accounts.Member) {
 				<button type="button" class="btn" commandfor="add-node" command="show-modal">Add node</button>
-				<dialog id="add-node" class="dialog text-start whitespace-normal" closedby="any">
+				<dialog id="add-node" class="dialog" closedby="any">
 					<div>
 						<header>
 							<h2>Add a node</h2>
@@ -89,10 +89,10 @@ templ Node(n *api.Node) {
 		{{ a := accounts.FromContext(ctx) }}
 		@heading(n.Name, n.Fqdn) {
 			if a.CanManage(n.Owner) {
-				@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire") {
+				@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire", toast("Node expired")) {
 					It will have to log in again.
 				}
-				@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete") {
+				@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", toast("Node deleted")) {
 					This cannot be undone.
 				}
 			}
@@ -126,10 +126,10 @@ templ Node(n *api.Node) {
 			}
 			if a.CanManage(n.Owner) {
 				@card("Name", "Used for MagicDNS.") {
-					@inlineForm("/ui/nodes/"+n.Id+"/rename", "name", n.Name, "Rename")
+					@inlineForm("/ui/nodes/"+n.Id+"/rename", "name", n.Name, "Rename", "Node renamed")
 				}
 				@card("Key expiry", "Make the node log in again when its key expires.") {
-					<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" }>
+					<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
 						if n.Expiry.IsNull() {
 							<button class="btn" data-variant="outline" name="expiry" value="on">Turn on</button>
 						} else {
@@ -140,11 +140,11 @@ templ Node(n *api.Node) {
 			}
 			if a.IsAdmin() {
 				@card("Tags", "Tagged nodes are owned by their tags instead of a user.") {
-					@inlineForm("/ui/nodes/"+n.Id+"/tags", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "Save")
+					@inlineForm("/ui/nodes/"+n.Id+"/tags", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "Save", "Tags updated")
 				}
 				if len(n.AdvertisedRoutes) > 0 {
 					@card("Routes", "Approve the subnet routes this node advertises.") {
-						<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } class="grid gap-3">
+						<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } class="grid gap-3" data-toast="Routes updated">
 							for _, r := range n.AdvertisedRoutes {
 								<label class="label font-mono text-xs">
 									<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
@@ -165,7 +165,7 @@ templ Keys(keys []api.AuthKey, users []accounts.Account) {
 		{{ a := accounts.FromContext(ctx) }}
 		@heading("Keys", "Auth keys let devices join without logging in.") {
 			if a.Role.AtLeast(accounts.Member) {
-				@dialog("Create key", "primary", "Create a key", "/ui/keys") {
+				@dialog("Create key", "primary", "Create a key", "/ui/keys", secretModal) {
 					@field("Description", "description", "What the key is for")
 					if a.IsAdmin() {
 						@userSelect(users, a.UserID)
@@ -215,7 +215,7 @@ templ Keys(keys []api.AuthKey, users []accounts.Account) {
 					<td class="truncate text-muted-foreground">{ k.Description }</td>
 					<td class="text-right">
 						if a.CanManage(k.Owner) && k.State != api.AuthKeyStateRevoked {
-							@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/keys/"+k.Id+"/revoke") {
+							@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/keys/"+k.Id+"/revoke", toast("Key revoked")) {
 								Nodes that already joined with it are not affected.
 							}
 						}
@@ -231,7 +231,7 @@ templ Users(users []accounts.Account) {
 		{{ admin := accounts.FromContext(ctx).IsAdmin() }}
 		@heading("Users", "People who can log in. Each one is also a headscale user.") {
 			if admin {
-				@dialog("Add user", "primary", "Add a user", "/ui/users") {
+				@dialog("Add user", "primary", "Add a user", "/ui/users", secretModal) {
 					@field("Email", "name", "user@example.com")
 					<div class="field">
 						<label for="role">Role</label>
@@ -260,19 +260,19 @@ templ Users(users []accounts.Account) {
 templ User(u accounts.Account) {
 	@layout(u.Name, "/ui/users") {
 		@heading(u.Name, "") {
-			@dialog("New token", "outline", "Create a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token") {
+			@dialog("New token", "outline", "Create a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token", secretModal) {
 				Their current token stops working.
 			}
-			@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete") {
+			@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", toast("User deleted")) {
 				Their nodes will be deleted too. This cannot be undone.
 			}
 		}
 		<div class="grid max-w-3xl gap-6">
 			@card("Email", "Also their headscale username, used in the policy.") {
-				@inlineForm("/ui/users/"+u.UserID+"/rename", "name", u.Name, "Rename")
+				@inlineForm("/ui/users/"+u.UserID+"/rename", "name", u.Name, "Rename", "User renamed")
 			}
 			@card("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes and keys, admins manage everything.") {
-				<form method="post" action={ "/ui/users/" + u.UserID + "/role" } class="flex gap-2">
+				<form method="post" action={ "/ui/users/" + u.UserID + "/role" } class="flex gap-2" data-toast="Role updated">
 					@roleSelect(u.Role)
 					<button class="btn" data-variant="secondary">Save</button>
 				</form>
@@ -283,18 +283,18 @@ templ User(u accounts.Account) {
 
 templ Policy(data string) {
 	@layout("Policy", "/ui/policy") {
-		@editor("Policy", "Access control policy in HuJSON. Changes apply when saved.", data)
+		@editor("Policy", "Access control policy in HuJSON. Changes apply when saved.", data, "Policy saved")
 	}
 }
 
 templ Config(data string) {
 	@layout("Config", "/ui/config") {
-		@editor("Config", "headscale config in HuJSON. Saving restarts headscale.", data)
+		@editor("Config", "headscale config in HuJSON. Saving restarts headscale.", data, "")
 	}
 }
 
-templ editor(title, hint, data string) {
-	<form method="post">
+templ editor(title, hint, data, msg string) {
+	<form method="post" data-toast={ msg }>
 		@heading(title, hint) {
 			<button class="btn">Save</button>
 		}
@@ -316,28 +316,27 @@ templ editor(title, hint, data string) {
 		.ace-basecoat .ace_string { color: #86efac; }
 		.ace-basecoat .ace_constant { color: #fcd34d; }
 	</style>
-	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous"></script>
-	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js" integrity="sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs" crossorigin="anonymous"></script>
-	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js" integrity="sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o" crossorigin="anonymous"></script>
 	<script>
-		const el = document.querySelector('.editor');
-		const form = el.closest('form');
-		const editor = ace.edit(el, {
-			value: form.data.value,
-			mode: 'ace/mode/json5',
-			theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
-			fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-			fontSize: 14,
-			tabSize: 2,
-			highlightActiveLine: false,
-			showPrintMargin: false,
-			wrap: true,
-		});
-		editor.renderer.setPadding(0);
-		editor.renderer.setScrollMargin(8, 8);
-		editor.commands.bindKey('Ctrl-S|Cmd-S', () => form.requestSubmit());
-		form.onsubmit = () => { form.data.value = editor.getValue() };
-		editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
+		{
+			const el = document.querySelector('.editor');
+			const form = el.closest('form');
+			const editor = ace.edit(el, {
+				value: form.data.value,
+				mode: 'ace/mode/json5',
+				theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
+				fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+				fontSize: 14,
+				tabSize: 2,
+				highlightActiveLine: false,
+				showPrintMargin: false,
+				wrap: true,
+			});
+			editor.renderer.setPadding(0);
+			editor.renderer.setScrollMargin(8, 8);
+			editor.commands.bindKey('Ctrl-S|Cmd-S', () => form.requestSubmit());
+			form.onsubmit = () => { form.data.value = editor.getValue() };
+			editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
+		}
 	</script>
 }
 
@@ -345,15 +344,44 @@ templ Restarting() {
 	@layout("Restarting", "/ui/config") {
 		<p class="mt-[30vh] animate-pulse text-center text-muted-foreground">Config saved, restarting headscale…</p>
 		<script>
-			history.replaceState(null, '', '/ui/config')
-			const poll = () => fetch('/ui/login').then(() => location.assign('/ui/config'), () => setTimeout(poll, 1000));
-			setTimeout(poll, 2000);
+			{
+				const poll = () => fetch('/ui/login').then(() => location.assign('/ui/config'), () => setTimeout(poll, 1000));
+				setTimeout(poll, 2000);
+			}
 		</script>
+	}
+}
+
+templ Secret(secrets ...string) {
+	@layout("Copy it now", "") {
+		<dialog id="secret" class="dialog" closedby="none">
+			<div>
+				<header>
+					<h2>Copy it now</h2>
+					<p>You won't be able to see it again.</p>
+				</header>
+				<section class="grid gap-4">
+					for _, s := range secrets {
+						@copyField(s)
+					}
+				</section>
+				<footer>
+					<a href="" class="btn">Done</a>
+				</footer>
+				<script>
+					document.querySelectorAll('dialog[open]').forEach(d => d.close())
+					document.getElementById('secret').showModal()
+				</script>
+			</div>
+		</dialog>
 	}
 }
 
 templ Error(msg string) {
 	@layout("Error", "") {
 		@heading("Something went wrong", msg)
+		<div id="error" hidden>
+			@errorToast(msg)
+		</div>
 	}
 }
