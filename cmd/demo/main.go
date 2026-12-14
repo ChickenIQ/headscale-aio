@@ -84,6 +84,7 @@ func main() {
 	}
 	nodes[3].AdvertisedRoutes = []string{"0.0.0.0/0", "::/0", "192.168.1.0/24"}
 	nodes[3].EnabledRoutes = []string{"192.168.1.0/24"}
+	nodes[6].Approved = false
 	nodes[7].Expired = true
 	nodes[7].Expiry = nullable.NewNullableWithValue(now.Add(-3 * 24 * time.Hour))
 
@@ -94,18 +95,19 @@ func main() {
 		key(4, "e1d97a5c3b08", user(users[2]), api.AuthKeyStateRevoked, "", false, false, 6*24*time.Hour),
 		key(5, "92ac4f17be6d", tags("tag:server"), api.AuthKeyStateExpired, "Old servers", true, false, -3*24*time.Hour),
 	}
+	keys[0].Preapproved = true
 
 	pages := map[string]templ.Component{
 		"":          ui.Nodes(nodes, serverURL),
 		"ui":        ui.Nodes(nodes, serverURL),
 		"ui/nodes":  ui.Nodes(nodes, serverURL),
-		"ui/keys":   ui.Keys(keys, users),
+		"ui/keys":   ui.Keys(keys, users, true),
 		"ui/users":  ui.Users(users),
 		"ui/policy": ui.Policy(policy),
 		"ui/config": ui.Config(config),
 	}
 	for _, n := range nodes {
-		pages["ui/nodes/"+n.Id] = ui.Node(&n)
+		pages["ui/nodes/"+n.Id] = ui.Node(&n, true)
 	}
 	for _, u := range users {
 		pages["ui/users/"+u.UserID] = ui.User(u)
@@ -156,6 +158,7 @@ func node(id int, name, os string, owner nullable.Nullable[api.Owner], seen time
 		Created:            now.Add(-60 * 24 * time.Hour),
 		Expiry:             nullable.NewNullableWithValue(now.Add(120 * 24 * time.Hour)),
 		ConnectedToControl: seen == 0,
+		Approved:           true,
 	}
 }
 
