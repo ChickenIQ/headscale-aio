@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/juanfont/headscale/hscontrol/config"
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/tailscale/hujson"
 )
 
@@ -18,25 +20,22 @@ func (h *Headscale) FetchConfig() (string, error) {
 }
 
 func (h *Headscale) SaveConfig(data string) error {
-	tmp, err := os.CreateTemp(filepath.Dir(h.ConfigPath), ".headscale-aio-*"+filepath.Ext(h.ConfigPath))
+	name := filepath.Base(h.ConfigPath)
+	b := []byte(format(data))
+
+	loaded, err := config.CheckConfigData(name, filepath.Ext(name), b, os.Environ())
 	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-
-	_, err = tmp.WriteString(format(data))
-	if err := errors.Join(err, tmp.Chmod(0o600), tmp.Close()); err != nil {
-		return err
+		return configError(err)
 	}
 
-	loaded, err := config.CheckConfig(tmp.Name(), os.Environ())
+	loaded.Config.ConfigDir = filepath.Dir(h.ConfigPath)
 
 	var report strings.Builder
-	if err := config.CheckAll(&report, loaded.Config, loaded.Source(), err); err != nil {
+	if err := config.CheckAll(&report, loaded.Config, loaded.Source(), nil); err != nil {
 		return fmt.Errorf("%w\n%s", err, report.String())
 	}
 
-	return os.Rename(tmp.Name(), h.ConfigPath)
+	return os.WriteFile(h.ConfigPath, b, 0o600)
 }
 
 func (h *Headscale) SetServerURL(u string) error {
@@ -56,6 +55,16 @@ func (h *Headscale) SetServerURL(u string) error {
 	}
 
 	return h.SaveConfig(string(v.Pack()))
+}
+
+func configError(err error) error {
+	var ce *types.ConfigError
+	if !errors.As(err, &ce) {
+		return err
+	}
+
+	lines := []string{ce.Reason, ce.Detail, ce.Hint}
+	return errors.New(strings.Join(slices.DeleteFunc(lines, func(s string) bool { return s == "" }), "\n"))
 }
 
 func format(data string) string {
