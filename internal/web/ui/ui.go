@@ -31,6 +31,10 @@ func status(n api.Node) string {
 		return "expired"
 	}
 
+	if !n.Approved {
+		return "pending"
+	}
+
 	if n.ConnectedToControl {
 		return "online"
 	}

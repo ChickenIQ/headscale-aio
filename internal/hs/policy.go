@@ -1,6 +1,7 @@
 package hs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -15,7 +16,7 @@ func (h *Headscale) FetchPolicy(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	return p.Policy, nil
+	return cmp.Or(p.Policy, "{}"), nil
 }
 
 func (h *Headscale) SavePolicy(ctx context.Context, policy string) error {

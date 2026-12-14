@@ -22,7 +22,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Node(n))
+	return render(w, r, ui.Node(n, s.hs.Config.Node.DeviceApproval))
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
@@ -46,6 +46,14 @@ func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return redirect(w, r, "/ui/nodes/"+n.Id)
+}
+
+func (s *server) setNodeApproval(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.SetNodeApproval(r.Context(), r.PathValue("id"), r.FormValue("approved") == "on"); err != nil {
+		return err
+	}
+
+	return s.nodePage(w, r)
 }
 
 func (s *server) rejectNode(w http.ResponseWriter, r *http.Request) error {

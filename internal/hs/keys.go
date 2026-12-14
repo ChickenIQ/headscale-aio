@@ -19,6 +19,7 @@ func (h *Headscale) CreateKey(ctx context.Context, opts KeyOptions) (string, err
 	body := api.CreateAuthKeyBody{
 		Expiry:      new(time.Now().Add(opts.Expiry)),
 		Description: orNil(opts.Description),
+		Preapproved: &opts.Preapproved,
 		Ephemeral:   &opts.Ephemeral,
 		Reusable:    &opts.Reusable,
 	}

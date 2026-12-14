@@ -25,6 +25,10 @@ func (h *Headscale) RegisterNode(ctx context.Context, authID, userID string) (*a
 	return Value(h.Client.RegisterAuthRequestWithResponse(ctx, authID, api.RegisterAuthRequestBody{UserId: userID}))
 }
 
+func (h *Headscale) SetNodeApproval(ctx context.Context, id string, approved bool) error {
+	return Err(h.Client.SetNodeApprovalWithResponse(ctx, id, nil, api.SetNodeApprovalBody{Approved: approved}))
+}
+
 func (h *Headscale) RejectNode(ctx context.Context, authID string) error {
 	return Empty(h.Client.RejectAuthRequestWithResponse(ctx, authID))
 }

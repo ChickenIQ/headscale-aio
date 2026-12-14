@@ -130,7 +130,7 @@ templ option(value, label string, selected bool) {
 }
 
 templ dot(s string) {
-	<span class="size-2 shrink-0 rounded-full bg-muted-foreground/50 data-[s=online]:bg-emerald-500 data-[s=valid]:bg-emerald-500 data-[s=expired]:bg-destructive data-[s=revoked]:bg-destructive" data-s={ s }></span>
+	<span class="size-2 shrink-0 rounded-full bg-muted-foreground/50 data-[s=online]:bg-emerald-500 data-[s=valid]:bg-emerald-500 data-[s=expired]:bg-destructive data-[s=revoked]:bg-destructive data-[s=pending]:bg-amber-500" data-s={ s }></span>
 }
 
 templ statusDot(s string) {

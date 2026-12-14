@@ -88,11 +88,20 @@ templ Nodes(nodes []api.Node, serverURL string) {
 	}
 }
 
-templ Node(n *api.Node) {
+templ Node(n *api.Node, deviceApproval bool) {
 	@layout(n.Name, "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
 		@heading(n.Name, n.Fqdn) {
 			if a.CanManage(n.Owner) {
+				if !n.Approved {
+					<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
+						<button class="btn" name="approved" value="on">Approve</button>
+					</form>
+				} else if deviceApproval {
+					@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
+						It will lose access until it is approved again.
+					}
+				}
 				if !n.Expiry.IsNull() {
 					if n.Expired {
 						<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
@@ -172,7 +181,7 @@ templ Node(n *api.Node) {
 	}
 }
 
-templ Keys(keys []api.AuthKey, users []accounts.Account) {
+templ Keys(keys []api.AuthKey, users []accounts.Account, deviceApproval bool) {
 	@layout("Keys", "/ui/keys") {
 		{{ a := accounts.FromContext(ctx) }}
 		@heading("Keys", "Auth keys let devices join without logging in.") {
@@ -192,6 +201,12 @@ templ Keys(keys []api.AuthKey, users []accounts.Account) {
 						<input type="checkbox" class="input" name="ephemeral" value="1"/>
 						Ephemeral: devices are removed when they go offline
 					</label>
+					if deviceApproval {
+						<label class="label">
+							<input type="checkbox" class="input" name="preapproved" value="1"/>
+							Pre-approved: devices join without waiting for approval
+						</label>
+					}
 				}
 			}
 		}
@@ -211,6 +226,9 @@ templ Keys(keys []api.AuthKey, users []accounts.Account) {
 									}
 									if k.Ephemeral {
 										<span class="badge" data-variant="outline">Ephemeral</span>
+									}
+									if k.Preapproved {
+										<span class="badge" data-variant="outline">Pre-approved</span>
 									}
 								</div>
 							</div>

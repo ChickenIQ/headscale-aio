@@ -28,4 +28,5 @@ type KeyOptions struct {
 	UserID      string
 	Reusable    bool
 	Ephemeral   bool
+	Preapproved bool
 }
