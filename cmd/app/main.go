@@ -66,7 +66,6 @@ func run(ctx context.Context, cfgPath, addr string) error {
 				continue
 			}
 
-			log.Printf("recovery mode: %v", err)
 			if err := recovery(ctx, cfgPath, db, err, &ui); err != nil {
 				return err
 			}
@@ -105,6 +104,7 @@ func recovery(ctx context.Context, cfgPath string, db *gorm.DB, failure error, u
 		return err
 	}
 
+	log.Printf("recovery mode: %v", failure)
 	ui.Store(mux)
 	<-ctx.Done()
 	return nil

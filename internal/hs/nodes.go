@@ -17,8 +17,16 @@ func (h *Headscale) FetchNode(ctx context.Context, id string) (*api.Node, error)
 	return Value(h.Client.GetNodeWithResponse(ctx, id))
 }
 
+func (h *Headscale) FetchAuthRequest(ctx context.Context, id string) (*api.AuthRequest, error) {
+	return Value(h.Client.GetAuthRequestWithResponse(ctx, id))
+}
+
 func (h *Headscale) RegisterNode(ctx context.Context, authID, userID string) (*api.Node, error) {
 	return Value(h.Client.RegisterAuthRequestWithResponse(ctx, authID, api.RegisterAuthRequestBody{UserId: userID}))
+}
+
+func (h *Headscale) RejectNode(ctx context.Context, authID string) error {
+	return Empty(h.Client.RejectAuthRequestWithResponse(ctx, authID))
 }
 
 func (h *Headscale) RenameNode(ctx context.Context, id, name string) error {

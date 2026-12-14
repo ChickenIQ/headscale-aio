@@ -2,6 +2,7 @@ package hs
 
 import (
 	"context"
+	"errors"
 	"os"
 
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -32,19 +33,20 @@ func (h *Headscale) FetchOfflinePolicy(ctx context.Context) (string, error) {
 	return p.Data, err
 }
 
-func (h *Headscale) CheckOfflinePolicy(ctx context.Context) error {
+func (h *Headscale) OfflinePolicyRefused(ctx context.Context) bool {
 	db, err := h.openOffline(ctx, false)
 	if err != nil {
-		return err
+		return false
 	}
 	defer db.Close()
 
 	p, err := db.Policy()
 	if err != nil || p.Data == "" {
-		return err
+		return false
 	}
 
-	return db.CheckPolicy([]byte(p.Data))
+	_, refused := errors.AsType[*offline.RefusedError](db.CheckPolicy([]byte(p.Data)))
+	return refused
 }
 
 func (h *Headscale) SaveOfflinePolicy(ctx context.Context, policy string) error {

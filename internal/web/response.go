@@ -9,6 +9,7 @@ import (
 
 func render(w http.ResponseWriter, r *http.Request, page templ.Component, opts ...func(*templ.ComponentHandler)) error {
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Frame-Options", "DENY")
 	templ.Handler(page, opts...).ServeHTTP(w, r)
 	return nil
 }

@@ -26,12 +26,17 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
+	req, err := s.hs.FetchAuthRequest(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+
 	users, err := s.fetchAccounts(r)
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, ui.Register(users))
+	return render(w, r, ui.Register(req, users))
 }
 
 func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
@@ -41,6 +46,14 @@ func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return redirect(w, r, "/ui/nodes/"+n.Id)
+}
+
+func (s *server) rejectNode(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.RejectNode(r.Context(), r.PathValue("id")); err != nil {
+		return err
+	}
+
+	return redirect(w, r, "/ui/nodes")
 }
 
 func (s *server) renameNode(w http.ResponseWriter, r *http.Request) error {

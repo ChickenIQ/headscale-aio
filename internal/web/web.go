@@ -54,6 +54,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 
 	member("GET /ui/register/{id}", s.registerPage)
 	member("POST /ui/register/{id}", s.registerNode)
+	member("POST /ui/register/{id}/reject", s.rejectNode)
 
 	member("POST /ui/keys", s.createKey)
 	member("POST /ui/keys/{id}/revoke", s.revokeKey)
@@ -104,14 +105,15 @@ func newServer(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()
 }
 
 func Serve(ctx context.Context, addr string, h http.Handler) error {
-	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
 
 	done := make(chan error, 1)
 	context.AfterFunc(ctx, func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		done <- srv.Shutdown(shutdownCtx)
+		srv.Shutdown(shutdownCtx)
+		done <- srv.Close()
 	})
 
 	log.Printf("listening on http://%s", addr)

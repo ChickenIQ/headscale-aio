@@ -13,6 +13,7 @@ require (
 	github.com/tailscale/hujson v0.0.0-20261208193648-91791f591629
 	golang.org/x/sync v0.25.0
 	gorm.io/gorm v1.31.2
+	tailscale.com v1.105.0-pre.0.20261112091541-a2da5fbcaa53
 )
 
 require (
@@ -170,5 +171,4 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.62.0 // indirect
-	tailscale.com v1.105.0-pre.0.20261112091541-a2da5fbcaa53 // indirect
 )

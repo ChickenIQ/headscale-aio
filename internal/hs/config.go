@@ -1,6 +1,7 @@
 package hs
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/config"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/tailscale/hujson"
+	"tailscale.com/atomicfile"
 )
 
 func (h *Headscale) FetchConfig() (string, error) {
@@ -25,7 +27,7 @@ func (h *Headscale) SaveConfig(data string) error {
 		return err
 	}
 
-	return os.WriteFile(h.ConfigPath, b, 0o600)
+	return atomicfile.WriteFile(h.ConfigPath, b, 0o600)
 }
 
 func (h *Headscale) CheckConfig() error {
@@ -60,7 +62,7 @@ func (h *Headscale) SetServerURL(u string) error {
 		return err
 	}
 
-	v, err := hujson.Parse([]byte(data))
+	v, err := hujson.Parse([]byte(cmp.Or(strings.TrimSpace(data), "{}")))
 	if err != nil {
 		return err
 	}

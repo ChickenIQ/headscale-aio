@@ -17,10 +17,14 @@ func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), 
 		return nil, err
 	}
 
+	if !s.ac.HasAdmin() {
+		return nil, failure
+	}
+
 	title := "Config"
 	fetch := func(context.Context) (string, error) { return h.FetchConfig() }
 	save := func(_ context.Context, data string) error { return h.SaveConfig(data) }
-	if h.CheckConfig() == nil && h.CheckOfflinePolicy(ctx) != nil {
+	if h.CheckConfig() == nil && h.OfflinePolicyRefused(ctx) {
 		title, fetch, save = "Policy", h.FetchOfflinePolicy, h.SaveOfflinePolicy
 	}
 

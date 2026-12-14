@@ -32,15 +32,19 @@ templ Setup(serverURL string) {
 	}
 }
 
-templ Register(users []accounts.Account) {
+templ Register(req *api.AuthRequest, users []accounts.Account) {
 	@layout("Add device", "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
-		@formCard("Add this device?", "It will join your tailnet.", toast("Device added")) {
+		@formCard("Add "+req.Hostname+"?", "It will join your tailnet.", toast("Device added")) {
 			if a.IsAdmin() {
 				@userSelect(users, a.UserID)
 			}
-			<button class="btn">Add device</button>
+			<div class="grid grid-cols-2 gap-2">
+				<button class="btn" data-variant="outline" form="reject">Reject</button>
+				<button class="btn">Add device</button>
+			</div>
 		}
+		<form id="reject" method="post" action={ "/ui/register/" + req.Id + "/reject" } data-toast="Request rejected"></form>
 	}
 }
 
@@ -89,8 +93,16 @@ templ Node(n *api.Node) {
 		{{ a := accounts.FromContext(ctx) }}
 		@heading(n.Name, n.Fqdn) {
 			if a.CanManage(n.Owner) {
-				@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire", toast("Node expired")) {
-					It will have to log in again.
+				if !n.Expiry.IsNull() {
+					if n.Expired {
+						<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
+							<button class="btn" data-variant="outline" name="expiry" value="on">Renew</button>
+						</form>
+					} else {
+						@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire", toast("Node expired")) {
+							It will have to log in again.
+						}
+					}
 				}
 				@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", toast("Node deleted")) {
 					This cannot be undone.
