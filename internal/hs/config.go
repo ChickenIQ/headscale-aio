@@ -20,9 +20,25 @@ func (h *Headscale) FetchConfig() (string, error) {
 }
 
 func (h *Headscale) SaveConfig(data string) error {
-	name := filepath.Base(h.ConfigPath)
 	b := []byte(format(data))
+	if err := h.checkConfig(b); err != nil {
+		return err
+	}
 
+	return os.WriteFile(h.ConfigPath, b, 0o600)
+}
+
+func (h *Headscale) CheckConfig() error {
+	data, err := h.FetchConfig()
+	if err != nil {
+		return err
+	}
+
+	return h.checkConfig([]byte(data))
+}
+
+func (h *Headscale) checkConfig(b []byte) error {
+	name := filepath.Base(h.ConfigPath)
 	loaded, err := config.CheckConfigData(name, filepath.Ext(name), b, os.Environ())
 	if err != nil {
 		return configError(err)
@@ -35,7 +51,7 @@ func (h *Headscale) SaveConfig(data string) error {
 		return fmt.Errorf("%w\n%s", err, report.String())
 	}
 
-	return os.WriteFile(h.ConfigPath, b, 0o600)
+	return nil
 }
 
 func (h *Headscale) SetServerURL(u string) error {

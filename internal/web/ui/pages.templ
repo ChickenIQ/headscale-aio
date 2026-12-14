@@ -293,6 +293,37 @@ templ Config(data string) {
 	}
 }
 
+templ Recovery(title, data, failure string) {
+	@page("Recovery", recoveryHeader()) {
+		<div class="alert mb-6" data-variant="destructive">
+			<section class="whitespace-pre-line">{ failure }</section>
+		</div>
+		@editor(title, "Fix it to start headscale again. Saving restarts headscale.", data, "")
+	}
+}
+
+templ recoveryHeader() {
+	<header class="border-b">
+		<nav class="flex h-14 items-center gap-3 px-4">
+			<span class="font-semibold">headscale-aio</span>
+			<span class="badge" data-variant="destructive">Recovery mode</span>
+			<form method="post" action="/ui/logout" class="ml-auto">
+				<button class="btn max-sm:px-1.5" data-variant="ghost" data-size="sm">Log out</button>
+			</form>
+		</nav>
+	</header>
+}
+
+templ Unavailable() {
+	@page("Unavailable", recoveryHeader()) {
+		<div class="mx-auto mt-[20vh] max-w-sm">
+			@card("headscale is down", "An admin needs to fix it.") {
+				<a href="/ui/recovery" class="btn">Try again</a>
+			}
+		</div>
+	}
+}
+
 templ editor(title, hint, data, msg string) {
 	<form method="post" data-toast={ msg }>
 		@heading(title, hint) {
@@ -341,11 +372,11 @@ templ editor(title, hint, data, msg string) {
 }
 
 templ Restarting() {
-	@layout("Restarting", "/ui/config") {
-		<p class="mt-[30vh] animate-pulse text-center text-muted-foreground">Config saved, restarting headscale…</p>
+	@page("Restarting", templ.NopComponent) {
+		<p id="restarting" class="mt-[30vh] animate-pulse text-center text-muted-foreground">Saved, restarting headscale…</p>
 		<script>
 			{
-				const poll = () => fetch('/ui/login').then(() => location.assign('/ui/config'), () => setTimeout(poll, 1000));
+				const poll = () => document.getElementById('restarting') && fetch('/ui/login').then(() => location.assign('/ui/config'), () => setTimeout(poll, 1000));
 				setTimeout(poll, 2000);
 			}
 		</script>

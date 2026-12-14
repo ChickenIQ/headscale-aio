@@ -21,7 +21,7 @@ func New(ctx context.Context, cfgPath string) (*Headscale, error) {
 
 	cfg, err := config.Load(cfgPath, true, os.Environ())
 	if err != nil {
-		return nil, err
+		return nil, configError(err)
 	}
 
 	if cfg.Config.Policy.Mode != types.PolicyModeDB {

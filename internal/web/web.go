@@ -17,21 +17,13 @@ import (
 	"gorm.io/gorm"
 )
 
-func New(ctx context.Context, h *hs.Headscale, ac *store.Store, db *gorm.DB, restart func()) (*http.ServeMux, error) {
-	sessions, err := gormstore.New(db)
+func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*http.ServeMux, error) {
+	s, err := newServer(ctx, h, db, restart)
 	if err != nil {
 		return nil, err
 	}
-	context.AfterFunc(ctx, sessions.StopCleanup)
 
-	sm := scs.New()
-	sm.Cookie.Secure = strings.HasPrefix(h.Config.ServerURL, "https://")
-	sm.Lifetime = 30 * 24 * time.Hour
-	sm.Cookie.Path = "/ui"
-	sm.Store = sessions
-
-	s := &server{sm: sm, ac: ac, hs: h, restart: restart}
-	if !ac.HasAdmin() {
+	if !s.ac.HasAdmin() {
 		log.Printf("no admin yet, log in with setup token %s", setupToken)
 	}
 
@@ -88,6 +80,27 @@ func New(ctx context.Context, h *hs.Headscale, ac *store.Store, db *gorm.DB, res
 	admin("POST /ui/config", s.saveConfig)
 
 	return mux, nil
+}
+
+func newServer(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*server, error) {
+	ac, err := store.New(db, h)
+	if err != nil {
+		return nil, err
+	}
+
+	sessions, err := gormstore.New(db)
+	if err != nil {
+		return nil, err
+	}
+	context.AfterFunc(ctx, sessions.StopCleanup)
+
+	sm := scs.New()
+	sm.Lifetime = 30 * 24 * time.Hour
+	sm.Cookie.Secure = true
+	sm.Cookie.Path = "/ui"
+	sm.Store = sessions
+
+	return &server{sm: sm, ac: ac, hs: h, restart: restart}, nil
 }
 
 func Serve(ctx context.Context, addr string, h http.Handler) error {

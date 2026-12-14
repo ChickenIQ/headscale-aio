@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -15,7 +14,6 @@ import (
 	"syscall"
 
 	"github.com/chickeniq/headscale-aio/internal/hs"
-	"github.com/chickeniq/headscale-aio/internal/store"
 	"github.com/chickeniq/headscale-aio/internal/web"
 	"github.com/glebarez/sqlite"
 	"golang.org/x/sync/errgroup"
@@ -51,41 +49,25 @@ func run(ctx context.Context, cfgPath, addr string) error {
 		return err
 	}
 
-	var mux atomic.Pointer[http.ServeMux]
+	var ui atomic.Pointer[http.ServeMux]
+	ui.Store(http.NewServeMux())
 	g, ctx := errgroup.WithContext(ctx)
 
 	g.Go(func() error {
 		return web.Serve(ctx, addr, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			mux := mux.Load()
-			if mux == nil {
-				http.Error(w, "starting", http.StatusServiceUnavailable)
-				return
-			}
-
-			mux.ServeHTTP(w, r)
+			ui.Load().ServeHTTP(w, r)
 		}))
 	})
 
 	g.Go(func() error {
-		var good []byte
 		for ctx.Err() == nil {
-			cfg, err := os.ReadFile(cfgPath)
-			if err != nil {
-				return err
-			}
-
-			err = serve(ctx, cfgPath, db, &mux)
-			if err == nil {
-				good = cfg
+			err := serve(ctx, cfgPath, db, &ui)
+			if err == nil || ctx.Err() != nil {
 				continue
 			}
 
-			if good == nil || bytes.Equal(cfg, good) {
-				return err
-			}
-
-			log.Printf("restoring the previous config: %v", err)
-			if err := os.WriteFile(cfgPath, good, 0o600); err != nil {
+			log.Printf("recovery mode: %v", err)
+			if err := recovery(ctx, cfgPath, db, err, &ui); err != nil {
 				return err
 			}
 		}
@@ -105,16 +87,25 @@ func serve(ctx context.Context, cfgPath string, db *gorm.DB, ui *atomic.Pointer[
 		return err
 	}
 
-	ac, err := store.New(db, hc)
-	if err != nil {
-		return err
-	}
-
-	mux, err := web.New(ctx, hc, ac, db, restart)
+	mux, err := web.New(ctx, hc, db, restart)
 	if err != nil {
 		return err
 	}
 
 	ui.Store(mux)
 	return hc.Serve(ctx)
+}
+
+func recovery(ctx context.Context, cfgPath string, db *gorm.DB, failure error, ui *atomic.Pointer[http.ServeMux]) error {
+	ctx, restart := context.WithCancel(ctx)
+	defer restart()
+
+	mux, err := web.Recovery(ctx, cfgPath, db, restart, failure)
+	if err != nil {
+		return err
+	}
+
+	ui.Store(mux)
+	<-ctx.Done()
+	return nil
 }
