@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"cmp"
 	"strings"
 	"time"
 
@@ -15,15 +14,6 @@ var secretModal = templ.Attributes{"hx-target": "body", "hx-swap": "beforeend ig
 
 func toast(msg string) templ.Attributes {
 	return templ.Attributes{"data-toast": msg}
-}
-
-func owner(o api.UserOrTags) string {
-	v := o.GetOrEmpty()
-	if u, err := v.User.Get(); err == nil {
-		return cmp.Or(u.Name, u.LoginName)
-	}
-
-	return strings.Join(v.Tags, ", ")
 }
 
 func status(n api.Node) string {
@@ -42,9 +32,13 @@ func status(n api.Node) string {
 	return "offline"
 }
 
+func capitalize(s string) string {
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
 func expires(k api.AuthKey) string {
 	if k.State != api.AuthKeyStateValid {
-		return strings.ToUpper(string(k.State[:1])) + string(k.State[1:])
+		return capitalize(string(k.State))
 	}
 
 	return ago(k.Expiry)
@@ -53,12 +47,12 @@ func expires(k api.AuthKey) string {
 func ago(t nullable.Nullable[time.Time]) string {
 	v, err := t.Get()
 	if err != nil {
-		return "never"
+		return "Never"
 	}
 
 	if time.Until(v) > 50*365*24*time.Hour {
-		return "never"
+		return "Never"
 	}
 
-	return humanize.Time(v)
+	return capitalize(humanize.Time(v))
 }

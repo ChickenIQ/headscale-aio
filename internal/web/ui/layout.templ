@@ -21,12 +21,13 @@ templ page(title string, header templ.Component) {
 			<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content"/>
 			<meta name="color-scheme" content="dark"/>
 			<meta name="darkreader-lock"/>
+			<meta name="theme-color" content="#000000"/>
 			<title>{ title } - headscale-aio</title>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/basecoat.cdn.min.css" integrity="sha384-A+rQJpnSoueQDpgDtOphDPMtsCI9x4Z6VJw5rWe+NNgMBr1hBsg1k1J7oI9aemlx" crossorigin="anonymous"/>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.1/index.css" integrity="sha384-if8MdL2mPpInuz+gfwSqWsp0oVymAAWrxIgU35SlqXZzzjvGAQmx91Y+mMGGibpp" crossorigin="anonymous"/>
+			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.3.1/index.css" integrity="sha384-NST9F93++1eck4FnDE0yqyWiwNNfBoWDI9qHmFymatO15xmb9YIy6A3BP1wUJs2A" crossorigin="anonymous"/>
 			<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js" integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/basecoat.min.js" integrity="sha384-8quVTucELYP8gr//1Xmp9K6SgzUwJ+tAxvHrBlcYeRYIEi4hd9nkcLZJjqmEVZJ1" crossorigin="anonymous" defer></script>
-			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/select.min.js" integrity="sha384-p+S+yllCiHir61A2br83M5/fDlOo3h9nF6HvphfRCInyBshtr5XH7LYHpoePF8M+" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous" defer></script>
 			<script>
@@ -49,23 +50,64 @@ templ page(title string, header templ.Component) {
 			<style type="text/tailwindcss">
 				@theme {
 					--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+					--font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 				}
 				@theme inline {
 					--color-card: var(--card);
+					--color-muted: var(--muted);
 					--color-muted-foreground: var(--muted-foreground);
 					--color-accent: var(--accent);
+					--color-background: var(--background);
+					--color-foreground: var(--foreground);
 					--color-destructive: var(--destructive);
 				}
+				:root.dark {
+					--background: #000000;
+					--foreground: #ededed;
+					--card: #0a0a0a;
+					--card-foreground: #ededed;
+					--popover: #111111;
+					--popover-foreground: #ededed;
+					--primary: #ededed;
+					--primary-foreground: #0a0a0a;
+					--secondary: #1a1a1a;
+					--secondary-foreground: #ededed;
+					--muted: #1a1a1a;
+					--muted-foreground: #a1a1a1;
+					--accent: #1f1f1f;
+					--accent-foreground: #ededed;
+					--destructive: #e5484d;
+					--border: rgb(255 255 255 / 0.1);
+					--input: rgb(255 255 255 / 0.14);
+					--radius: 0.5rem;
+				}
+				.btn[data-variant=destructive] { @apply bg-red-600 text-white hover:bg-red-700; }
+				.badge[data-variant=destructive] { @apply text-red-300; }
 				@layer base {
 					*, ::before, ::after { border-color: var(--border); }
 					::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
+					a, button, input, select, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+					@media (max-width: 639px) {
+						.input, .select { font-size: 16px; }
+					}
 				}
 				@layer components {
 					.dialog { @apply text-start whitespace-normal; }
-					.dialog > * > header > h2 { @apply text-base; }
+					.dialog > * > header > h2 { @apply text-base wrap-anywhere; }
 					@media (max-height: 40rem) {
 						.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
 					}
+					form.htmx-request button:not([type=button], [form]) { @apply pointer-events-none; }
+					form.htmx-request button:not([type=button], [form])::before {
+						content: "";
+						@apply size-0 shrink-0 rounded-full border-0 border-current border-r-transparent -me-2 opacity-0;
+						animation: appear 0s 200ms forwards;
+					}
+					@media (prefers-reduced-motion: no-preference) {
+						form.htmx-request button:not([type=button], [form])::before { animation: spin 0.6s linear infinite, appear 0s 200ms forwards; }
+					}
+					@keyframes spin { to { rotate: 360deg; } }
+					@keyframes appear { to { width: 0.875rem; height: 0.875rem; border-width: 2px; margin-inline-end: 0; opacity: 1; } }
 				}
 			</style>
 		</head>
@@ -74,11 +116,12 @@ templ page(title string, header templ.Component) {
 			hx-status:4xx:inherited={ onError }
 			hx-status:5xx:inherited={ onError }
 		>
+			<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:text-background">Skip to Content</a>
 			@header
-			<main class="mx-auto max-w-6xl px-4 py-8">
+			<main id="main" class="mx-auto max-w-5xl px-4 py-6 sm:px-6">
 				{ children... }
 			</main>
-			<ol id="toaster" class="toaster"></ol>
+			<ol id="toaster" class="toaster" aria-live="polite"></ol>
 		</body>
 	</html>
 }
@@ -86,40 +129,56 @@ templ page(title string, header templ.Component) {
 templ nav(section string) {
 	{{ a := accounts.FromContext(ctx) }}
 	if a.UserID != "" {
-		<header class="border-b">
-			<nav class="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-1 px-4">
-				<a href="/ui/" class="justify-self-start font-semibold max-sm:hidden">headscale-aio</a>
-				<div class="col-start-2 flex gap-1 sm:gap-4">
-					@navLink(section, "/ui/nodes", "Nodes")
-					@navLink(section, "/ui/keys", "Keys")
-					@navLink(section, "/ui/users", "Users")
-					if a.IsAdmin() {
-						@navLink(section, "/ui/policy", "Policy")
-						@navLink(section, "/ui/config", "Config")
-					}
+		<header class="sticky -top-14 z-20 border-b bg-background/80 backdrop-blur sm:top-0">
+			<div class="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4 sm:px-6">
+				<a href="/ui/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
+				<div class="max-sm:hidden">
+					@tabs(section)
 				</div>
-				<form method="post" action="/ui/logout" class="justify-self-end">
-					<button class="btn max-sm:px-1.5" data-variant="ghost" data-size="sm">Log out</button>
-				</form>
-			</nav>
+				<div class="ml-auto flex min-w-0 items-center gap-3">
+					<span class="truncate text-sm text-muted-foreground max-md:hidden">{ a.Name }</span>
+					<form method="post" action="/ui/logout">
+						<button class="btn" data-variant="outline" data-size="sm">Log Out</button>
+					</form>
+				</div>
+			</div>
+			<div class="overflow-x-auto px-1 sm:hidden">
+				@tabs(section)
+			</div>
 		</header>
 	}
 }
 
+templ tabs(section string) {
+	<nav aria-label="Main" class="flex">
+		@navLink(section, "/ui/nodes", "Nodes")
+		@navLink(section, "/ui/keys", "Keys")
+		@navLink(section, "/ui/users", "Users")
+		if accounts.FromContext(ctx).IsAdmin() {
+			@navLink(section, "/ui/policy", "Policy")
+			@navLink(section, "/ui/config", "Config")
+		}
+	</nav>
+}
+
 templ navLink(section, href, label string) {
-	<a href={ href } class="btn data-active:bg-accent max-sm:px-1.5" data-variant="ghost" data-size="sm" data-active?={ strings.HasPrefix(section, href) }>{ label }</a>
+	<a
+		href={ href }
+		class="relative flex h-11 shrink-0 items-center px-3 text-sm text-muted-foreground transition-colors hover:text-foreground sm:h-14 data-active:text-foreground data-active:after:absolute data-active:after:inset-x-3 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:rounded-full data-active:after:bg-foreground"
+		data-active?={ strings.HasPrefix(section, href) }
+	>{ label }</a>
 }
 
 templ errorToast(msg string) {
 	<li class="toast" data-category="error" role="alert" data-duration="10000">
 		<div class="toast-content">
-			<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
+			<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
 			<section>
 				<h2 class="whitespace-pre-line first-letter:uppercase">{ msg }</h2>
 			</section>
 			<footer>
 				<button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Close">
-					<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+					<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
 				</button>
 			</footer>
 		</div>

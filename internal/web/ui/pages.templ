@@ -11,23 +11,35 @@ import (
 
 templ Login() {
 	@layout("Log in", "") {
-		@formCard("Log in to headscale-aio", "Use the token you were given.", nil) {
-			<input class="input" type="password" name="token" placeholder="Token" autofocus/>
-			<button class="btn">Log in</button>
+		@centered() {
+			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
+			@formCard("Log In", "Use the token you were given.", nil) {
+				<div class="field">
+					<label for="token">Token</label>
+					<input id="token" class="input" type="password" name="token" autocomplete="current-password" spellcheck="false" autofocus/>
+				</div>
+				<button class="btn">Log In</button>
+			}
 		}
 	}
 }
 
 templ Setup(serverURL string) {
 	@layout("Set up", "") {
-		@formCard("Set up headscale-aio", "Create the first admin.", secretModal) {
-			@field("Email", "name", "admin@example.com")
-			<div class="field">
-				<label for="server_url">Server URL</label>
-				<input id="server_url" class="input" name="server_url" value={ serverURL } placeholder="https://headscale.example.com"/>
-			</div>
-			<script>document.getElementById('server_url').value ||= location.origin</script>
-			<button class="btn">Create admin</button>
+		@centered() {
+			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
+			@formCard("Set Up headscale-aio", "Create the first admin.", secretModal) {
+				<div class="field">
+					<label for="name">Email</label>
+					<input id="name" class="input" type="email" name="name" placeholder="admin@example.com" autocomplete="email" spellcheck="false"/>
+				</div>
+				<div class="field">
+					<label for="server_url">Server URL</label>
+					<input id="server_url" class="input" type="url" name="server_url" value={ serverURL } placeholder="https://headscale.example.com" spellcheck="false"/>
+				</div>
+				<script>document.getElementById('server_url').value ||= location.origin</script>
+				<button class="btn">Create Admin</button>
+			}
 		}
 	}
 }
@@ -35,14 +47,16 @@ templ Setup(serverURL string) {
 templ Register(req *api.AuthRequest, users []accounts.Account) {
 	@layout("Add device", "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
-		@formCard("Add "+req.Hostname+"?", "It will join your tailnet.", toast("Device added")) {
-			if a.IsAdmin() {
-				@userSelect(users, a.UserID)
+		@centered() {
+			@formCard("Add "+req.Hostname+"?", "It will join your tailnet.", toast("Device added")) {
+				if a.IsAdmin() {
+					@userSelect(users, a.UserID)
+				}
+				<div class="grid grid-cols-2 gap-2">
+					<button class="btn" data-variant="outline" form="reject">Reject</button>
+					<button class="btn">Add Device</button>
+				</div>
 			}
-			<div class="grid grid-cols-2 gap-2">
-				<button class="btn" data-variant="outline" form="reject">Reject</button>
-				<button class="btn">Add device</button>
-			</div>
 		}
 		<form id="reject" method="post" action={ "/ui/register/" + req.Id + "/reject" } data-toast="Request rejected"></form>
 	}
@@ -52,37 +66,47 @@ templ Nodes(nodes []api.Node, serverURL string) {
 	@layout("Nodes", "/ui/nodes") {
 		@heading("Nodes", "Devices in your tailnet.") {
 			if accounts.FromContext(ctx).Role.AtLeast(accounts.Member) {
-				<button type="button" class="btn" commandfor="add-node" command="show-modal">Add node</button>
-				<dialog id="add-node" class="dialog" closedby="any">
+				<button type="button" class="btn" commandfor="add-node" command="show-modal">Add Node…</button>
+				<dialog id="add-node" class="dialog overscroll-contain" closedby="any">
 					<div>
 						<header>
-							<h2>Add a node</h2>
+							<h2>Add a Node</h2>
 							<p>Run this on the device, then open the link it prints.</p>
 						</header>
 						<section>
 							@copyField("tailscale up --login-server " + serverURL)
 						</section>
 						<footer class="sm:justify-between">
-							<a href="/ui/keys" class="btn" data-variant="outline">Use a key instead</a>
+							<a href="/ui/keys" class="btn" data-variant="ghost">Use a Key Instead</a>
 							<button type="button" class="btn" data-variant="outline" commandfor="add-node" command="close">Close</button>
 						</footer>
 					</div>
 				</dialog>
 			}
 		}
-		@table("Name", "Owner", "Last seen", "Status") {
-			for _, n := range nodes {
-				<tr class="relative">
-					<td class="whitespace-normal wrap-anywhere">
-						<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
-						<div class="font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
-					</td>
-					<td class="whitespace-normal wrap-anywhere">{ owner(n.Owner) }</td>
-					<td class="text-muted-foreground">{ ago(n.LastSeen) }</td>
-					<td>
-						@statusDot(status(n))
-					</td>
-				</tr>
+		if len(nodes) == 0 {
+			@empty("No Nodes Yet", "Nodes show up here once a device joins your tailnet.")
+		} else {
+			@table("Name", "Owner", "Last Seen", "Status") {
+				for _, n := range nodes {
+					<tr class="relative">
+						<td class="whitespace-normal wrap-anywhere">
+							<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
+							<div class="font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
+							<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
+								@ownerLabel(n.Owner)
+								<span>{ ago(n.LastSeen) }</span>
+							</div>
+						</td>
+						<td class="whitespace-normal wrap-break-word">
+							@ownerLabel(n.Owner)
+						</td>
+						<td class="text-muted-foreground">{ ago(n.LastSeen) }</td>
+						<td>
+							@statusDot(status(n))
+						</td>
+					</tr>
+				}
 			}
 		}
 	}
@@ -91,94 +115,131 @@ templ Nodes(nodes []api.Node, serverURL string) {
 templ Node(n *api.Node, deviceApproval bool) {
 	@layout(n.Name, "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
-		<div class="max-w-3xl">
-			@heading(n.Name, n.Fqdn) {
-				if a.CanManage(n.Owner) {
-					if !n.Approved {
-						<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
-							<button class="btn" name="approved" value="on">Approve</button>
-						</form>
-					} else if deviceApproval {
-						@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
-							It will lose access until it is approved again.
+		{{ manage := a.CanManage(n.Owner) }}
+		@back("/ui/nodes", "Nodes")
+		@heading(n.Name, n.Fqdn)
+		if n.Expired {
+			@callout("error", "Key Expired", "This node has to log in again before it can reach the tailnet.") {
+				if manage {
+					<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
+						<button class="btn" data-size="sm" name="expiry" value="on">Renew</button>
+					</form>
+				}
+			}
+		} else if !n.Approved {
+			@callout("warning", "Waiting for Approval", "This node can’t reach the tailnet until it is approved.") {
+				if manage {
+					<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
+						<button class="btn" data-size="sm" name="approved" value="on">Approve</button>
+					</form>
+				}
+			}
+		}
+		<div class="grid gap-4">
+			@panel("Details", "") {
+				<dl class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm wrap-break-word max-sm:gap-x-4 lg:grid-cols-3 [&_dd]:mt-1 [&_dd]:min-w-0 [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
+					<div>
+						<dt>Status</dt>
+						<dd>
+							@statusDot(status(*n))
+						</dd>
+					</div>
+					<div>
+						<dt>Owner</dt>
+						<dd>
+							@ownerLabel(n.Owner)
+						</dd>
+					</div>
+					<div>
+						<dt>Addresses</dt>
+						<dd class="font-mono text-xs/5">{ strings.Join(n.Addresses, ", ") }</dd>
+					</div>
+					<div>
+						<dt>Hostname</dt>
+						<dd>{ n.Hostname }</dd>
+					</div>
+					<div>
+						<dt>OS</dt>
+						<dd>{ n.Os } { n.ClientVersion }</dd>
+					</div>
+					if len(n.EnabledRoutes) > 0 {
+						<div>
+							<dt>Routes</dt>
+							<dd class="font-mono text-xs/5">{ strings.Join(n.EnabledRoutes, ", ") }</dd>
+						</div>
+					}
+					<div>
+						<dt>Last Seen</dt>
+						<dd>{ ago(n.LastSeen) }</dd>
+					</div>
+					<div>
+						<dt>Key Expires</dt>
+						<dd>{ ago(n.Expiry) }</dd>
+					</div>
+					<div>
+						<dt>Created</dt>
+						<dd>{ humanize.Time(n.Created) }</dd>
+					</div>
+				</dl>
+			}
+			if manage {
+				<section class="divide-y rounded-xl border bg-card">
+					@settingForm("Name", "Used for MagicDNS.", "/ui/nodes/"+n.Id+"/rename", "Save", "Node renamed") {
+						@settingInput("Name", "text", "name", n.Name, "")
+					}
+					if a.IsAdmin() {
+						@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/ui/nodes/"+n.Id+"/tags", "Save", "Tags updated") {
+							@settingInput("Tags", "text", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "tag:server, tag:web")
+						}
+						if len(n.AdvertisedRoutes) > 0 {
+							@settingForm("Routes", "Approve the subnet routes this node advertises.", "/ui/nodes/"+n.Id+"/routes", "Save", "Routes updated") {
+								<div class="grid w-full gap-3 max-sm:gap-0">
+									for _, r := range n.AdvertisedRoutes {
+										<label class="label font-mono text-xs max-sm:min-h-11">
+											<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
+											{ r }
+										</label>
+									}
+								</div>
+							}
 						}
 					}
-					if !n.Expiry.IsNull() {
-						if n.Expired {
-							<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
-								<button class="btn" name="expiry" value="on">Renew</button>
-							</form>
-						} else {
+				</section>
+			}
+			if manage {
+				<section class="divide-y rounded-xl border bg-card">
+					@actionRow("Key Expiry", "Make the node log in again when its key expires.") {
+						<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
+							if n.Expiry.IsNull() {
+								<button class="btn" data-variant="outline" name="expiry" value="on">Turn On</button>
+							} else {
+								<button class="btn" data-variant="outline" name="expiry" value="off">Turn Off</button>
+							}
+						</form>
+					}
+					if !n.Expiry.IsNull() && !n.Expired {
+						@actionRow("Expire Key", "The node has to log in again right away.") {
 							@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire", toast("Node expired")) {
 								It will have to log in again.
 							}
 						}
 					}
-					@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", toast("Node deleted")) {
-						This cannot be undone.
-					}
-				}
-			}
-			<div class="grid gap-6">
-				@card("Details", "") {
-					<dl class="grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-3 wrap-break-word sm:grid-cols-[10rem_1fr] [&_dd]:min-w-0 [&_dt]:text-muted-foreground">
-						<dt>Status</dt>
-						<dd>
-							@statusDot(status(*n))
-						</dd>
-						<dt>Owner</dt>
-						<dd>{ owner(n.Owner) }</dd>
-						<dt>Addresses</dt>
-						<dd class="font-mono text-xs">{ strings.Join(n.Addresses, ", ") }</dd>
-						<dt>Hostname</dt>
-						<dd>{ n.Hostname }</dd>
-						<dt>OS</dt>
-						<dd>{ n.Os } { n.ClientVersion }</dd>
-						if len(n.EnabledRoutes) > 0 {
-							<dt>Routes</dt>
-							<dd class="font-mono text-xs">{ strings.Join(n.EnabledRoutes, ", ") }</dd>
-						}
-						<dt>Last seen</dt>
-						<dd>{ ago(n.LastSeen) }</dd>
-						<dt>Key expires</dt>
-						<dd>{ ago(n.Expiry) }</dd>
-						<dt>Created</dt>
-						<dd>{ humanize.Time(n.Created) }</dd>
-					</dl>
-				}
-				if a.CanManage(n.Owner) {
-					@card("Name", "Used for MagicDNS.") {
-						@inlineForm("/ui/nodes/"+n.Id+"/rename", "name", n.Name, "Rename", "Node renamed")
-					}
-					@card("Key expiry", "Make the node log in again when its key expires.") {
-						<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
-							if n.Expiry.IsNull() {
-								<button class="btn" data-variant="outline" name="expiry" value="on">Turn on</button>
-							} else {
-								<button class="btn" data-variant="outline" name="expiry" value="off">Turn off</button>
+					if n.Approved && deviceApproval {
+						@actionRow("Approval", "Unapproved nodes can’t reach the tailnet.") {
+							@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
+								It will lose access until it is approved again.
 							}
-						</form>
-					}
-				}
-				if a.IsAdmin() {
-					@card("Tags", "Tagged nodes are owned by their tags instead of a user.") {
-						@inlineForm("/ui/nodes/"+n.Id+"/tags", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "Save", "Tags updated")
-					}
-					if len(n.AdvertisedRoutes) > 0 {
-						@card("Routes", "Approve the subnet routes this node advertises.") {
-							<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } class="grid gap-3" data-toast="Routes updated">
-								for _, r := range n.AdvertisedRoutes {
-									<label class="label font-mono text-xs">
-										<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
-										{ r }
-									</label>
-								}
-								<button class="btn w-fit" data-variant="secondary">Save</button>
-							</form>
 						}
 					}
-				}
-			</div>
+				</section>
+				<section class="rounded-xl border border-destructive/40 bg-card">
+					@actionRow("Delete Node", "Remove the node from your tailnet. This cannot be undone.") {
+						@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", toast("Node deleted")) {
+							This cannot be undone.
+						}
+					}
+				</section>
+			}
 		</div>
 	}
 }
@@ -188,71 +249,76 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, deviceApproval bool) {
 		{{ a := accounts.FromContext(ctx) }}
 		@heading("Keys", "Auth keys let devices join without logging in.") {
 			if a.Role.AtLeast(accounts.Member) {
-				@dialog("Create key", "primary", "Create a key", "/ui/keys", secretModal) {
-					@field("Description", "description", "What the key is for")
+				@dialog("Create Key", "primary", "Create a Key", "/ui/keys", secretModal) {
+					@field("Description", "description", "CI runners")
 					if a.IsAdmin() {
 						@userSelect(users, a.UserID)
 						@field("Tags (optional)", "tags", "tag:server, tag:web")
 					}
-					@field("Expiry in days (0 = never)", "days", "1")
-					<label class="label">
-						<input type="checkbox" class="input" name="reusable" value="1"/>
-						Reusable: can be used more than once
-					</label>
-					<label class="label">
-						<input type="checkbox" class="input" name="ephemeral" value="1"/>
-						Ephemeral: devices are removed when they go offline
-					</label>
-					if deviceApproval {
-						<label class="label">
-							<input type="checkbox" class="input" name="preapproved" value="1"/>
-							Pre-approved: devices join without waiting for approval
-						</label>
-					}
+					<div class="field">
+						<label for="days">Expires in days (0 = never)</label>
+						<input id="days" class="input" type="number" inputmode="numeric" min="0" name="days" placeholder="1"/>
+					</div>
+					<div class="grid gap-2">
+						@toggle("reusable", "Reusable", "Can be used more than once.")
+						@toggle("ephemeral", "Ephemeral", "Devices are removed when they go offline.")
+						if deviceApproval {
+							@toggle("preapproved", "Pre-approved", "Devices join without waiting for approval.")
+						}
+					</div>
 				}
 			}
 		}
-		@table("Key", "Owner", "Expires", "") {
-			for _, k := range keys {
-				<tr>
-					<td class="whitespace-normal wrap-anywhere">
-						<div class="flex items-center gap-3">
-							@dot(string(k.State))
-							<div class="grid min-w-0 gap-1">
-								if k.Description != "" {
-									<div class="font-medium">{ k.Description }</div>
-								}
-								<div class="flex flex-wrap items-center gap-1">
-									<span class="mr-1 font-mono text-xs text-muted-foreground">{ k.Prefix }</span>
-									if k.Reusable {
-										<span class="badge" data-variant="outline">Reusable</span>
-									} else {
-										<span class="badge" data-variant="outline">Single use</span>
+		if len(keys) == 0 && a.Role.AtLeast(accounts.Member) {
+			@empty("No Keys Yet", "Create a key to add devices without logging in on them.")
+		} else if len(keys) == 0 {
+			@empty("No Keys Yet", "Keys for your account show up here.")
+		} else {
+			@table("Key", "Owner", "Expires", "") {
+				for _, k := range keys {
+					<tr>
+						<td class="whitespace-normal wrap-anywhere">
+							<div class="flex items-center gap-3">
+								<div class="grid min-w-0 gap-1">
+									if k.Description != "" {
+										<div class="font-medium">{ k.Description }</div>
 									}
-									if k.Ephemeral {
-										<span class="badge" data-variant="outline">Ephemeral</span>
-									}
-									if k.Preapproved {
-										<span class="badge" data-variant="outline">Pre-approved</span>
-									}
-								</div>
-								<div class="flex flex-wrap gap-x-3 text-xs text-muted-foreground sm:hidden">
-									<span>{ owner(k.Owner) }</span>
-									<span>{ expires(k) }</span>
+									<div class="flex flex-wrap items-center gap-1">
+										<span class="mr-1 font-mono text-xs text-muted-foreground">{ k.Prefix }</span>
+										if k.Reusable {
+											<span class="badge" data-variant="outline">Reusable</span>
+										} else {
+											<span class="badge" data-variant="outline">Single use</span>
+										}
+										if k.Ephemeral {
+											<span class="badge" data-variant="outline">Ephemeral</span>
+										}
+										if k.Preapproved {
+											<span class="badge" data-variant="outline">Pre-approved</span>
+										}
+									</div>
+									<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
+										@ownerLabel(k.Owner)
+										@keyStatus(k)
+									</div>
 								</div>
 							</div>
-						</div>
-					</td>
-					<td class="whitespace-normal wrap-anywhere">{ owner(k.Owner) }</td>
-					<td class="text-muted-foreground">{ expires(k) }</td>
-					<td class="text-right">
-						if a.CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
-							@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/keys/"+k.Id+"/revoke", toast("Key revoked")) {
-								Nodes that already joined with it are not affected.
+						</td>
+						<td class="whitespace-normal wrap-break-word">
+							@ownerLabel(k.Owner)
+						</td>
+						<td class="text-muted-foreground">
+							@keyStatus(k)
+						</td>
+						<td class="text-right">
+							if a.CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
+								@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/keys/"+k.Id+"/revoke", toast("Key revoked")) {
+									Nodes that already joined with it are not affected.
+								}
 							}
-						}
-					</td>
-				</tr>
+						</td>
+					</tr>
+				}
 			}
 		}
 	}
@@ -263,8 +329,11 @@ templ Users(users []accounts.Account) {
 		{{ admin := accounts.FromContext(ctx).IsAdmin() }}
 		@heading("Users", "People who can log in. Each one is also a headscale user.") {
 			if admin {
-				@dialog("Add user", "primary", "Add a user", "/ui/users", secretModal) {
-					@field("Email", "name", "user@example.com")
+				@dialog("Add User", "primary", "Add a User", "/ui/users", secretModal) {
+					<div class="field">
+						<label for="name">Email</label>
+						<input id="name" class="input" type="email" name="name" placeholder="user@example.com" autocomplete="off" spellcheck="false"/>
+					</div>
 					<div class="field">
 						<label for="role">Role</label>
 						@roleSelect(accounts.Member)
@@ -275,14 +344,18 @@ templ Users(users []accounts.Account) {
 		@table("Email", "Role") {
 			for _, u := range users {
 				<tr class="relative">
-					<td class="whitespace-normal wrap-anywhere">
+					<td class="whitespace-normal wrap-break-word">
 						if admin {
-							<a href={ "/ui/users/" + u.UserID } class="font-medium after:absolute after:inset-0">{ u.Name }</a>
+							<a href={ "/ui/users/" + u.UserID } class="font-medium after:absolute after:inset-0">
+								@email(u.Name)
+							</a>
 						} else {
-							<span class="font-medium">{ u.Name }</span>
+							<span class="font-medium">
+								@email(u.Name)
+							</span>
 						}
 					</td>
-					<td class="capitalize">{ string(u.Role) }</td>
+					<td class="w-32 capitalize">{ string(u.Role) }</td>
 				</tr>
 			}
 		}
@@ -291,79 +364,90 @@ templ Users(users []accounts.Account) {
 
 templ User(u accounts.Account) {
 	@layout(u.Name, "/ui/users") {
-		<div class="max-w-3xl">
-			@heading(u.Name, "") {
-				@dialog("New token", "outline", "Create a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token", secretModal) {
-					Their current token stops working.
+		@back("/ui/users", "Users")
+		@heading(u.Name, "")
+		<div class="grid gap-4">
+			<section class="divide-y rounded-xl border bg-card">
+				@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed") {
+					@settingInput("Email", "email", "name", u.Name, "")
 				}
-				@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", toast("User deleted")) {
-					Their nodes will be deleted too. This cannot be undone.
+				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated") {
+					@roleSelect(u.Role)
 				}
-			}
-			<div class="grid gap-6">
-				@card("Email", "Also their headscale username, used in the policy.") {
-					@inlineForm("/ui/users/"+u.UserID+"/rename", "name", u.Name, "Rename", "User renamed")
+			</section>
+			<section class="rounded-xl border bg-card">
+				@actionRow("Login Token", "Create a new token to log in with. Their current token stops working.") {
+					@dialog("New Token", "outline", "Create a New Token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token", secretModal) {
+						Their current token stops working.
+					}
 				}
-				@card("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes and keys, admins manage everything.") {
-					<form method="post" action={ "/ui/users/" + u.UserID + "/role" } class="flex gap-2" data-toast="Role updated">
-						@roleSelect(u.Role)
-						<button class="btn" data-variant="secondary">Save</button>
-					</form>
+			</section>
+			<section class="rounded-xl border border-destructive/40 bg-card">
+				@actionRow("Delete User", "Their nodes are deleted too. This cannot be undone.") {
+					@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", toast("User deleted")) {
+						Their nodes will be deleted too. This cannot be undone.
+					}
 				}
-			</div>
+			</section>
 		</div>
 	}
 }
 
 templ Policy(data string) {
 	@layout("Policy", "/ui/policy") {
-		@editor("Policy", "Access control policy in HuJSON. Changes apply when saved.", data, "Policy saved")
+		@editor("Policy", "Access control policy in HuJSON. Changes apply when saved.", "policy.hujson", "Save Policy", data, "Policy saved")
 	}
 }
 
 templ Config(data string) {
 	@layout("Config", "/ui/config") {
-		@editor("Config", "headscale config in HuJSON. Saving restarts headscale.", data, "")
+		@editor("Config", "headscale config in HuJSON. Saving restarts headscale.", "config.hujson", "Save & Restart", data, "")
 	}
 }
 
 templ Recovery(title, data, failure string) {
-	@page("Recovery", recoveryHeader()) {
-		<div class="alert mb-6" data-variant="destructive">
-			<section class="whitespace-pre-line">{ failure }</section>
+	@page("Recovery", recoveryHeader(true)) {
+		<div class="mb-6 rounded-xl border border-destructive/40 bg-destructive/10 p-4">
+			<p class="font-medium text-destructive">headscale failed to start</p>
+			<pre class="mt-2 whitespace-pre-wrap wrap-break-word font-mono text-xs/5 text-foreground/80">{ failure }</pre>
 		</div>
-		@editor(title, "Fix it to start headscale again. Saving restarts headscale.", data, "")
+		@editor(title, "Fix it to start headscale again. Saving restarts headscale.", strings.ToLower(title)+".hujson", "Save & Restart", data, "")
 	}
 }
 
-templ recoveryHeader() {
+templ recoveryHeader(badge bool) {
 	<header class="border-b">
-		<nav class="flex h-14 items-center gap-3 px-4">
-			<span class="font-semibold">headscale-aio</span>
-			<span class="badge" data-variant="destructive">Recovery mode</span>
+		<div class="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4 sm:px-6">
+			<span class="font-semibold tracking-tight">headscale-aio</span>
+			if badge {
+				<span class="badge" data-variant="destructive">Recovery Mode</span>
+			}
 			<form method="post" action="/ui/logout" class="ml-auto">
-				<button class="btn max-sm:px-1.5" data-variant="ghost" data-size="sm">Log out</button>
+				<button class="btn" data-variant="outline" data-size="sm">Log Out</button>
 			</form>
-		</nav>
+		</div>
 	</header>
 }
 
 templ Unavailable() {
-	@page("Unavailable", recoveryHeader()) {
-		<div class="mx-auto mt-[20vh] max-w-sm">
-			@card("headscale is down", "An admin needs to fix it.") {
-				<a href="/ui/recovery" class="btn">Try again</a>
+	@page("Unavailable", recoveryHeader(false)) {
+		@centered() {
+			@card("headscale Is Down", "An admin needs to fix it.") {
+				<a href="/ui/recovery" class="btn">Try Again</a>
 			}
-		</div>
+		}
 	}
 }
 
-templ editor(title, hint, data, msg string) {
+templ editor(title, hint, file, submit, data, msg string) {
 	<form method="post" data-toast={ msg }>
 		@heading(title, hint) {
-			<button class="btn">Save</button>
+			<button class="btn">{ submit }</button>
 		}
-		<div class="editor h-[calc(100vh-15rem)] rounded-xl border"></div>
+		<div class="overflow-hidden rounded-xl border bg-card">
+			<div class="border-b bg-muted/40 px-4 py-2 font-mono text-xs text-muted-foreground">{ file }</div>
+			<div class="editor h-[calc(100dvh-20rem)] sm:h-[calc(100dvh-17rem)] min-h-80"></div>
+		</div>
 		<textarea name="data" hidden>{ data }</textarea>
 	</form>
 	<style>
@@ -386,15 +470,15 @@ templ editor(title, hint, data, msg string) {
 			const el = document.querySelector('.editor');
 			const form = el.closest('form');
 			const editor = ace.edit(el, {
+				tabSize: 2,
 				value: form.data.value,
 				mode: 'ace/mode/json5',
 				theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
-				fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+				fontFamily: '"Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
 				fontSize: 14,
-				tabSize: 2,
 				highlightActiveLine: false,
 				showPrintMargin: false,
-				wrap: true,
+				wrap: false,
 			});
 			editor.renderer.setPadding(0);
 			editor.renderer.setScrollMargin(8, 8);
@@ -407,7 +491,11 @@ templ editor(title, hint, data, msg string) {
 
 templ Restarting() {
 	@page("Restarting", templ.NopComponent) {
-		<p id="restarting" class="mt-[30vh] animate-pulse text-center text-muted-foreground">Saved, restarting headscale…</p>
+		<div id="restarting" role="status" class="flex min-h-[70dvh] flex-col items-center justify-center text-center">
+			<span class="mb-4 size-6 rounded-full border-2 border-foreground/15 border-t-foreground motion-safe:animate-spin" aria-hidden="true"></span>
+			<h1 class="font-medium">Restarting headscale…</h1>
+			<p class="mt-1 text-sm text-muted-foreground">Saved. This page reloads when it is back.</p>
+		</div>
 		<script>
 			{
 				const poll = () => document.getElementById('restarting') && fetch('/ui/login').then(() => location.assign('/ui/config'), () => setTimeout(poll, 1000));
@@ -419,11 +507,11 @@ templ Restarting() {
 
 templ Secret(secrets ...string) {
 	@layout("Copy it now", "") {
-		<dialog id="secret" class="dialog" closedby="none">
+		<dialog id="secret" class="dialog overscroll-contain" closedby="none">
 			<div>
 				<header>
-					<h2>Copy it now</h2>
-					<p>You won't be able to see it again.</p>
+					<h2>Copy It Now</h2>
+					<p>You won’t be able to see it again.</p>
 				</header>
 				<section class="grid gap-4">
 					for _, s := range secrets {
@@ -444,7 +532,11 @@ templ Secret(secrets ...string) {
 
 templ Error(msg string) {
 	@layout("Error", "") {
-		@heading("Something went wrong", msg)
+		@centered() {
+			@card("Something Went Wrong", msg) {
+				<a href="/ui/nodes" class="btn">Back to Nodes</a>
+			}
+		}
 		<div id="error" hidden>
 			@errorToast(msg)
 		</div>
