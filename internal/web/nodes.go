@@ -36,13 +36,20 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Register(req, users))
+	return render(w, r, ui.Register(req, users, s.hs.Config.Node.DeviceApproval))
 }
 
 func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 	n, err := s.hs.RegisterNode(r.Context(), r.PathValue("id"), selectedUserID(r))
 	if err != nil {
 		return err
+	}
+
+	// Until hs adds a better way
+	if s.hs.Config.Node.DeviceApproval {
+		if err := s.hs.SetNodeApproval(r.Context(), n.Id, false); err != nil {
+			return err
+		}
 	}
 
 	return redirect(w, r, "/ui/nodes/"+n.Id)

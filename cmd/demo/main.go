@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -20,11 +22,41 @@ import (
 const serverURL = "https://headscale.example.com"
 
 const script = `<script>
-document.addEventListener('submit', e => {
-	e.preventDefault()
-	e.target.closest('dialog')?.close()
-	document.getElementById('toaster').toast({category: 'info', title: 'This is a demo', description: 'Nothing is saved.'})
-}, true)
+	const show = () => {
+		const doc = new DOMParser().parseFromString(pages[location.hash.slice(1)] ?? pages['/ui/nodes'], 'text/html')
+		document.title = doc.title
+		document.body.replaceWith(doc.body)
+		document.body.querySelectorAll('script').forEach(old => {
+			const s = document.createElement('script')
+			s.textContent = old.textContent
+			old.replaceWith(s)
+		})
+
+		document.querySelector('header a[href="/ui/"]')?.insertAdjacentHTML('beforeend', ' <span class="badge" data-variant="secondary">DEMO</span>')
+		document.getElementById('url-warning')?.remove()
+		scrollTo(0, 0)
+	}
+
+	document.addEventListener('click', e => {
+		const a = e.target.closest('a[href^="/ui/"]')
+		if (!a) return
+
+		e.preventDefault()
+		location.hash = a.getAttribute('href') === '/ui/' ? '/ui/nodes' : a.getAttribute('href')
+	}, true)
+
+	let last = 0
+	document.addEventListener('submit', e => {
+		e.preventDefault()
+		e.target.closest('dialog')?.close()
+		if (Date.now() - last < 3000) return
+
+		last = Date.now()
+		document.getElementById('toaster').toast({category: 'info', title: 'This is a demo', description: 'Nothing is saved.'})
+	}, true)
+
+	addEventListener('hashchange', show)
+	addEventListener('DOMContentLoaded', show)
 </script>`
 
 const policy = `{
@@ -57,19 +89,18 @@ const config = `{
 `
 
 var (
-	out  = flag.String("out", "site", "directory to write the site to")
-	base = flag.String("base", "", "path the site is served under, like /headscale-aio")
-	now  = time.Now()
+	out = flag.String("out", "site", "directory to write the site to")
+	now = time.Now()
 )
 
 func main() {
 	flag.Parse()
 
-	admin := accounts.Account{UserID: "1", Name: "admin@example.com", Role: accounts.Admin}
+	admin := accounts.Account{UserID: "1", Name: "admin@example.com", Role: accounts.Admin, LastSeen: now}
 	users := []accounts.Account{
 		admin,
-		{UserID: "2", Name: "john@example.com", Role: accounts.Member},
-		{UserID: "3", Name: "jane@example.com", Role: accounts.Viewer},
+		{UserID: "2", Name: "john@example.com", Role: accounts.Member, LastSeen: now.Add(-3 * time.Hour)},
+		{UserID: "3", Name: "jane@example.com", Role: accounts.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)},
 	}
 
 	nodes := []api.Node{
@@ -98,51 +129,54 @@ func main() {
 	keys[0].Preapproved = true
 
 	pages := map[string]templ.Component{
-		"":          ui.Nodes(nodes, serverURL),
-		"ui":        ui.Nodes(nodes, serverURL),
-		"ui/nodes":  ui.Nodes(nodes, serverURL),
-		"ui/keys":   ui.Keys(keys, users, true),
-		"ui/users":  ui.Users(users),
-		"ui/policy": ui.Policy(policy),
-		"ui/config": ui.Config(config),
+		"/ui/nodes":  ui.Nodes(nodes, serverURL),
+		"/ui/keys":   ui.Keys(keys, users, true),
+		"/ui/users":  ui.Users(users, map[string]int{"1": 1, "2": 2, "3": 1}),
+		"/ui/policy": ui.Policy(policy),
+		"/ui/config": ui.Config(config),
 	}
+
 	for _, n := range nodes {
-		pages["ui/nodes/"+n.Id] = ui.Node(&n, true)
+		pages["/ui/nodes/"+n.Id] = ui.Node(&n, true)
 	}
+
 	for _, u := range users {
-		pages["ui/users/"+u.UserID] = ui.User(u)
+		pages["/ui/users/"+u.UserID] = ui.User(u)
 	}
 
 	ctx := accounts.WithAccount(context.Background(), admin)
+	html := map[string]string{}
 	for path, page := range pages {
-		write(ctx, path, page)
+		var b strings.Builder
+		if err := page.Render(ctx, &b); err != nil {
+			log.Fatal(err)
+		}
+
+		html[path] = b.String()
 	}
-	write(context.Background(), "ui/login", ui.Login())
-	write(context.Background(), "ui/setup", ui.Setup(serverURL))
+
+	data, err := json.Marshal(html)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	site := htmx.ReplaceAllString(html["/ui/nodes"], "")
+	if site == html["/ui/nodes"] || !strings.Contains(site, "</body>") {
+		log.Fatal("demo: page layout changed, update cmd/demo")
+	}
+
+	site = strings.Replace(site, "</body>", "<script>const pages = "+string(data)+"</script>"+script+"</body>", 1)
+
+	if err := os.MkdirAll(*out, 0o755); err != nil {
+		log.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(*out, "index.html"), []byte(site), 0o644); err != nil {
+		log.Fatal(err)
+	}
 }
 
-func write(ctx context.Context, path string, page templ.Component) {
-	var b strings.Builder
-	if err := page.Render(ctx, &b); err != nil {
-		log.Fatal(err)
-	}
-
-	html := strings.NewReplacer(
-		`href="/ui/`, `href="`+*base+`/ui/`,
-		`action="/ui/`, `action="`+*base+`/ui/`,
-		"</body>", script+"</body>",
-		">headscale-aio</a>", `>headscale-aio <span class="badge" data-variant="secondary">DEMO</span></a>`,
-	).Replace(b.String())
-
-	file := filepath.Join(*out, path, "index.html")
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		log.Fatal(err)
-	}
-
-	if err := os.WriteFile(file, []byte(html), 0o644); err != nil {
-		log.Fatal(err)
-	}
-}
+var htmx = regexp.MustCompile(`<script src="[^"]*htmx[^"]*"[^>]*></script>`)
 
 func node(id int, name, os string, owner nullable.Nullable[api.Owner], seen time.Duration) api.Node {
 	return api.Node{

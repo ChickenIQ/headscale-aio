@@ -17,6 +17,11 @@ func (s *server) wrap(minRole accounts.Role, handle handler) http.Handler {
 			return
 		}
 
+		if err := s.ac.UpdateLastSeen(acc); err != nil {
+			handleError(w, r, err)
+			return
+		}
+
 		r = r.WithContext(accounts.WithAccount(r.Context(), acc))
 		if minRole != accounts.None && !acc.Role.AtLeast(minRole) {
 			handleError(w, r, errDenied)

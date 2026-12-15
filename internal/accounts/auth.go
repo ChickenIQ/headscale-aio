@@ -1,12 +1,16 @@
 package accounts
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 type Account struct {
-	UserID string `gorm:"primaryKey"`
-	Name   string
-	Hash   string
-	Role   Role
+	UserID   string `gorm:"primaryKey"`
+	LastSeen time.Time
+	Name     string
+	Hash     string
+	Role     Role
 }
 
 type Role string

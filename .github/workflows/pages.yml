@@ -29,7 +29,7 @@ jobs:
           go-version-file: go.mod
 
       - run: go run github.com/a-h/templ/cmd/templ@$(go list -m -f '{{.Version}}' github.com/a-h/templ) generate
-      - run: go run ./cmd/demo -out site -base /${{ github.event.repository.name }}
+      - run: go run ./cmd/demo -out site
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

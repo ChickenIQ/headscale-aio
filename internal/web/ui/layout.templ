@@ -43,6 +43,20 @@ templ page(title string, header templ.Component) {
 					if (title) document.getElementById('toaster').toast({ category: 'success', title })
 				})
 				document.addEventListener('htmx:response:error', () => document.querySelector('dialog[open]')?.close())
+				document.addEventListener('click', e => {
+					const th = e.target.closest('th[data-sort]')
+					if (!th) return
+					const body = th.closest('table').tBodies[0]
+					const key = (tr, i) => tr.cells[i].dataset.sort ?? tr.cells[i].textContent.trim()
+					const compare = (a, b, i) => key(a, i).localeCompare(key(b, i), undefined, { numeric: true })
+					const rows = [...body.rows].sort((a, b) => compare(a, b, th.cellIndex) || compare(a, b, 0))
+					const sorted = rows.every((r, i) => r === body.rows[i])
+					const dir = th.ariaSort === 'ascending' || !th.ariaSort && sorted ? 'descending' : 'ascending'
+					if (dir === 'descending') rows.reverse()
+					th.parentElement.querySelectorAll('th').forEach(h => h.ariaSort = null)
+					th.ariaSort = dir
+					body.append(...rows)
+				})
 			</script>
 			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous"></script>
 			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js" integrity="sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs" crossorigin="anonymous"></script>
@@ -83,6 +97,14 @@ templ page(title string, header templ.Component) {
 				}
 				.btn[data-variant=destructive] { @apply bg-red-600 text-white hover:bg-red-700; }
 				.badge[data-variant=destructive] { @apply text-red-300; }
+				th[aria-sort=ascending] button::after { content: "↑"; }
+				th[aria-sort=descending] button::after { content: "↓"; }
+				select.select, select.select::picker(select) { appearance: base-select; }
+				select.select::picker-icon { display: none; }
+				select.select::picker(select) { @apply mt-1 rounded-md border p-1 shadow-lg; width: anchor-size(width); background: var(--popover); border-color: var(--border); }
+				select.select option { @apply rounded-sm px-2 py-1.5 text-sm whitespace-normal wrap-anywhere; }
+				select.select option:is(:hover, :focus-visible, :checked) { @apply bg-accent; }
+				select.select option::checkmark { display: none; }
 				@layer base {
 					*, ::before, ::after { border-color: var(--border); }
 					::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
@@ -118,7 +140,7 @@ templ page(title string, header templ.Component) {
 		>
 			<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:text-background">Skip to Content</a>
 			@header
-			<main id="main" class="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+			<main id="main" class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
 				{ children... }
 			</main>
 			<ol id="toaster" class="toaster" aria-live="polite"></ol>
@@ -129,17 +151,15 @@ templ page(title string, header templ.Component) {
 templ nav(section string) {
 	{{ a := accounts.FromContext(ctx) }}
 	if a.UserID != "" {
-		<header class="sticky -top-14 z-20 border-b bg-background/80 backdrop-blur sm:top-0">
-			<div class="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4 sm:px-6">
+		<header class="sticky -top-14 z-20 border-b bg-background sm:top-0">
+			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
 				<a href="/ui/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
 				<div class="max-sm:hidden">
 					@tabs(section)
 				</div>
 				<div class="ml-auto flex min-w-0 items-center gap-3">
 					<span class="truncate text-sm text-muted-foreground max-md:hidden">{ a.Name }</span>
-					<form method="post" action="/ui/logout">
-						<button class="btn" data-variant="outline" data-size="sm">Log Out</button>
-					</form>
+					@logout()
 				</div>
 			</div>
 			<div class="overflow-x-auto px-1 sm:hidden">

@@ -115,8 +115,7 @@ templ settingInput(label, typ, name, value, placeholder string) {
 templ actionRow(title, desc string) {
 	<div class="flex flex-wrap items-center justify-between gap-4 p-5 max-sm:p-4">
 		<div class="min-w-0 grow basis-60">
-			<h2 class="font-semibold">{ title }</h2>
-			<p class="mt-1 text-sm text-muted-foreground">{ desc }</p>
+			@panelHeader(title, desc)
 		</div>
 		{ children... }
 	</div>
@@ -145,7 +144,13 @@ templ table(headers ...string) {
 			<thead>
 				<tr>
 					for _, h := range headers {
-						<th class={ templ.KV("w-px", h == "") }>{ h }</th>
+						if h == "" {
+							<th class="w-px"></th>
+						} else {
+							<th data-sort>
+								<button type="button" class="inline-flex items-center gap-1 hover:text-foreground">{ h }</button>
+							</th>
+						}
 					}
 				</tr>
 			</thead>
@@ -157,7 +162,7 @@ templ table(headers ...string) {
 }
 
 templ dialog(label, variant, title, action string, attrs templ.Attributes) {
-	<button type="button" class="btn" data-variant={ variant } commandfor={ action } command="show-modal">{ label }…</button>
+	<button type="button" class="btn" data-variant={ variant } commandfor={ action } command="show-modal">{ label }</button>
 	<dialog id={ action } class="dialog overscroll-contain" closedby="any">
 		<form method="post" action={ action } { attrs... }>
 			<header>
@@ -179,10 +184,10 @@ templ dialog(label, variant, title, action string, attrs templ.Attributes) {
 	</dialog>
 }
 
-templ field(label, name, placeholder string) {
+templ field(label, typ, name, placeholder string) {
 	<div class="field">
 		<label for={ name }>{ label }</label>
-		<input id={ name } class="input" name={ name } placeholder={ placeholder } autocomplete="off" spellcheck="false"/>
+		<input id={ name } class="input" type={ typ } name={ name } placeholder={ placeholder } autocomplete="off" spellcheck="false"/>
 	</div>
 }
 
@@ -201,6 +206,12 @@ templ copyField(value string) {
 		<input class="input font-mono text-xs" readonly value={ value } aria-label="Value to copy"/>
 		<button type="button" class="btn" data-variant="outline" onclick="this.previousElementSibling.select(); document.execCommand('copy'); this.textContent = 'Copied'">Copy</button>
 	</div>
+}
+
+templ logout() {
+	<form method="post" action="/ui/logout">
+		<button class="btn" data-variant="outline" data-size="sm">Log Out</button>
+	</form>
 }
 
 templ dot(s string) {

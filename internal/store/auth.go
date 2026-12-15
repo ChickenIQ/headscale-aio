@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 )
@@ -14,6 +15,14 @@ func (s *Store) Login(token string) (accounts.Account, bool) {
 
 func (s *Store) FromHash(hash string) (accounts.Account, bool) {
 	return find(s.db, "hash = ?", hash)
+}
+
+func (s *Store) UpdateLastSeen(a accounts.Account) error {
+	if a.UserID == "" || time.Since(a.LastSeen) < time.Minute {
+		return nil
+	}
+
+	return update(s.db, a.UserID, "last_seen", time.Now())
 }
 
 func (s *Store) NewToken(userID string) (string, string, error) {

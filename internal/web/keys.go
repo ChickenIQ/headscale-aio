@@ -42,9 +42,9 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	opts := hs.KeyOptions{
+		Preapproved: r.FormValue("preapproved") != "" && currentAccount(r).IsAdmin(),
 		Expiry:      time.Duration(min(max(days, 1), 36500)) * 24 * time.Hour,
 		Description: strings.TrimSpace(r.FormValue("description")),
-		Preapproved: r.FormValue("preapproved") != "",
 		Ephemeral:   r.FormValue("ephemeral") != "",
 		Reusable:    r.FormValue("reusable") != "",
 		Tags:        tags,

@@ -14,7 +14,19 @@ func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Users(users))
+	nodes, err := s.hs.FetchNodes(r.Context())
+	if err != nil {
+		return err
+	}
+
+	counts := map[string]int{}
+	for _, n := range nodes {
+		if u, err := n.Owner.GetOrEmpty().User.Get(); err == nil {
+			counts[u.Id]++
+		}
+	}
+
+	return render(w, r, ui.Users(users, counts))
 }
 
 func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
