@@ -73,11 +73,11 @@ templ Nodes(nodes []api.Node, serverURL string) {
 		@table("Name", "Owner", "Last seen", "Status") {
 			for _, n := range nodes {
 				<tr class="relative">
-					<td>
+					<td class="whitespace-normal wrap-anywhere">
 						<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
 						<div class="font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
 					</td>
-					<td>{ owner(n.Owner) }</td>
+					<td class="whitespace-normal wrap-anywhere">{ owner(n.Owner) }</td>
 					<td class="text-muted-foreground">{ ago(n.LastSeen) }</td>
 					<td>
 						@statusDot(status(n))
@@ -91,92 +91,94 @@ templ Nodes(nodes []api.Node, serverURL string) {
 templ Node(n *api.Node, deviceApproval bool) {
 	@layout(n.Name, "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
-		@heading(n.Name, n.Fqdn) {
-			if a.CanManage(n.Owner) {
-				if !n.Approved {
-					<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
-						<button class="btn" name="approved" value="on">Approve</button>
-					</form>
-				} else if deviceApproval {
-					@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
-						It will lose access until it is approved again.
-					}
-				}
-				if !n.Expiry.IsNull() {
-					if n.Expired {
-						<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
-							<button class="btn" data-variant="outline" name="expiry" value="on">Renew</button>
+		<div class="max-w-3xl">
+			@heading(n.Name, n.Fqdn) {
+				if a.CanManage(n.Owner) {
+					if !n.Approved {
+						<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
+							<button class="btn" name="approved" value="on">Approve</button>
 						</form>
-					} else {
-						@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire", toast("Node expired")) {
-							It will have to log in again.
+					} else if deviceApproval {
+						@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
+							It will lose access until it is approved again.
 						}
 					}
-				}
-				@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", toast("Node deleted")) {
-					This cannot be undone.
-				}
-			}
-		}
-		<div class="grid max-w-3xl gap-6">
-			@card("Details", "") {
-				<dl class="grid gap-3 sm:grid-cols-[10rem_1fr] [&_dt]:text-muted-foreground">
-					<dt>Status</dt>
-					<dd>
-						@statusDot(status(*n))
-					</dd>
-					<dt>Owner</dt>
-					<dd>{ owner(n.Owner) }</dd>
-					<dt>Addresses</dt>
-					<dd class="font-mono text-xs">{ strings.Join(n.Addresses, ", ") }</dd>
-					<dt>Hostname</dt>
-					<dd>{ n.Hostname }</dd>
-					<dt>OS</dt>
-					<dd>{ n.Os } { n.ClientVersion }</dd>
-					if len(n.EnabledRoutes) > 0 {
-						<dt>Routes</dt>
-						<dd class="font-mono text-xs">{ strings.Join(n.EnabledRoutes, ", ") }</dd>
-					}
-					<dt>Last seen</dt>
-					<dd>{ ago(n.LastSeen) }</dd>
-					<dt>Key expires</dt>
-					<dd>{ ago(n.Expiry) }</dd>
-					<dt>Created</dt>
-					<dd>{ humanize.Time(n.Created) }</dd>
-				</dl>
-			}
-			if a.CanManage(n.Owner) {
-				@card("Name", "Used for MagicDNS.") {
-					@inlineForm("/ui/nodes/"+n.Id+"/rename", "name", n.Name, "Rename", "Node renamed")
-				}
-				@card("Key expiry", "Make the node log in again when its key expires.") {
-					<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
-						if n.Expiry.IsNull() {
-							<button class="btn" data-variant="outline" name="expiry" value="on">Turn on</button>
+					if !n.Expiry.IsNull() {
+						if n.Expired {
+							<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
+								<button class="btn" name="expiry" value="on">Renew</button>
+							</form>
 						} else {
-							<button class="btn" data-variant="outline" name="expiry" value="off">Turn off</button>
-						}
-					</form>
-				}
-			}
-			if a.IsAdmin() {
-				@card("Tags", "Tagged nodes are owned by their tags instead of a user.") {
-					@inlineForm("/ui/nodes/"+n.Id+"/tags", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "Save", "Tags updated")
-				}
-				if len(n.AdvertisedRoutes) > 0 {
-					@card("Routes", "Approve the subnet routes this node advertises.") {
-						<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } class="grid gap-3" data-toast="Routes updated">
-							for _, r := range n.AdvertisedRoutes {
-								<label class="label font-mono text-xs">
-									<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
-									{ r }
-								</label>
+							@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire", toast("Node expired")) {
+								It will have to log in again.
 							}
-							<button class="btn w-fit" data-variant="secondary">Save</button>
-						</form>
+						}
+					}
+					@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", toast("Node deleted")) {
+						This cannot be undone.
 					}
 				}
 			}
+			<div class="grid gap-6">
+				@card("Details", "") {
+					<dl class="grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-3 wrap-break-word sm:grid-cols-[10rem_1fr] [&_dd]:min-w-0 [&_dt]:text-muted-foreground">
+						<dt>Status</dt>
+						<dd>
+							@statusDot(status(*n))
+						</dd>
+						<dt>Owner</dt>
+						<dd>{ owner(n.Owner) }</dd>
+						<dt>Addresses</dt>
+						<dd class="font-mono text-xs">{ strings.Join(n.Addresses, ", ") }</dd>
+						<dt>Hostname</dt>
+						<dd>{ n.Hostname }</dd>
+						<dt>OS</dt>
+						<dd>{ n.Os } { n.ClientVersion }</dd>
+						if len(n.EnabledRoutes) > 0 {
+							<dt>Routes</dt>
+							<dd class="font-mono text-xs">{ strings.Join(n.EnabledRoutes, ", ") }</dd>
+						}
+						<dt>Last seen</dt>
+						<dd>{ ago(n.LastSeen) }</dd>
+						<dt>Key expires</dt>
+						<dd>{ ago(n.Expiry) }</dd>
+						<dt>Created</dt>
+						<dd>{ humanize.Time(n.Created) }</dd>
+					</dl>
+				}
+				if a.CanManage(n.Owner) {
+					@card("Name", "Used for MagicDNS.") {
+						@inlineForm("/ui/nodes/"+n.Id+"/rename", "name", n.Name, "Rename", "Node renamed")
+					}
+					@card("Key expiry", "Make the node log in again when its key expires.") {
+						<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
+							if n.Expiry.IsNull() {
+								<button class="btn" data-variant="outline" name="expiry" value="on">Turn on</button>
+							} else {
+								<button class="btn" data-variant="outline" name="expiry" value="off">Turn off</button>
+							}
+						</form>
+					}
+				}
+				if a.IsAdmin() {
+					@card("Tags", "Tagged nodes are owned by their tags instead of a user.") {
+						@inlineForm("/ui/nodes/"+n.Id+"/tags", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "Save", "Tags updated")
+					}
+					if len(n.AdvertisedRoutes) > 0 {
+						@card("Routes", "Approve the subnet routes this node advertises.") {
+							<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } class="grid gap-3" data-toast="Routes updated">
+								for _, r := range n.AdvertisedRoutes {
+									<label class="label font-mono text-xs">
+										<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
+										{ r }
+									</label>
+								}
+								<button class="btn w-fit" data-variant="secondary">Save</button>
+							</form>
+						}
+					}
+				}
+			</div>
 		</div>
 	}
 }
@@ -210,15 +212,18 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, deviceApproval bool) {
 				}
 			}
 		}
-		@table("Key", "Owner", "Expires", "Description", "") {
+		@table("Key", "Owner", "Expires", "") {
 			for _, k := range keys {
 				<tr>
-					<td>
+					<td class="whitespace-normal wrap-anywhere">
 						<div class="flex items-center gap-3">
 							@dot(string(k.State))
-							<div>
-								<div class="font-mono">{ k.Prefix }</div>
-								<div class="mt-1 flex gap-1">
+							<div class="grid min-w-0 gap-1">
+								if k.Description != "" {
+									<div class="font-medium">{ k.Description }</div>
+								}
+								<div class="flex flex-wrap items-center gap-1">
+									<span class="mr-1 font-mono text-xs text-muted-foreground">{ k.Prefix }</span>
 									if k.Reusable {
 										<span class="badge" data-variant="outline">Reusable</span>
 									} else {
@@ -231,20 +236,17 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, deviceApproval bool) {
 										<span class="badge" data-variant="outline">Pre-approved</span>
 									}
 								</div>
+								<div class="flex flex-wrap gap-x-3 text-xs text-muted-foreground sm:hidden">
+									<span>{ owner(k.Owner) }</span>
+									<span>{ expires(k) }</span>
+								</div>
 							</div>
 						</div>
 					</td>
-					<td>{ owner(k.Owner) }</td>
-					<td class="text-muted-foreground">
-						if k.State == api.AuthKeyStateUsed || k.State == api.AuthKeyStateRevoked {
-							<span class="capitalize">{ string(k.State) }</span>
-						} else {
-							{ ago(k.Expiry) }
-						}
-					</td>
-					<td class="truncate text-muted-foreground">{ k.Description }</td>
+					<td class="whitespace-normal wrap-anywhere">{ owner(k.Owner) }</td>
+					<td class="text-muted-foreground">{ expires(k) }</td>
 					<td class="text-right">
-						if a.CanManage(k.Owner) && k.State != api.AuthKeyStateRevoked {
+						if a.CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
 							@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/keys/"+k.Id+"/revoke", toast("Key revoked")) {
 								Nodes that already joined with it are not affected.
 							}
@@ -273,7 +275,7 @@ templ Users(users []accounts.Account) {
 		@table("Email", "Role") {
 			for _, u := range users {
 				<tr class="relative">
-					<td>
+					<td class="whitespace-normal wrap-anywhere">
 						if admin {
 							<a href={ "/ui/users/" + u.UserID } class="font-medium after:absolute after:inset-0">{ u.Name }</a>
 						} else {
@@ -289,24 +291,26 @@ templ Users(users []accounts.Account) {
 
 templ User(u accounts.Account) {
 	@layout(u.Name, "/ui/users") {
-		@heading(u.Name, "") {
-			@dialog("New token", "outline", "Create a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token", secretModal) {
-				Their current token stops working.
+		<div class="max-w-3xl">
+			@heading(u.Name, "") {
+				@dialog("New token", "outline", "Create a new token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token", secretModal) {
+					Their current token stops working.
+				}
+				@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", toast("User deleted")) {
+					Their nodes will be deleted too. This cannot be undone.
+				}
 			}
-			@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", toast("User deleted")) {
-				Their nodes will be deleted too. This cannot be undone.
-			}
-		}
-		<div class="grid max-w-3xl gap-6">
-			@card("Email", "Also their headscale username, used in the policy.") {
-				@inlineForm("/ui/users/"+u.UserID+"/rename", "name", u.Name, "Rename", "User renamed")
-			}
-			@card("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes and keys, admins manage everything.") {
-				<form method="post" action={ "/ui/users/" + u.UserID + "/role" } class="flex gap-2" data-toast="Role updated">
-					@roleSelect(u.Role)
-					<button class="btn" data-variant="secondary">Save</button>
-				</form>
-			}
+			<div class="grid gap-6">
+				@card("Email", "Also their headscale username, used in the policy.") {
+					@inlineForm("/ui/users/"+u.UserID+"/rename", "name", u.Name, "Rename", "User renamed")
+				}
+				@card("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes and keys, admins manage everything.") {
+					<form method="post" action={ "/ui/users/" + u.UserID + "/role" } class="flex gap-2" data-toast="Role updated">
+						@roleSelect(u.Role)
+						<button class="btn" data-variant="secondary">Save</button>
+					</form>
+				}
+			</div>
 		</div>
 	}
 }

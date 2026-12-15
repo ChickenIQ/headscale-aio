@@ -8,8 +8,8 @@ import (
 )
 
 templ heading(title, desc string) {
-	<div class="mb-6 flex items-center justify-between gap-4">
-		<div class="min-w-0">
+	<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+		<div class="min-w-0 grow basis-48">
 			<h1 class="text-2xl font-semibold wrap-break-word max-sm:text-xl">
 				if name, domain, ok := strings.Cut(title, "@"); ok {
 					{ name + "@" }<wbr/>{ domain }
@@ -18,7 +18,7 @@ templ heading(title, desc string) {
 				}
 			</h1>
 			if desc != "" {
-				<p class="whitespace-pre-line text-sm text-muted-foreground">{ desc }</p>
+				<p class="whitespace-pre-line wrap-break-word text-sm text-muted-foreground">{ desc }</p>
 			}
 		</div>
 		<div class="flex shrink-0 items-center gap-2">
@@ -51,7 +51,7 @@ templ formCard(title, desc string, attrs templ.Attributes) {
 
 templ table(headers ...string) {
 	<div class="table-container rounded-xl border bg-card">
-		<table class="table lg:table-fixed [&_td]:h-15 [&_td]:px-4 [&_th]:px-4">
+		<table class="table lg:table-fixed max-sm:[&_tr>*:not(:first-child,:last-child)]:hidden [&_td]:h-15 [&_td]:px-4 [&_th]:px-4">
 			<thead>
 				<tr>
 					for _, h := range headers {
@@ -116,7 +116,7 @@ templ dropdown(name, selected string) {
 			<span class="truncate"></span>
 			<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-50"><path d="m7 15 5 5 5-5"></path><path d="m7 9 5-5 5 5"></path></svg>
 		</button>
-		<div data-popover aria-hidden="true">
+		<div data-popover class="w-full" aria-hidden="true">
 			<div role="listbox">
 				{ children... }
 			</div>
@@ -126,7 +126,7 @@ templ dropdown(name, selected string) {
 }
 
 templ option(value, label string, selected bool) {
-	<div role="option" data-value={ value } aria-selected={ strconv.FormatBool(selected) }>{ label }</div>
+	<div role="option" class="whitespace-normal wrap-anywhere" data-value={ value } aria-selected={ strconv.FormatBool(selected) }>{ label }</div>
 }
 
 templ dot(s string) {

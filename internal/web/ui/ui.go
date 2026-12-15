@@ -42,9 +42,21 @@ func status(n api.Node) string {
 	return "offline"
 }
 
+func expires(k api.AuthKey) string {
+	if k.State != api.AuthKeyStateValid {
+		return strings.ToUpper(string(k.State[:1])) + string(k.State[1:])
+	}
+
+	return ago(k.Expiry)
+}
+
 func ago(t nullable.Nullable[time.Time]) string {
 	v, err := t.Get()
 	if err != nil {
+		return "never"
+	}
+
+	if time.Until(v) > 50*365*24*time.Hour {
 		return "never"
 	}
 
