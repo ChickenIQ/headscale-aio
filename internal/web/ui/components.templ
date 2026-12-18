@@ -9,7 +9,7 @@ import (
 )
 
 templ heading(title, desc string) {
-	<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+	<div class="mb-6 flex min-h-9 flex-wrap items-center justify-between gap-4">
 		<div class="min-w-0 grow basis-48">
 			<h1 class="text-2xl font-semibold tracking-tight wrap-break-word">
 				@email(title)
@@ -53,7 +53,7 @@ templ ownerLabel(o api.UserOrTags) {
 }
 
 templ centered() {
-	<div class="mx-auto flex min-h-[calc(100dvh-12rem)] w-full max-w-sm flex-col justify-center gap-6">
+	<div class="m-auto flex w-full max-w-sm flex-col gap-6">
 		{ children... }
 	</div>
 }
@@ -99,9 +99,9 @@ templ panelHeader(title, desc string) {
 }
 
 templ settingForm(title, desc, action, submit, msg string) {
-	<form method="post" action={ action } class="grid gap-4 p-5 max-sm:p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8" data-toast={ msg }>
+	<form method="post" action={ action } class="grid gap-4 p-5 max-sm:p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:gap-8" data-toast={ msg }>
 		@panelHeader(title, desc)
-		<div class="flex flex-wrap items-start gap-2">
+		<div class="flex flex-wrap items-center gap-2">
 			{ children... }
 			<button class="btn ms-auto">{ submit }</button>
 		</div>
@@ -114,7 +114,7 @@ templ settingInput(label, typ, name, value, placeholder string) {
 
 templ actionRow(title, desc string) {
 	<div class="flex flex-wrap items-center justify-between gap-4 p-5 max-sm:p-4">
-		<div class="min-w-0 grow basis-60">
+		<div class="min-w-0 grow basis-60 max-sm:basis-full">
 			@panelHeader(title, desc)
 		</div>
 		{ children... }
@@ -122,13 +122,38 @@ templ actionRow(title, desc string) {
 }
 
 templ callout(tone, title, desc string) {
-	<div class="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border px-4 py-3 data-[tone=warning]:border-amber-500/30 data-[tone=warning]:bg-amber-500/10 data-[tone=error]:border-red-500/30 data-[tone=error]:bg-red-500/10" data-tone={ tone }>
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-3" data-tone={ tone }>
 		<div class="min-w-0 grow basis-72">
 			<p class="font-medium">{ title }</p>
 			<p class="text-sm text-muted-foreground">{ desc }</p>
 		</div>
 		{ children... }
 	</div>
+}
+
+templ rows(tone string) {
+	<section
+		class="divide-y rounded-xl border bg-card"
+		if tone != "" {
+			data-tone={ tone }
+		}
+	>
+		{ children... }
+	</section>
+}
+
+templ badge(label string) {
+	<span class="badge" data-variant="outline">{ label }</span>
+}
+
+templ danger(title, desc, confirm, action, msg string) {
+	@rows("danger") {
+		@actionRow(title, desc) {
+			@dialog("Delete", "destructive", confirm, action, toast(msg)) {
+				{ children... }
+			}
+		}
+	}
 }
 
 templ empty(title, desc string) {
@@ -244,7 +269,7 @@ templ userSelect(users []accounts.Account, selected string) {
 }
 
 templ roleSelect(selected accounts.Role) {
-	<select id="role" name="role" class="select w-full min-w-0 flex-1" aria-label="Role">
+	<select id="role" name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
 		for _, r := range []accounts.Role{accounts.Admin, accounts.Member, accounts.Viewer} {
 			<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
 		}

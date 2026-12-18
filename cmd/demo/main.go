@@ -33,7 +33,6 @@ const script = `<script>
 		})
 
 		document.querySelector('header a[href="/ui/"]')?.insertAdjacentHTML('beforeend', ' <span class="badge" data-variant="secondary">DEMO</span>')
-		document.getElementById('url-warning')?.remove()
 		scrollTo(0, 0)
 	}
 
@@ -165,6 +164,7 @@ func main() {
 		log.Fatal("demo: page layout changed, update cmd/demo")
 	}
 
+	site = strings.Replace(site, "</head>", "<style>#url-warning { display: none !important; }</style></head>", 1)
 	site = strings.Replace(site, "</body>", "<script>const pages = "+string(data)+"</script>"+script+"</body>", 1)
 
 	if err := os.MkdirAll(*out, 0o755); err != nil {

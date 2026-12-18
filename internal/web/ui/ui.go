@@ -1,17 +1,24 @@
 package ui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/oapi-codegen/nullable"
 )
 
 var secretModal = templ.Attributes{"hx-target": "body", "hx-swap": "beforeend ignoreTitle:true", "hx-select": "#secret"}
+
+var docs = map[string]string{
+	"Config": "https://headscale.net/stable/ref/configuration/",
+	"Policy": "https://headscale.net/stable/ref/acls/",
+}
 
 func toast(msg string) templ.Attributes {
 	return templ.Attributes{"data-toast": msg}
@@ -72,4 +79,12 @@ func since(t time.Time) string {
 	}
 
 	return capitalize(humanize.Time(t))
+}
+
+func hasExit(routes []string) bool {
+	return slices.Contains(routes, hs.ExitRoutes[0])
+}
+
+func subnets(routes []string) []string {
+	return slices.DeleteFunc(slices.Clone(routes), func(r string) bool { return slices.Contains(hs.ExitRoutes, r) })
 }

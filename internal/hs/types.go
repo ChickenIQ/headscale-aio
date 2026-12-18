@@ -8,6 +8,8 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 )
 
+var ExitRoutes = []string{"0.0.0.0/0", "::/0"}
+
 const (
 	defaultNodeExpiry       = 180 * 24 * time.Hour
 	PlaceholderURL          = "http://127.0.0.1"

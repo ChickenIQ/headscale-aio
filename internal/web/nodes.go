@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
 )
 
@@ -104,7 +105,12 @@ func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setNodeRoutes(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.SetNodeRoutes(r.Context(), r.PathValue("id"), r.PostForm["route"]); err != nil {
+	routes := r.PostForm["route"]
+	if r.FormValue("exit") == "on" {
+		routes = append(routes, hs.ExitRoutes...)
+	}
+
+	if err := s.hs.SetNodeRoutes(r.Context(), r.PathValue("id"), routes); err != nil {
 		return err
 	}
 

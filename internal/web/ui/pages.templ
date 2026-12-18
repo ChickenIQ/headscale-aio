@@ -12,7 +12,7 @@ import (
 )
 
 templ Login() {
-	@layout("Log in", "") {
+	@layout("Log In", "") {
 		@centered() {
 			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
 			@formCard("Log In", "Use the token you were given.", nil) {
@@ -27,7 +27,7 @@ templ Login() {
 }
 
 templ Setup(serverURL string) {
-	@layout("Set up", "") {
+	@layout("Set Up", "") {
 		@centered() {
 			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
 			@formCard("Set Up headscale-aio", "Create the first admin.", secretModal) {
@@ -44,7 +44,7 @@ templ Setup(serverURL string) {
 }
 
 templ Register(req *api.AuthRequest, users []accounts.Account, deviceApproval bool) {
-	@layout("Add device", "/ui/nodes") {
+	@layout("Add Device", "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
 		@centered() {
 			@formCard("Add "+req.Hostname+"?", joinText(deviceApproval), toast("Device added")) {
@@ -76,8 +76,8 @@ templ Nodes(nodes []api.Node, serverURL string) {
 							@copyField("tailscale up --login-server " + serverURL)
 						</section>
 						<footer class="sm:justify-between">
-							<a href="/ui/keys" class="btn" data-variant="outline" data-size="sm">Use a Key Instead</a>
-							<button type="button" class="btn" data-variant="outline" data-size="sm" commandfor="add-node" command="close">Close</button>
+							<a href="/ui/keys" class="btn" data-variant="outline">Use a Key Instead</a>
+							<button type="button" class="btn" data-variant="outline" commandfor="add-node" command="close">Close</button>
 						</footer>
 					</div>
 				</dialog>
@@ -104,6 +104,17 @@ templ Nodes(nodes []api.Node, serverURL string) {
 					<tr class="relative">
 						<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
 							<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
+							<span class="ms-1 -my-0.5 inline-flex flex-wrap gap-1">
+								if hasExit(n.EnabledRoutes) {
+									@badge("Exit Node")
+								}
+								if len(subnets(n.EnabledRoutes)) > 0 {
+									@badge("Subnets")
+								}
+								if n.Ephemeral {
+									@badge("Ephemeral")
+								}
+							</span>
 							<div class="font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
 							<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
 								@ownerLabel(n.Owner)
@@ -128,6 +139,9 @@ templ Node(n *api.Node, deviceApproval bool) {
 	@layout(n.Name, "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
 		{{ manage := a.CanManage(n.Owner) }}
+		{{ exit := hasExit(n.EnabledRoutes) }}
+		{{ routes := subnets(n.EnabledRoutes) }}
+		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/ui/nodes", "Nodes")
 		@heading(n.Name, n.Fqdn)
 		if n.Expired {
@@ -145,6 +159,16 @@ templ Node(n *api.Node, deviceApproval bool) {
 						<button class="btn" data-size="sm" name="approved" value="on">Approve</button>
 					</form>
 				}
+			}
+		}
+		if a.IsAdmin() && hasExit(n.AdvertisedRoutes) && !exit {
+			@callout("warning", "Exit Node Requested", "This node offers to route all traffic for other nodes.") {
+				<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } data-toast="Exit node approved">
+					for _, r := range routes {
+						<input type="hidden" name="route" value={ r }/>
+					}
+					<button class="btn" data-size="sm" name="exit" value="on">Approve</button>
+				</form>
 			}
 		}
 		<div class="grid gap-4">
@@ -174,10 +198,16 @@ templ Node(n *api.Node, deviceApproval bool) {
 						<dt>OS</dt>
 						<dd>{ n.Os } { n.ClientVersion }</dd>
 					</div>
-					if len(n.EnabledRoutes) > 0 {
+					if exit {
+						<div>
+							<dt>Exit Node</dt>
+							<dd>Approved</dd>
+						</div>
+					}
+					if len(routes) > 0 {
 						<div>
 							<dt>Routes</dt>
-							<dd class="font-mono text-xs/5">{ strings.Join(n.EnabledRoutes, ", ") }</dd>
+							<dd class="font-mono text-xs/5">{ strings.Join(routes, ", ") }</dd>
 						</div>
 					}
 					<div>
@@ -195,7 +225,7 @@ templ Node(n *api.Node, deviceApproval bool) {
 				</dl>
 			}
 			if manage {
-				<section class="divide-y rounded-xl border bg-card">
+				@rows("") {
 					@settingForm("Name", "Used for MagicDNS.", "/ui/nodes/"+n.Id+"/rename", "Save", "Node renamed") {
 						@settingInput("Name", "text", "name", n.Name, "")
 					}
@@ -203,10 +233,13 @@ templ Node(n *api.Node, deviceApproval bool) {
 						@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/ui/nodes/"+n.Id+"/tags", "Save", "Tags updated") {
 							@settingInput("Tags", "text", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "tag:server, tag:web")
 						}
-						if len(n.AdvertisedRoutes) > 0 {
+						if len(advertised) > 0 {
 							@settingForm("Routes", "Approve the subnet routes this node advertises.", "/ui/nodes/"+n.Id+"/routes", "Save", "Routes updated") {
-								<div class="grid w-full gap-3 max-sm:gap-0">
-									for _, r := range n.AdvertisedRoutes {
+								<div class="grid flex-1 gap-3 max-sm:gap-0">
+									if exit {
+										<input type="hidden" name="exit" value="on"/>
+									}
+									for _, r := range advertised {
 										<label class="label font-mono text-xs max-sm:min-h-11">
 											<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
 											{ r }
@@ -216,8 +249,18 @@ templ Node(n *api.Node, deviceApproval bool) {
 							}
 						}
 					}
-				</section>
-				<section class="divide-y rounded-xl border bg-card">
+				}
+				@rows("") {
+					if a.IsAdmin() && exit {
+						@actionRow("Exit Node", "Other nodes can send all their traffic through this node.") {
+							@dialog("Revoke", "outline", "Revoke "+n.Name+" as Exit Node?", "/ui/nodes/"+n.Id+"/routes", toast("Exit node revoked")) {
+								for _, r := range routes {
+									<input type="hidden" name="route" value={ r }/>
+								}
+								Other nodes can’t use it as an exit node until it is approved again.
+							}
+						}
+					}
 					@actionRow("Key Expiry", "Make the node log in again when its key expires.") {
 						<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
 							if n.Expiry.IsNull() {
@@ -241,14 +284,10 @@ templ Node(n *api.Node, deviceApproval bool) {
 							}
 						}
 					}
-				</section>
-				<section class="rounded-xl border border-destructive/40 bg-card">
-					@actionRow("Delete Node", "Remove the node from your tailnet. This cannot be undone.") {
-						@dialog("Delete", "destructive", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", toast("Node deleted")) {
-							This cannot be undone.
-						}
-					}
-				</section>
+				}
+				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", "Node deleted") {
+					This cannot be undone.
+				}
 			}
 		</div>
 	}
@@ -292,15 +331,15 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, deviceApproval bool) {
 								<div class="flex flex-wrap items-center gap-1">
 									<span class="mr-1 font-mono text-xs text-muted-foreground">{ k.Prefix }</span>
 									if k.Reusable {
-										<span class="badge" data-variant="outline">Reusable</span>
+										@badge("Reusable")
 									} else {
-										<span class="badge" data-variant="outline">Single use</span>
+										@badge("Single Use")
 									}
 									if k.Ephemeral {
-										<span class="badge" data-variant="outline">Ephemeral</span>
+										@badge("Ephemeral")
 									}
 									if k.Preapproved {
-										<span class="badge" data-variant="outline">Pre-approved</span>
+										@badge("Pre-approved")
 									}
 								</div>
 								<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
@@ -372,28 +411,24 @@ templ User(u accounts.Account) {
 		@back("/ui/users", "Users")
 		@heading(u.Name, "")
 		<div class="grid gap-4">
-			<section class="divide-y rounded-xl border bg-card">
+			@rows("") {
 				@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed") {
 					@settingInput("Email", "email", "name", u.Name, "")
 				}
 				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated") {
 					@roleSelect(u.Role)
 				}
-			</section>
-			<section class="rounded-xl border bg-card">
+			}
+			@rows("") {
 				@actionRow("Login Token", "Create a new token to log in with. Their current token stops working.") {
 					@dialog("New Token", "outline", "Create a New Token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token", secretModal) {
 						Their current token stops working.
 					}
 				}
-			</section>
-			<section class="rounded-xl border border-destructive/40 bg-card">
-				@actionRow("Delete User", "Their nodes are deleted too. This cannot be undone.") {
-					@dialog("Delete", "destructive", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", toast("User deleted")) {
-						Their nodes will be deleted too. This cannot be undone.
-					}
-				}
-			</section>
+			}
+			@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", "User deleted") {
+				Their nodes will be deleted too. This cannot be undone.
+			}
 		</div>
 	}
 }
@@ -412,9 +447,9 @@ templ Config(data string) {
 
 templ Recovery(title, data, failure string) {
 	@page("Recovery", recoveryHeader(true)) {
-		<div class="mb-6 rounded-xl border border-destructive/40 bg-destructive/10 p-4">
-			<p class="font-medium text-destructive">headscale failed to start</p>
-			<pre class="mt-2 whitespace-pre-wrap wrap-break-word font-mono text-xs/5 text-foreground/80">{ failure }</pre>
+		<div class="mb-4 rounded-xl px-4 py-3" data-tone="error">
+			<p class="font-medium">headscale Failed to Start</p>
+			<pre class="mt-1 whitespace-pre-wrap wrap-break-word font-mono text-xs/5 text-muted-foreground">{ failure }</pre>
 		</div>
 		@editor(title, "Save & Restart", data, "")
 	}
@@ -450,7 +485,10 @@ templ editor(title, submit, data, msg string) {
 			<button class="btn">{ submit }</button>
 		}
 		<div class="overflow-hidden rounded-xl border bg-card">
-			<div class="border-b bg-muted/40 px-4 py-2 font-mono text-xs text-muted-foreground">{ strings.ToLower(title) }.hujson</div>
+			<div class="flex items-center justify-between border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+				<span class="font-mono">HuJSON</span>
+				<a href={ docs[title] } target="_blank" rel="noreferrer" class="hover:text-foreground">Docs ↗</a>
+			</div>
 			<div class="editor h-[calc(100dvh-20rem)] sm:h-[calc(100dvh-17rem)] min-h-80"></div>
 		</div>
 		<textarea name="data" hidden>{ data }</textarea>
@@ -496,7 +534,7 @@ templ editor(title, submit, data, msg string) {
 
 templ Restarting() {
 	@page("Restarting", templ.NopComponent) {
-		<div id="restarting" role="status" class="flex min-h-[70dvh] flex-col items-center justify-center text-center">
+		<div id="restarting" role="status" class="my-auto flex flex-col items-center text-center">
 			<span class="mb-4 size-6 rounded-full border-2 border-foreground/15 border-t-foreground motion-safe:animate-spin" aria-hidden="true"></span>
 			<h1 class="font-medium">Restarting headscale…</h1>
 			<p class="mt-1 text-sm text-muted-foreground">Saved. This page reloads when it is back.</p>
@@ -511,7 +549,7 @@ templ Restarting() {
 }
 
 templ Secret(secrets ...string) {
-	@layout("Copy it now", "") {
+	@layout("Copy It Now", "") {
 		<dialog id="secret" class="dialog overscroll-contain" closedby="none">
 			<div>
 				<header>
