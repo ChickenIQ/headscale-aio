@@ -2,36 +2,19 @@ package hs
 
 import (
 	"context"
-	"time"
 
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func (h *Headscale) FetchKeys(ctx context.Context, userID string) ([]api.AuthKey, error) {
-	return h.Client.ListAuthKeysAll(ctx, &api.ListAuthKeysParams{User: orNil(userID), PageSize: new(pageSize)})
+	return h.Client.ListAuthKeysAll(ctx, &api.ListAuthKeysParams{User: orNil(userID)})
 }
 
 func (h *Headscale) FetchKey(ctx context.Context, id string) (*api.AuthKey, error) {
 	return value(h.Client.GetAuthKeyWithResponse(ctx, id))
 }
 
-func (h *Headscale) CreateKey(ctx context.Context, opts KeyOptions) (string, error) {
-	body := api.CreateAuthKeyBody{
-		Expiry:      new(time.Now().Add(opts.Expiry)),
-		Description: orNil(opts.Description),
-		Preapproved: &opts.Preapproved,
-		Ephemeral:   &opts.Ephemeral,
-		Reusable:    &opts.Reusable,
-	}
-
-	if opts.UserID != "" {
-		body.UserId = &opts.UserID
-	}
-
-	if len(opts.Tags) > 0 {
-		body.Tags = &opts.Tags
-	}
-
+func (h *Headscale) CreateKey(ctx context.Context, body api.CreateAuthKeyBody) (string, error) {
 	key, err := value(h.Client.CreateAuthKeyWithResponse(ctx, body))
 	if err != nil {
 		return "", err

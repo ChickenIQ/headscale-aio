@@ -21,14 +21,10 @@ func New(ctx context.Context, cfgPath string) (*Headscale, error) {
 
 	cfg, err := config.Load(cfgPath, true, os.Environ())
 	if err != nil {
-		return nil, configError(err)
+		return nil, err
 	}
 
-	if cfg.Config.Policy.Mode != types.PolicyModeDB {
-		log.Print("policy.mode file ignored: only database is supported")
-		cfg.Config.Policy.Mode = types.PolicyModeDB
-	}
-
+	cfg.Config.Policy.Mode = types.PolicyModeDB
 	cfg.Config.Addr = "127.0.0.1:0"
 
 	if cfg.Config.ServerURL == "" {

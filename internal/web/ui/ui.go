@@ -57,11 +57,7 @@ func expires(k api.AuthKey) string {
 		return capitalize(string(k.State))
 	}
 
-	return ago(k.Expiry)
-}
-
-func ago(t nullable.Nullable[time.Time]) string {
-	return since(get(t))
+	return since(get(k.Expiry))
 }
 
 func get(t nullable.Nullable[time.Time]) time.Time {

@@ -10,7 +10,7 @@ import (
 )
 
 func (h *Headscale) FetchNodes(ctx context.Context) ([]api.Node, error) {
-	return h.Client.ListNodesAll(ctx, &api.ListNodesParams{PageSize: new(pageSize)})
+	return h.Client.ListNodesAll(ctx, nil)
 }
 
 func (h *Headscale) FetchNode(ctx context.Context, id string) (*api.Node, error) {

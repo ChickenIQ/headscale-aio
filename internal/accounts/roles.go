@@ -3,12 +3,8 @@ package accounts
 import api "github.com/juanfont/headscale/gen/client/headscale/v0"
 
 func (a Account) CanManage(owner api.UserOrTags) bool {
-	return a.IsAdmin() || a.Role == Member && a.Owns(owner)
-}
-
-func (a Account) Owns(owner api.UserOrTags) bool {
 	user, err := owner.GetOrEmpty().User.Get()
-	return err == nil && user.Id == a.UserID
+	return a.IsAdmin() || a.Role == Member && err == nil && user.Id == a.UserID
 }
 
 func (a Account) IsAdmin() bool {

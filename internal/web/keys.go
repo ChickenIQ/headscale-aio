@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
@@ -41,20 +41,20 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		days = 36500
 	}
 
-	opts := hs.KeyOptions{
-		Preapproved: r.FormValue("preapproved") != "" && currentAccount(r).IsAdmin(),
-		Expiry:      time.Duration(min(max(days, 1), 36500)) * 24 * time.Hour,
-		Description: strings.TrimSpace(r.FormValue("description")),
-		Ephemeral:   r.FormValue("ephemeral") != "",
-		Reusable:    r.FormValue("reusable") != "",
-		Tags:        tags,
+	body := api.CreateAuthKeyBody{
+		Expiry:      new(time.Now().Add(time.Duration(min(max(days, 1), 36500)) * 24 * time.Hour)),
+		Preapproved: new(r.FormValue("preapproved") != "" && currentAccount(r).IsAdmin()),
+		Description: new(strings.TrimSpace(r.FormValue("description"))),
+		Ephemeral:   new(r.FormValue("ephemeral") != ""),
+		Reusable:    new(r.FormValue("reusable") != ""),
+		UserId:      new(selectedUserID(r)),
 	}
 
-	if len(tags) == 0 {
-		opts.UserID = selectedUserID(r)
+	if len(tags) > 0 {
+		body.Tags, body.UserId = &tags, nil
 	}
 
-	key, err := s.hs.CreateKey(r.Context(), opts)
+	key, err := s.hs.CreateKey(r.Context(), body)
 	if err != nil {
 		return err
 	}

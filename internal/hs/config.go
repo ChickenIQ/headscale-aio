@@ -3,15 +3,12 @@ package hs
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/tailscale/hujson"
 	"tailscale.com/atomicfile"
 )
@@ -22,12 +19,12 @@ func (h *Headscale) FetchConfig() (string, error) {
 }
 
 func (h *Headscale) SaveConfig(data string) error {
-	b := []byte(format(data))
-	if err := h.checkConfig(b); err != nil {
+	data = format(data)
+	if err := h.checkConfig([]byte(data)); err != nil {
 		return err
 	}
 
-	return atomicfile.WriteFile(h.ConfigPath, b, 0o600)
+	return atomicfile.WriteFile(h.ConfigPath, []byte(data), 0o600)
 }
 
 func (h *Headscale) CheckConfig() error {
@@ -43,7 +40,7 @@ func (h *Headscale) checkConfig(b []byte) error {
 	name := filepath.Base(h.ConfigPath)
 	loaded, err := config.CheckConfigData(name, filepath.Ext(name), b, os.Environ())
 	if err != nil {
-		return configError(err)
+		return err
 	}
 
 	loaded.Config.ConfigDir = filepath.Dir(h.ConfigPath)
@@ -73,16 +70,6 @@ func (h *Headscale) SetServerURL(u string) error {
 	}
 
 	return h.SaveConfig(string(v.Pack()))
-}
-
-func configError(err error) error {
-	var ce *types.ConfigError
-	if !errors.As(err, &ce) {
-		return err
-	}
-
-	lines := []string{ce.Reason, ce.Detail, ce.Hint}
-	return errors.New(strings.Join(slices.DeleteFunc(lines, func(s string) bool { return s == "" }), "\n"))
 }
 
 func format(data string) string {

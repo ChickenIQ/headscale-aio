@@ -118,13 +118,13 @@ templ Nodes(nodes []api.Node, serverURL string) {
 							<div class="font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
 							<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
 								@ownerLabel(n.Owner)
-								<span>{ ago(n.LastSeen) }</span>
+								<span>{ since(get(n.LastSeen)) }</span>
 							</div>
 						</td>
 						<td class="whitespace-normal wrap-break-word">
 							@ownerLabel(n.Owner)
 						</td>
-						<td class="text-muted-foreground" data-sort={ stamp(get(n.LastSeen)) }>{ ago(n.LastSeen) }</td>
+						<td class="text-muted-foreground" data-sort={ stamp(get(n.LastSeen)) }>{ since(get(n.LastSeen)) }</td>
 						<td>
 							@statusDot(status(n))
 						</td>
@@ -212,11 +212,11 @@ templ Node(n *api.Node, deviceApproval bool) {
 					}
 					<div>
 						<dt>Last Seen</dt>
-						<dd>{ ago(n.LastSeen) }</dd>
+						<dd>{ since(get(n.LastSeen)) }</dd>
 					</div>
 					<div>
 						<dt>Key Expires</dt>
-						<dd>{ ago(n.Expiry) }</dd>
+						<dd>{ since(get(n.Expiry)) }</dd>
 					</div>
 					<div>
 						<dt>Created</dt>

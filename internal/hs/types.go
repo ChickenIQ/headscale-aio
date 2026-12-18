@@ -11,9 +11,8 @@ import (
 var ExitRoutes = []string{"0.0.0.0/0", "::/0"}
 
 const (
-	defaultNodeExpiry       = 180 * 24 * time.Hour
-	PlaceholderURL          = "http://127.0.0.1"
-	pageSize          int64 = 1000
+	defaultNodeExpiry = 180 * 24 * time.Hour
+	PlaceholderURL    = "http://127.0.0.1"
 )
 
 type Headscale struct {
@@ -21,14 +20,4 @@ type Headscale struct {
 	Config     *types.Config
 	app        *hscontrol.Headscale
 	ConfigPath string
-}
-
-type KeyOptions struct {
-	Expiry      time.Duration
-	Tags        []string
-	Description string
-	UserID      string
-	Reusable    bool
-	Ephemeral   bool
-	Preapproved bool
 }
