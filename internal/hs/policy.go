@@ -8,6 +8,7 @@ import (
 
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/juanfont/headscale/hscontrol/offline"
+	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
 )
 
 func (h *Headscale) FetchPolicy(ctx context.Context) (string, error) {
@@ -46,8 +47,11 @@ func (h *Headscale) OfflinePolicyRefused(ctx context.Context) bool {
 		return false
 	}
 
-	_, refused := errors.AsType[*offline.RefusedError](db.CheckPolicy([]byte(p.Data)))
-	return refused
+	err = db.CheckPolicy([]byte(p.Data))
+	_, refused := errors.AsType[*offline.RefusedError](err)
+	_, testsOnly := errors.AsType[*policyv2.TestsFailedError](err)
+
+	return refused && !testsOnly
 }
 
 func (h *Headscale) SaveOfflinePolicy(ctx context.Context, policy string) error {
