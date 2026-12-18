@@ -11,7 +11,7 @@ import (
 )
 
 func (h *Headscale) FetchPolicy(ctx context.Context) (string, error) {
-	p, err := Value(h.Client.GetPolicyWithResponse(ctx))
+	p, err := value(h.Client.GetPolicyWithResponse(ctx))
 	if err != nil {
 		return "", err
 	}
@@ -20,7 +20,7 @@ func (h *Headscale) FetchPolicy(ctx context.Context) (string, error) {
 }
 
 func (h *Headscale) SavePolicy(ctx context.Context, policy string) error {
-	return Err(h.Client.SetPolicyWithResponse(ctx, nil, api.SetPolicyBody{Policy: format(policy)}))
+	return check(h.Client.SetPolicyWithResponse(ctx, nil, api.SetPolicyBody{Policy: format(policy)}))
 }
 
 func (h *Headscale) FetchOfflinePolicy(ctx context.Context) (string, error) {

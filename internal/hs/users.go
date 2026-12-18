@@ -7,7 +7,7 @@ import (
 )
 
 func (h *Headscale) CreateUser(ctx context.Context, name string) (string, error) {
-	user, err := Value(h.Client.CreateUserWithResponse(ctx, api.CreateUserBody{Name: name}))
+	user, err := value(h.Client.CreateUserWithResponse(ctx, api.CreateUserBody{Name: name}))
 	if err != nil {
 		return "", err
 	}
@@ -16,9 +16,9 @@ func (h *Headscale) CreateUser(ctx context.Context, name string) (string, error)
 }
 
 func (h *Headscale) RenameUser(ctx context.Context, id, name string) error {
-	return Err(h.Client.UpdateUserWithResponse(ctx, id, api.UpdateUserBody{Name: &name}))
+	return check(h.Client.UpdateUserWithResponse(ctx, id, api.UpdateUserBody{Name: &name}))
 }
 
 func (h *Headscale) DeleteUser(ctx context.Context, id string) error {
-	return Err(h.Client.DeleteUserWithResponse(ctx, id, &api.DeleteUserParams{WithNodes: new(true)}))
+	return check(h.Client.DeleteUserWithResponse(ctx, id, &api.DeleteUserParams{WithNodes: new(true)}))
 }

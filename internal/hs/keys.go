@@ -12,7 +12,7 @@ func (h *Headscale) FetchKeys(ctx context.Context, userID string) ([]api.AuthKey
 }
 
 func (h *Headscale) FetchKey(ctx context.Context, id string) (*api.AuthKey, error) {
-	return Value(h.Client.GetAuthKeyWithResponse(ctx, id))
+	return value(h.Client.GetAuthKeyWithResponse(ctx, id))
 }
 
 func (h *Headscale) CreateKey(ctx context.Context, opts KeyOptions) (string, error) {
@@ -32,7 +32,7 @@ func (h *Headscale) CreateKey(ctx context.Context, opts KeyOptions) (string, err
 		body.Tags = &opts.Tags
 	}
 
-	key, err := Value(h.Client.CreateAuthKeyWithResponse(ctx, body))
+	key, err := value(h.Client.CreateAuthKeyWithResponse(ctx, body))
 	if err != nil {
 		return "", err
 	}
@@ -41,7 +41,7 @@ func (h *Headscale) CreateKey(ctx context.Context, opts KeyOptions) (string, err
 }
 
 func (h *Headscale) DeleteKey(ctx context.Context, id string) error {
-	return Empty(h.Client.DeleteAuthKeyWithResponse(ctx, id))
+	return empty(h.Client.DeleteAuthKeyWithResponse(ctx, id))
 }
 
 func (h *Headscale) JoinCommand(key string) string {

@@ -1,6 +1,6 @@
 package hs
 
-func Value[T any](res interface{ Result() (T, error) }, err error) (T, error) {
+func value[T any](res interface{ Result() (T, error) }, err error) (T, error) {
 	if err != nil {
 		var zero T
 		return zero, err
@@ -9,12 +9,12 @@ func Value[T any](res interface{ Result() (T, error) }, err error) (T, error) {
 	return res.Result()
 }
 
-func Err[T any](res interface{ Result() (T, error) }, err error) error {
-	_, err = Value(res, err)
+func check[T any](res interface{ Result() (T, error) }, err error) error {
+	_, err = value(res, err)
 	return err
 }
 
-func Empty(res interface{ Err() error }, err error) error {
+func empty(res interface{ Err() error }, err error) error {
 	if err != nil {
 		return err
 	}

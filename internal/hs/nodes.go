@@ -14,23 +14,23 @@ func (h *Headscale) FetchNodes(ctx context.Context) ([]api.Node, error) {
 }
 
 func (h *Headscale) FetchNode(ctx context.Context, id string) (*api.Node, error) {
-	return Value(h.Client.GetNodeWithResponse(ctx, id))
+	return value(h.Client.GetNodeWithResponse(ctx, id))
 }
 
 func (h *Headscale) FetchAuthRequest(ctx context.Context, id string) (*api.AuthRequest, error) {
-	return Value(h.Client.GetAuthRequestWithResponse(ctx, id))
+	return value(h.Client.GetAuthRequestWithResponse(ctx, id))
 }
 
 func (h *Headscale) RegisterNode(ctx context.Context, authID, userID string) (*api.Node, error) {
-	return Value(h.Client.RegisterAuthRequestWithResponse(ctx, authID, api.RegisterAuthRequestBody{UserId: userID}))
+	return value(h.Client.RegisterAuthRequestWithResponse(ctx, authID, api.RegisterAuthRequestBody{UserId: userID}))
 }
 
 func (h *Headscale) SetNodeApproval(ctx context.Context, id string, approved bool) error {
-	return Err(h.Client.SetNodeApprovalWithResponse(ctx, id, nil, api.SetNodeApprovalBody{Approved: approved}))
+	return check(h.Client.SetNodeApprovalWithResponse(ctx, id, nil, api.SetNodeApprovalBody{Approved: approved}))
 }
 
 func (h *Headscale) RejectNode(ctx context.Context, authID string) error {
-	return Empty(h.Client.RejectAuthRequestWithResponse(ctx, authID))
+	return empty(h.Client.RejectAuthRequestWithResponse(ctx, authID))
 }
 
 func (h *Headscale) RenameNode(ctx context.Context, id, name string) error {
@@ -38,7 +38,7 @@ func (h *Headscale) RenameNode(ctx context.Context, id, name string) error {
 }
 
 func (h *Headscale) ExpireNode(ctx context.Context, id string) error {
-	return Err(h.Client.ExpireNodeWithResponse(ctx, id, nil))
+	return check(h.Client.ExpireNodeWithResponse(ctx, id, nil))
 }
 
 func (h *Headscale) SetNodeExpiry(ctx context.Context, id string, expires bool) error {
@@ -51,19 +51,19 @@ func (h *Headscale) SetNodeExpiry(ctx context.Context, id string, expires bool) 
 }
 
 func (h *Headscale) SetNodeTags(ctx context.Context, id string, tags []string) error {
-	return Err(h.Client.SetNodeTagsWithResponse(ctx, id, nil, api.SetNodeTagsBody{Tags: tags}))
+	return check(h.Client.SetNodeTagsWithResponse(ctx, id, nil, api.SetNodeTagsBody{Tags: tags}))
 }
 
 func (h *Headscale) SetNodeRoutes(ctx context.Context, id string, routes []string) error {
 	routes = append([]string{}, routes...)
 
-	return Err(h.Client.SetNodeRoutesWithResponse(ctx, id, nil, api.SetNodeRoutesBody{Routes: routes}))
+	return check(h.Client.SetNodeRoutesWithResponse(ctx, id, nil, api.SetNodeRoutesBody{Routes: routes}))
 }
 
 func (h *Headscale) DeleteNode(ctx context.Context, id string) error {
-	return Empty(h.Client.DeleteNodeWithResponse(ctx, id, nil))
+	return empty(h.Client.DeleteNodeWithResponse(ctx, id, nil))
 }
 
 func (h *Headscale) updateNode(ctx context.Context, id string, body api.UpdateNodeBody) error {
-	return Err(h.Client.UpdateNodeWithResponse(ctx, id, nil, body))
+	return check(h.Client.UpdateNodeWithResponse(ctx, id, nil, body))
 }
