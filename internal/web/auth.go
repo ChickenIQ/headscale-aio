@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
@@ -11,6 +12,10 @@ import (
 
 func (s *server) wrap(minRole accounts.Role, handle handler) http.Handler {
 	h := func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
+		defer cancel()
+
+		r = r.WithContext(ctx)
 		acc, ok := s.ac.FromHash(s.sm.GetString(r.Context(), "hash"))
 		if minRole != accounts.None && !ok {
 			http.Redirect(w, r, "/ui/login", http.StatusSeeOther)

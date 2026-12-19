@@ -18,7 +18,7 @@ func (s *Store) CreateAccount(ctx context.Context, name string, role accounts.Ro
 		return accounts.Account{}, "", errNotEmail
 	}
 
-	id, err := s.hs.CreateUser(ctx, name)
+	id, created, err := s.hs.CreateUser(ctx, name)
 	if err != nil {
 		return accounts.Account{}, "", err
 	}
@@ -27,6 +27,10 @@ func (s *Store) CreateAccount(ctx context.Context, name string, role accounts.Ro
 	a := accounts.Account{UserID: id, Name: name, Role: role, Hash: hash(token)}
 
 	if err := s.db.Create(&a).Error; err != nil {
+		if !created {
+			return accounts.Account{}, "", errNameTaken
+		}
+
 		return accounts.Account{}, "", errors.Join(err, s.hs.DeleteUser(ctx, id))
 	}
 

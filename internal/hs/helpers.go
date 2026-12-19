@@ -1,5 +1,11 @@
 package hs
 
+import (
+	"errors"
+
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+)
+
 func value[T any](res interface{ Result() (T, error) }, err error) (T, error) {
 	if err != nil {
 		var zero T
@@ -28,4 +34,9 @@ func orNil(s string) *string {
 	}
 
 	return &s
+}
+
+func hasStatus(err error, code int) bool {
+	re, ok := errors.AsType[*api.ResponseError](err)
+	return ok && re.Response != nil && re.Response.StatusCode == code
 }

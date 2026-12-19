@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -49,7 +50,7 @@ func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 	// Until hs adds a better way
 	if s.hs.Config.Node.DeviceApproval {
 		if err := s.hs.SetNodeApproval(r.Context(), n.Id, false); err != nil {
-			return err
+			return errors.Join(err, s.hs.DeleteNode(r.Context(), n.Id))
 		}
 	}
 
