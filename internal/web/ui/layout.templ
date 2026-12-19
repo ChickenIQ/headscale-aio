@@ -42,7 +42,7 @@ templ page(title string, header templ.Component) {
 					const title = e.detail.ctx.toast
 					if (title) document.getElementById('toaster').toast({ category: 'success', title })
 				})
-				document.addEventListener('htmx:response:error', () => document.querySelector('dialog[open]')?.close())
+				document.addEventListener('htmx:response:error', e => e.target.closest('dialog')?.close())
 				document.addEventListener('click', e => {
 					const th = e.target.closest('th[data-sort]')
 					if (!th) return
@@ -142,6 +142,7 @@ templ page(title string, header templ.Component) {
 		<body
 			class="flex min-h-dvh flex-col"
 			hx-boost:inherited="true"
+			hx-sync:inherited="drop"
 			hx-status:4xx:inherited={ onError }
 			hx-status:5xx:inherited={ onError }
 		>

@@ -550,7 +550,7 @@ templ Restarting() {
 
 templ Secret(secrets ...string) {
 	@layout("Copy It Now", "") {
-		<dialog id="secret" class="dialog overscroll-contain" closedby="none">
+		<dialog id="secret" class="dialog overscroll-contain" closedby="none" onclose="this.remove()">
 			<div>
 				<header>
 					<h2>Copy It Now</h2>
