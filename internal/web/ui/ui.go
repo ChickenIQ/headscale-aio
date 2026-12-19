@@ -84,3 +84,14 @@ func hasExit(routes []string) bool {
 func subnets(routes []string) []string {
 	return slices.DeleteFunc(slices.Clone(routes), func(r string) bool { return slices.Contains(hs.ExitRoutes, r) })
 }
+
+func tagChoices(tags []api.Tag, current []string) []string {
+	var choices []string
+	for _, t := range tags {
+		if t.InPolicy || slices.Contains(current, t.Tag) {
+			choices = append(choices, t.Tag)
+		}
+	}
+
+	return choices
+}

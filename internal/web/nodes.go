@@ -26,7 +26,15 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Node(n, s.hs.Config.Node.DeviceApproval))
+	var tags []api.Tag
+	if currentAccount(r).IsAdmin() {
+		tags, err = s.hs.FetchTags(r.Context())
+		if err != nil {
+			return err
+		}
+	}
+
+	return render(w, r, ui.Node(n, tags, s.hs.Config.Node.DeviceApproval))
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
@@ -109,7 +117,7 @@ func (s *server) setNodeExpiry(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.SetNodeTags(r.Context(), r.PathValue("id"), splitTags(r.FormValue("tags"))); err != nil {
+	if err := s.hs.SetNodeTags(r.Context(), r.PathValue("id"), r.PostForm["tag"]); err != nil {
 		return err
 	}
 

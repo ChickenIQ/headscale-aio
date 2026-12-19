@@ -13,6 +13,10 @@ func (h *Headscale) FetchNodes(ctx context.Context) ([]api.Node, error) {
 	return h.Client.ListNodesAll(ctx, nil)
 }
 
+func (h *Headscale) FetchTags(ctx context.Context) ([]api.Tag, error) {
+	return h.Client.ListTagsAll(ctx, nil)
+}
+
 func (h *Headscale) FetchNode(ctx context.Context, id string) (*api.Node, error) {
 	return value(h.Client.GetNodeWithResponse(ctx, id))
 }
@@ -51,6 +55,8 @@ func (h *Headscale) SetNodeExpiry(ctx context.Context, id string, expires bool) 
 }
 
 func (h *Headscale) SetNodeTags(ctx context.Context, id string, tags []string) error {
+	tags = append([]string{}, tags...)
+
 	return check(h.Client.SetNodeTagsWithResponse(ctx, id, nil, api.SetNodeTagsBody{Tags: tags}))
 }
 

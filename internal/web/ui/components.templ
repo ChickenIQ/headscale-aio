@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
@@ -98,18 +99,47 @@ templ panelHeader(title, desc string) {
 	</header>
 }
 
-templ settingForm(title, desc, action, submit, msg string) {
+templ settingForm(title, desc, action, submit, msg, confirm string) {
 	<form method="post" action={ action } class="grid gap-4 p-5 max-sm:p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:gap-8" data-toast={ msg }>
 		@panelHeader(title, desc)
 		<div class="flex flex-wrap items-center gap-2">
 			{ children... }
-			<button class="btn ms-auto">{ submit }</button>
+			if confirm == "" {
+				<button class="btn ms-auto">{ submit }</button>
+			} else {
+				<button type="button" class="btn ms-auto" commandfor={ action + "/confirm" } command="show-modal">{ submit }</button>
+			}
 		</div>
+		if confirm != "" {
+			<dialog id={ action + "/confirm" } class="dialog overscroll-contain" closedby="any">
+				<div>
+					<header>
+						<h2>Save { title }?</h2>
+					</header>
+					<section>{ confirm }</section>
+					<footer>
+						<button type="button" class="btn" data-variant="outline" commandfor={ action + "/confirm" } command="close">Cancel</button>
+						<button class="btn" onclick="this.closest('dialog').close()">{ submit }</button>
+					</footer>
+				</div>
+			</dialog>
+		}
 	</form>
 }
 
 templ settingInput(label, typ, name, value, placeholder string) {
 	<input class="input min-w-0 flex-1" type={ typ } name={ name } value={ value } placeholder={ placeholder } aria-label={ label } autocomplete="off" spellcheck="false"/>
+}
+
+templ tagPicker(choices, current []string) {
+	<div class="grid flex-1 gap-3 max-sm:gap-0">
+		for _, t := range choices {
+			<label class="label font-mono text-xs max-sm:min-h-11">
+				<input type="checkbox" class="input" name="tag" value={ t } checked?={ slices.Contains(current, t) }/>
+				{ t }
+			</label>
+		}
+	</div>
 }
 
 templ actionRow(title, desc string) {

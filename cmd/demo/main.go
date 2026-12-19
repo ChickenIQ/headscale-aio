@@ -136,7 +136,7 @@ func main() {
 	}
 
 	for _, n := range nodes {
-		pages["/ui/nodes/"+n.Id] = ui.Node(&n, true)
+		pages["/ui/nodes/"+n.Id] = ui.Node(&n, []api.Tag{{Tag: "tag:server", InPolicy: true}}, true)
 	}
 
 	for _, u := range users {

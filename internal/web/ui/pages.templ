@@ -135,7 +135,7 @@ templ Nodes(nodes []api.Node, serverURL string) {
 	}
 }
 
-templ Node(n *api.Node, deviceApproval bool) {
+templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 	@layout(n.Name, "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
 		{{ manage := a.CanManage(n.Owner) }}
@@ -226,15 +226,27 @@ templ Node(n *api.Node, deviceApproval bool) {
 			}
 			if manage {
 				@rows("") {
-					@settingForm("Name", "Used for MagicDNS.", "/ui/nodes/"+n.Id+"/rename", "Save", "Node renamed") {
+					@settingForm("Name", "Used for MagicDNS.", "/ui/nodes/"+n.Id+"/rename", "Save", "Node renamed", "") {
 						@settingInput("Name", "text", "name", n.Name, "")
 					}
 					if a.IsAdmin() {
-						@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/ui/nodes/"+n.Id+"/tags", "Save", "Tags updated") {
-							@settingInput("Tags", "text", "tags", strings.Join(n.Owner.GetOrEmpty().Tags, ", "), "tag:server, tag:web")
+						{{ current := n.Owner.GetOrEmpty().Tags }}
+						{{ choices := tagChoices(tags, current) }}
+						{{ confirm := "" }}
+						if len(current) == 0 {
+							{{ confirm = "It can’t go back to being owned by a user." }}
+						}
+						if len(choices) == 0 {
+							@actionRow("Tags", "Tagged nodes are owned by their tags instead of a user.") {
+								<a href="/ui/policy" class="btn" data-variant="outline">Define Tags</a>
+							}
+						} else {
+							@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/ui/nodes/"+n.Id+"/tags", "Save", "Tags updated", confirm) {
+								@tagPicker(choices, current)
+							}
 						}
 						if len(advertised) > 0 {
-							@settingForm("Routes", "Approve the subnet routes this node advertises.", "/ui/nodes/"+n.Id+"/routes", "Save", "Routes updated") {
+							@settingForm("Routes", "Approve the subnet routes this node advertises.", "/ui/nodes/"+n.Id+"/routes", "Save", "Routes updated", "") {
 								<div class="grid flex-1 gap-3 max-sm:gap-0">
 									if exit {
 										<input type="hidden" name="exit" value="on"/>
@@ -412,10 +424,10 @@ templ User(u accounts.Account) {
 		@heading(u.Name, "")
 		<div class="grid gap-4">
 			@rows("") {
-				@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed") {
+				@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
 					@settingInput("Email", "email", "name", u.Name, "")
 				}
-				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated") {
+				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
 					@roleSelect(u.Role)
 				}
 			}
