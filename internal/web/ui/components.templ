@@ -305,3 +305,19 @@ templ roleSelect(selected accounts.Role) {
 		}
 	</select>
 }
+
+templ urlWarning(serverURL string, configLink bool) {
+	<div class="url-warning" data-url={ serverURL } hidden>
+		@callout("warning", "Server URL Mismatch", "Devices connect to "+serverURL+", which isn’t the address you opened this page at.") {
+			if configLink {
+				<a href="/ui/config" class="btn" data-variant="outline" data-size="sm">Open Config</a>
+			}
+		}
+	</div>
+	<script>
+		{
+			const w = document.currentScript.previousElementSibling;
+			w.hidden = location.origin === new URL(w.dataset.url).origin;
+		}
+	</script>
+}

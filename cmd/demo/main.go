@@ -132,7 +132,7 @@ func main() {
 		"/ui/keys":   ui.Keys(keys, users, true),
 		"/ui/users":  ui.Users(users, map[string]int{"1": 1, "2": 2, "3": 1}),
 		"/ui/policy": ui.Policy(policy),
-		"/ui/config": ui.Config(config),
+		"/ui/config": ui.Config(config, serverURL),
 	}
 
 	for _, n := range nodes {
@@ -164,7 +164,7 @@ func main() {
 		log.Fatal("demo: page layout changed, update cmd/demo")
 	}
 
-	site = strings.Replace(site, "</head>", "<style>#url-warning { display: none !important; }</style></head>", 1)
+	site = strings.Replace(site, "</head>", "<style>.url-warning { display: none !important; }</style></head>", 1)
 	site = strings.Replace(site, "</body>", "<script>const pages = "+string(data)+"</script>"+script+"</body>", 1)
 
 	if err := os.MkdirAll(*out, 0o755); err != nil {

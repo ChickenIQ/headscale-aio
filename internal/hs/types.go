@@ -17,7 +17,7 @@ const (
 
 type Headscale struct {
 	Client     *api.ClientWithResponses
-	Config     *types.Config
 	app        *hscontrol.Headscale
+	Config     *types.Config
 	ConfigPath string
 }

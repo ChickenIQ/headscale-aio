@@ -83,19 +83,7 @@ templ Nodes(nodes []api.Node, serverURL string) {
 				</dialog>
 			}
 		}
-		<div id="url-warning" data-url={ serverURL } hidden>
-			@callout("warning", "Server URL Mismatch", "Devices connect to "+serverURL+", which isn’t the address you opened this page at.") {
-				if accounts.FromContext(ctx).IsAdmin() {
-					<a href="/ui/config" class="btn" data-variant="outline" data-size="sm">Open Config</a>
-				}
-			}
-		</div>
-		<script>
-			{
-				const w = document.getElementById('url-warning');
-				w.hidden = location.origin === new URL(w.dataset.url).origin;
-			}
-		</script>
+		@urlWarning(serverURL, accounts.FromContext(ctx).IsAdmin())
 		if len(nodes) == 0 {
 			@empty("No Nodes Yet", "Nodes show up here once a device joins your tailnet.")
 		} else {
@@ -451,9 +439,11 @@ templ Policy(data string) {
 	}
 }
 
-templ Config(data string) {
+templ Config(data, serverURL string) {
 	@layout("Config", "/ui/config") {
-		@editor("Config", "Save & Restart", data, "")
+		@editor("Config", "Save & Restart", data, "") {
+			@urlWarning(serverURL, false)
+		}
 	}
 }
 
@@ -496,6 +486,7 @@ templ editor(title, submit, data, msg string) {
 		@heading(title, "") {
 			<button class="btn">{ submit }</button>
 		}
+		{ children... }
 		<div class="overflow-hidden rounded-xl border bg-card">
 			<div class="flex items-center justify-between border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
 				<span class="font-mono">HuJSON</span>

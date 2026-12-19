@@ -12,7 +12,7 @@ func (s *server) configPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Config(data))
+	return render(w, r, ui.Config(data, s.hs.Config.ServerURL))
 }
 
 func (s *server) saveConfig(w http.ResponseWriter, r *http.Request) error {
