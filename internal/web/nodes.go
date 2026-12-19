@@ -3,10 +3,12 @@ package web
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
@@ -42,13 +44,22 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
+	nodes, err := s.hs.FetchNodes(r.Context())
+	if err != nil {
+		return err
+	}
+
 	n, err := s.hs.RegisterNode(r.Context(), r.PathValue("id"), selectedUserID(r))
 	if err != nil {
 		return err
 	}
 
+	known := slices.ContainsFunc(nodes, func(m api.Node) bool {
+		return m.MachineKey == n.MachineKey && m.Approved
+	})
+
 	// Until hs adds a better way
-	if s.hs.Config.Node.DeviceApproval {
+	if s.hs.Config.Node.DeviceApproval && !known {
 		if err := s.hs.SetNodeApproval(r.Context(), n.Id, false); err != nil {
 			return errors.Join(err, s.hs.DeleteNode(r.Context(), n.Id))
 		}
