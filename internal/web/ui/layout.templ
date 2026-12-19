@@ -36,7 +36,9 @@ templ page(title string, header templ.Component) {
 					if (history.path === location.pathname + location.search || sourceElement.tagName === 'FORM' && !response.raw.redirected) e.preventDefault()
 				})
 				document.addEventListener('htmx:after:request', e => {
-					if (e.detail.ctx.response.status < 400) e.detail.ctx.toast = e.target.dataset?.toast
+					const { raw, status } = e.detail.ctx.response
+					if (raw.redirected && new URL(raw.url).pathname === '/ui/login') return location.assign('/ui/login')
+					if (status < 400) e.detail.ctx.toast = e.target.dataset?.toast
 				})
 				document.addEventListener('htmx:after:swap', e => {
 					const title = e.detail.ctx.toast
