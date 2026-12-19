@@ -13,3 +13,6 @@
 
 [[vm]]
   memory = "256mb"
+
+[env]
+  HEADSCALE_TRUSTED_PROXIES = "172.16.0.0/12 66.241.124.0/23 2a09:8280:1::/48"

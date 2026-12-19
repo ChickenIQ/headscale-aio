@@ -2,10 +2,7 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
-    command: >
-      caddy reverse-proxy --from ${DOMAIN:?set DOMAIN} --to 127.0.0.1:8080
-        --header-up "True-Client-IP: {remote_host}"
-        --header-up "X-Real-IP: {remote_host}"
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN} --to 127.0.0.1:8080
     ports:
       - 80:80
       - 443:443
