@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -86,7 +87,7 @@ func (s *server) requireOwnSSHCheck(next handler) handler {
 
 		owner, err := n.Owner.GetOrEmpty().User.Get()
 		if err != nil || owner.Id != currentAccount(r).UserID {
-			return errDenied
+			return fmt.Errorf("%w: only the owner of %s can allow this", errDenied, n.Name)
 		}
 
 		return next(w, r)

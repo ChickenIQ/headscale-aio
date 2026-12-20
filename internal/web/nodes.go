@@ -94,6 +94,11 @@ func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) approveCheck(w http.ResponseWriter, r *http.Request) error {
+	a, ok := s.ac.Login(strings.TrimSpace(r.FormValue("token")))
+	if !ok || a.UserID != currentAccount(r).UserID {
+		return errToken
+	}
+
 	if err := s.hs.ApproveSSHCheck(r.Context(), r.PathValue("id")); err != nil {
 		return err
 	}

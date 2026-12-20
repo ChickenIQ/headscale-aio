@@ -67,7 +67,11 @@ templ SSHCheck(req *api.AuthRequest) {
 	{{ dst, _ := req.Destination.Get() }}
 	@layout("Allow SSH", "/ui/nodes") {
 		@centered() {
-			@formCard("Allow SSH?", "From "+src.Name+" to "+dst.Name+".", toast("SSH allowed")) {
+			@formCard("Allow SSH?", "From "+src.Name+" to "+dst.Name+". Enter your token to confirm it's you.", toast("SSH allowed")) {
+				<div class="field">
+					<label for="token">Token</label>
+					<input id="token" class="input" type="password" name="token" autocomplete="current-password" spellcheck="false" required autofocus/>
+				</div>
 				<div class="grid grid-cols-2 gap-2">
 					<button class="btn" data-variant="outline" form="reject">Reject</button>
 					<button class="btn">Allow</button>
