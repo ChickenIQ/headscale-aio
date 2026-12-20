@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
+	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
@@ -83,7 +84,6 @@ templ Nodes(nodes []api.Node, serverURL string) {
 				</dialog>
 			}
 		}
-		@urlWarning(serverURL, accounts.FromContext(ctx).IsAdmin())
 		if len(nodes) == 0 {
 			@empty("No Nodes Yet", "Nodes show up here once a device joins your tailnet.")
 		} else {
@@ -93,17 +93,20 @@ templ Nodes(nodes []api.Node, serverURL string) {
 						<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
 							<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
 							<span class="ms-1 -my-0.5 inline-flex flex-wrap gap-1">
-								if hasExit(n.EnabledRoutes) {
-									@badge("Exit Node")
+								if hasExit(n.AdvertisedRoutes) {
+									@badge("Exit Node", routesVariant(hs.ExitRoutes, n.EnabledRoutes))
 								}
-								if len(subnets(n.EnabledRoutes)) > 0 {
-									@badge("Subnets")
+								if s := subnets(n.AdvertisedRoutes); len(s) > 0 {
+									@badge("Subnets", routesVariant(s, n.EnabledRoutes))
 								}
 								if n.Ephemeral {
-									@badge("Ephemeral")
+									@badge("Ephemeral", "outline")
+								}
+								if get(n.Expiry).IsZero() {
+									@badge("Expiry Disabled", "outline")
 								}
 							</span>
-							<div class="font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
+							<div class="mt-1 font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
 							<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
 								@ownerLabel(n.Owner)
 								<span>{ since(get(n.LastSeen)) }</span>
@@ -324,22 +327,22 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, deviceApproval bool) {
 				for _, k := range keys {
 					<tr>
 						<td class="whitespace-normal wrap-anywhere" data-sort={ cmp.Or(k.Description, k.Prefix) }>
-							<div class="grid min-w-0 gap-1">
+							<div class="grid min-h-11 min-w-0 content-center gap-1">
 								if k.Description != "" {
 									<div class="font-medium">{ k.Description }</div>
 								}
 								<div class="flex flex-wrap items-center gap-1">
 									<span class="mr-1 font-mono text-xs text-muted-foreground">{ k.Prefix }</span>
 									if k.Reusable {
-										@badge("Reusable")
+										@badge("Reusable", "outline")
 									} else {
-										@badge("Single Use")
+										@badge("Single Use", "outline")
 									}
 									if k.Ephemeral {
-										@badge("Ephemeral")
+										@badge("Ephemeral", "outline")
 									}
 									if k.Preapproved {
-										@badge("Pre-approved")
+										@badge("Pre-approved", "outline")
 									}
 								</div>
 								<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
@@ -442,7 +445,7 @@ templ Policy(data string) {
 templ Config(data, serverURL string) {
 	@layout("Config", "/ui/config") {
 		@editor("Config", "Save & Restart", data, "") {
-			@urlWarning(serverURL, false)
+			@urlWarning(serverURL)
 		}
 	}
 }

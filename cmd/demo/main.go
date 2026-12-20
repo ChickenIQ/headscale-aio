@@ -112,6 +112,7 @@ func main() {
 		node(7, "jane-pc", "windows", user(users[2]), 15*time.Minute),
 		node(8, "thinkpad", "linux", user(users[0]), 40*24*time.Hour),
 	}
+	nodes[0].Expiry.SetNull()
 	nodes[3].AdvertisedRoutes = []string{"0.0.0.0/0", "::/0", "192.168.1.0/24"}
 	nodes[3].EnabledRoutes = []string{"192.168.1.0/24"}
 	nodes[6].Approved = false

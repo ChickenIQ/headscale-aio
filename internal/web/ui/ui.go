@@ -81,6 +81,14 @@ func hasExit(routes []string) bool {
 	return slices.Contains(routes, hs.ExitRoutes[0])
 }
 
+func routesVariant(routes, enabled []string) string {
+	if slices.ContainsFunc(routes, func(r string) bool { return !slices.Contains(enabled, r) }) {
+		return "warning"
+	}
+
+	return "outline"
+}
+
 func subnets(routes []string) []string {
 	return slices.DeleteFunc(slices.Clone(routes), func(r string) bool { return slices.Contains(hs.ExitRoutes, r) })
 }

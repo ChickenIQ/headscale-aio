@@ -172,8 +172,8 @@ templ rows(tone string) {
 	</section>
 }
 
-templ badge(label string) {
-	<span class="badge" data-variant="outline">{ label }</span>
+templ badge(label, variant string) {
+	<span class="badge" data-variant={ variant }>{ label }</span>
 }
 
 templ danger(title, desc, confirm, action, msg string) {
@@ -306,13 +306,9 @@ templ roleSelect(selected accounts.Role) {
 	</select>
 }
 
-templ urlWarning(serverURL string, configLink bool) {
+templ urlWarning(serverURL string) {
 	<div class="url-warning" data-url={ serverURL } hidden>
-		@callout("warning", "Server URL Mismatch", "Devices connect to "+serverURL+", which isn’t the address you opened this page at.") {
-			if configLink {
-				<a href="/ui/config" class="btn" data-variant="outline" data-size="sm">Open Config</a>
-			}
-		}
+		@callout("warning", "Server URL Mismatch", "Devices connect to "+serverURL+", which isn’t the address you opened this page at.")
 	</div>
 	<script>
 		{
