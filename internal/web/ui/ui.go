@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -93,12 +94,23 @@ func subnets(routes []string) []string {
 	return slices.DeleteFunc(slices.Clone(routes), func(r string) bool { return slices.Contains(hs.ExitRoutes, r) })
 }
 
-func tagChoices(tags []api.Tag, current []string) []string {
-	var choices []string
+type choice struct{ Value, Label string }
+
+func tagChoices(tags []api.Tag, current []string) []choice {
+	var choices []choice
 	for _, t := range tags {
 		if t.InPolicy || slices.Contains(current, t.Tag) {
-			choices = append(choices, t.Tag)
+			choices = append(choices, choice{t.Tag, t.Tag})
 		}
+	}
+
+	return choices
+}
+
+func userChoices(users []accounts.Account) []choice {
+	choices := make([]choice, len(users))
+	for i, u := range users {
+		choices[i] = choice{u.UserID, u.Name}
 	}
 
 	return choices

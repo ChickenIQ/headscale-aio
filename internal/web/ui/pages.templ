@@ -233,7 +233,7 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 							}
 						} else {
 							@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/ui/nodes/"+n.Id+"/tags", "Save", "Tags updated", confirm) {
-								@tagPicker(choices, current)
+								@combobox("tags", "tags", "None", true, choices, current)
 							}
 						}
 						if len(advertised) > 0 {
@@ -296,18 +296,26 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 	}
 }
 
-templ Keys(keys []api.AuthKey, users []accounts.Account, deviceApproval bool) {
+templ Keys(keys []api.AuthKey, users []accounts.Account, tags []api.Tag, deviceApproval bool) {
 	@layout("Keys", "/ui/keys") {
 		{{ a := accounts.FromContext(ctx) }}
 		@heading("Keys", "") {
 			if a.Role.AtLeast(accounts.Member) {
 				@dialog("Create Key", "primary", "Create a Key", "/ui/keys", secretModal) {
-					@field("Description", "text", "description", "CI runners")
+					@field("Description", "text", "description", "")
 					if a.IsAdmin() {
 						@userSelect(users, a.UserID)
-						@field("Tags (optional)", "text", "tags", "tag:server, tag:web")
+						if choices := tagChoices(tags, nil); len(choices) > 0 {
+							<div class="field">
+								<label for="tags">Tags (overrides user)</label>
+								@combobox("tags", "tags", "None", true, choices, nil)
+							</div>
+						}
 					}
-					@field("Expires in days (0 = never)", "number", "days", "1")
+					<div class="field">
+						<label for="days">Expires in days (0 = never)</label>
+						<input id="days" class="input" type="number" name="days" value="1" min="0"/>
+					</div>
 					<div class="grid gap-2">
 						@toggle("reusable", "Reusable", "Can be used more than once.")
 						@toggle("ephemeral", "Ephemeral", "Devices are removed when they go offline.")

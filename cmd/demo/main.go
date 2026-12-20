@@ -128,16 +128,18 @@ func main() {
 	}
 	keys[0].Preapproved = true
 
+	tags := []api.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}}
+
 	pages := map[string]templ.Component{
 		"/ui/nodes":  ui.Nodes(nodes, serverURL),
-		"/ui/keys":   ui.Keys(keys, users, true),
+		"/ui/keys":   ui.Keys(keys, users, tags, true),
 		"/ui/users":  ui.Users(users, map[string]int{"1": 1, "2": 2, "3": 1}),
 		"/ui/policy": ui.Policy(policy),
 		"/ui/config": ui.Config(config, serverURL),
 	}
 
 	for _, n := range nodes {
-		pages["/ui/nodes/"+n.Id] = ui.Node(&n, []api.Tag{{Tag: "tag:server", InPolicy: true}}, true)
+		pages["/ui/nodes/"+n.Id] = ui.Node(&n, tags, true)
 	}
 
 	for _, u := range users {

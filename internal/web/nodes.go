@@ -117,7 +117,12 @@ func (s *server) setNodeExpiry(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.SetNodeTags(r.Context(), r.PathValue("id"), r.PostForm["tag"]); err != nil {
+	tags, err := formTags(r)
+	if err != nil {
+		return err
+	}
+
+	if err := s.hs.SetNodeTags(r.Context(), r.PathValue("id"), tags); err != nil {
 		return err
 	}
 

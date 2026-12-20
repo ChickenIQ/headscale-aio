@@ -131,14 +131,46 @@ templ settingInput(label, typ, name, value, placeholder string) {
 	<input class="input min-w-0 flex-1" type={ typ } name={ name } value={ value } placeholder={ placeholder } aria-label={ label } autocomplete="off" spellcheck="false"/>
 }
 
-templ tagPicker(choices, current []string) {
-	<div class="grid flex-1 gap-3 max-sm:gap-0">
-		for _, t := range choices {
-			<label class="label font-mono text-xs max-sm:min-h-11">
-				<input type="checkbox" class="input" name="tag" value={ t } checked?={ slices.Contains(current, t) }/>
-				{ t }
-			</label>
+templ combobox(id, name, placeholder string, multiple bool, choices []choice, selected []string) {
+	<div class="combobox w-full min-w-0 flex-1">
+		<input
+			id={ id }
+			type="text"
+			role="combobox"
+			if !multiple {
+				class="input"
+			}
+			placeholder={ placeholder }
+			autocomplete="off"
+			spellcheck="false"
+			aria-autocomplete="list"
+			aria-expanded="false"
+			aria-controls={ id + "-listbox" }
+		/>
+		if !multiple {
+			<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="combobox-trigger-icon" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
 		}
+		<div data-popover aria-hidden="true">
+			<div
+				role="listbox"
+				id={ id + "-listbox" }
+				aria-orientation="vertical"
+				if multiple {
+					aria-multiselectable="true"
+				}
+			>
+				for _, c := range choices {
+					<div
+						role="option"
+						data-value={ c.Value }
+						if slices.Contains(selected, c.Value) {
+							aria-selected="true"
+						}
+					>{ c.Label }</div>
+				}
+			</div>
+		</div>
+		<input type="hidden" name={ name }/>
 	</div>
 }
 
@@ -247,8 +279,8 @@ templ field(label, typ, name, placeholder string) {
 }
 
 templ toggle(name, title, desc string) {
-	<label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/40">
-		<input type="checkbox" class="input mt-0.5 shrink-0" name={ name } value="1"/>
+	<label class="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/40">
+		<input type="checkbox" class="input shrink-0" name={ name } value="1"/>
 		<span class="grid gap-0.5">
 			<span class="text-sm font-medium">{ title }</span>
 			<span class="text-xs text-muted-foreground">{ desc }</span>
@@ -290,11 +322,7 @@ templ statusDot(s string) {
 templ userSelect(users []accounts.Account, selected string) {
 	<div class="field">
 		<label for="user">User</label>
-		<select id="user" name="user" class="select w-full">
-			for _, u := range users {
-				<option value={ u.UserID } selected?={ u.UserID == selected }>{ u.Name }</option>
-			}
-		</select>
+		@combobox("user", "user", "Search users", false, userChoices(users), []string{selected})
 	</div>
 }
 

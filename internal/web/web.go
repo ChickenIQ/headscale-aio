@@ -2,11 +2,11 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/alexedwards/scs/gormstore"
@@ -134,6 +134,13 @@ func selectedUserID(r *http.Request) string {
 	return r.FormValue("user")
 }
 
-func splitTags(s string) []string {
-	return strings.Fields(strings.ReplaceAll(s, ",", " "))
+func formTags(r *http.Request) ([]string, error) {
+	var tags []string
+	if v := r.FormValue("tags"); v != "" {
+		if err := json.Unmarshal([]byte(v), &tags); err != nil {
+			return nil, err
+		}
+	}
+
+	return tags, nil
 }

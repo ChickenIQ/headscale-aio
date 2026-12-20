@@ -27,11 +27,22 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Keys(keys, users, s.hs.Config.Node.DeviceApproval))
+	var tags []api.Tag
+	if a.IsAdmin() {
+		tags, err = s.hs.FetchTags(r.Context())
+		if err != nil {
+			return err
+		}
+	}
+
+	return render(w, r, ui.Keys(keys, users, tags, s.hs.Config.Node.DeviceApproval))
 }
 
 func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
-	tags := splitTags(r.FormValue("tags"))
+	tags, err := formTags(r)
+	if err != nil {
+		return err
+	}
 
 	// Admin only until hs exposes tag owners
 	if len(tags) > 0 && !currentAccount(r).IsAdmin() {
