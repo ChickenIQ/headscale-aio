@@ -94,6 +94,19 @@ func subnets(routes []string) []string {
 	return slices.DeleteFunc(slices.Clone(routes), func(r string) bool { return slices.Contains(hs.ExitRoutes, r) })
 }
 
+var problems = map[string][2]string{
+	"node_name_invalid":   {"Invalid Name", "The name isn’t a valid DNS name, so the node can’t connect. Rename it."},
+	"node_expiry_invalid": {"Invalid Key Expiry", "The stored key expiry is out of range, so the node can’t connect. Turn key expiry off or expire the node."},
+}
+
+func problem(code string) [2]string {
+	if p, ok := problems[code]; ok {
+		return p
+	}
+
+	return [2]string{"Problem", "headscale reports " + code + " for this node."}
+}
+
 type choice struct{ Value, Label string }
 
 func tagChoices(tags []api.Tag, current []string) []choice {

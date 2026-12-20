@@ -105,6 +105,9 @@ templ Nodes(nodes []api.Node, serverURL string) {
 								if get(n.Expiry).IsZero() {
 									@badge("Expiry Disabled", "outline")
 								}
+								if len(n.Problems) > 0 {
+									@badge("Problem", "destructive")
+								}
 							</span>
 							<div class="mt-1 font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
 							<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
@@ -135,6 +138,10 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/ui/nodes", "Nodes")
 		@heading(n.Name, n.Fqdn)
+		for _, code := range n.Problems {
+			{{ p := problem(code) }}
+			@callout("error", p[0], p[1])
+		}
 		if n.Expired {
 			@callout("error", "Key Expired", "This node has to log in again before it can reach the tailnet.") {
 				if manage {
@@ -197,7 +204,7 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 					}
 					if len(routes) > 0 {
 						<div>
-							<dt>Routes</dt>
+							<dt>Approved Routes</dt>
 							<dd class="font-mono text-xs/5">{ strings.Join(routes, ", ") }</dd>
 						</div>
 					}
