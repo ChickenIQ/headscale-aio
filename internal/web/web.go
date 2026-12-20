@@ -36,6 +36,10 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 		http.Redirect(w, r, "/ui/register/"+url.PathEscape(r.PathValue("id")), http.StatusFound)
 	})
 
+	mux.HandleFunc("GET /auth/{id}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/ui/ssh-check/"+url.PathEscape(r.PathValue("id")), http.StatusFound)
+	})
+
 	public := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.None, fn)) }
 	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Viewer, fn)) }
 	member := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Member, fn)) }
@@ -52,9 +56,13 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	viewer("GET /ui/nodes", s.nodesPage)
 	viewer("GET /ui/nodes/{id}", s.nodePage)
 
+	viewer("GET /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.sshCheckPage))
+	viewer("POST /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.approveCheck))
+	viewer("POST /ui/ssh-check/{id}/reject", s.requireOwnSSHCheck(s.rejectRequest))
+
 	member("GET /ui/register/{id}", s.registerPage)
 	member("POST /ui/register/{id}", s.registerNode)
-	member("POST /ui/register/{id}/reject", s.rejectNode)
+	member("POST /ui/register/{id}/reject", s.rejectRequest)
 
 	member("POST /ui/keys", s.createKey)
 	member("POST /ui/keys/{id}/revoke", s.revokeKey)

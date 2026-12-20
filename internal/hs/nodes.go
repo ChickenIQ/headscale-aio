@@ -33,7 +33,11 @@ func (h *Headscale) SetNodeApproval(ctx context.Context, id string, approved boo
 	return check(h.Client.SetNodeApprovalWithResponse(ctx, id, nil, api.SetNodeApprovalBody{Approved: approved}))
 }
 
-func (h *Headscale) RejectNode(ctx context.Context, authID string) error {
+func (h *Headscale) ApproveSSHCheck(ctx context.Context, authID string) error {
+	return empty(h.Client.ApproveAuthRequestWithResponse(ctx, authID))
+}
+
+func (h *Headscale) RejectRequest(ctx context.Context, authID string) error {
 	return empty(h.Client.RejectAuthRequestWithResponse(ctx, authID))
 }
 

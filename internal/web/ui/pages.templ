@@ -62,6 +62,22 @@ templ Register(req *api.AuthRequest, users []accounts.Account, deviceApproval bo
 	}
 }
 
+templ SSHCheck(req *api.AuthRequest) {
+	{{ src, _ := req.Source.Get() }}
+	{{ dst, _ := req.Destination.Get() }}
+	@layout("Allow SSH", "/ui/nodes") {
+		@centered() {
+			@formCard("Allow SSH?", "From "+src.Name+" to "+dst.Name+".", toast("SSH allowed")) {
+				<div class="grid grid-cols-2 gap-2">
+					<button class="btn" data-variant="outline" form="reject">Reject</button>
+					<button class="btn">Allow</button>
+				</div>
+			}
+		}
+		<form id="reject" method="post" action={ "/ui/ssh-check/" + req.Id + "/reject" } data-toast="Request rejected"></form>
+	}
+}
+
 templ Nodes(nodes []api.Node, serverURL string) {
 	@layout("Nodes", "/ui/nodes") {
 		@heading("Nodes", "") {

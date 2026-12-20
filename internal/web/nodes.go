@@ -84,8 +84,25 @@ func (s *server) setNodeApproval(w http.ResponseWriter, r *http.Request) error {
 	return s.nodePage(w, r)
 }
 
-func (s *server) rejectNode(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.RejectNode(r.Context(), r.PathValue("id")); err != nil {
+func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
+	req, err := s.hs.FetchAuthRequest(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+
+	return render(w, r, ui.SSHCheck(req))
+}
+
+func (s *server) approveCheck(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.ApproveSSHCheck(r.Context(), r.PathValue("id")); err != nil {
+		return err
+	}
+
+	return redirect(w, r, "/ui/nodes")
+}
+
+func (s *server) rejectRequest(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.RejectRequest(r.Context(), r.PathValue("id")); err != nil {
 		return err
 	}
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func (s *server) wrap(minRole accounts.Role, handle handler) http.Handler {
@@ -55,6 +56,36 @@ func (s *server) requireNodeManager(next handler) handler {
 		}
 
 		if !currentAccount(r).CanManage(n.Owner) {
+			return errDenied
+		}
+
+		return next(w, r)
+	}
+}
+
+func (s *server) requireOwnSSHCheck(next handler) handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		req, err := s.hs.FetchAuthRequest(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+
+		if req.Kind != api.AuthRequestKindSshCheck {
+			return errNotFound
+		}
+
+		src, err := req.Source.Get()
+		if err != nil {
+			return err
+		}
+
+		n, err := s.hs.FetchNode(r.Context(), src.Id)
+		if err != nil {
+			return err
+		}
+
+		owner, err := n.Owner.GetOrEmpty().User.Get()
+		if err != nil || owner.Id != currentAccount(r).UserID {
 			return errDenied
 		}
 
