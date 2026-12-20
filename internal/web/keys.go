@@ -32,6 +32,8 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	tags := splitTags(r.FormValue("tags"))
+
+	// Admin only until hs exposes tag owners
 	if len(tags) > 0 && !currentAccount(r).IsAdmin() {
 		return errDenied
 	}
