@@ -11,6 +11,7 @@ require (
 	github.com/juanfont/headscale v0.30.0-alpha.1.0.20261219094347-b125085470c4
 	github.com/oapi-codegen/nullable v1.2.0
 	github.com/tailscale/hujson v0.0.0-20261208193648-91791f591629
+	golang.org/x/crypto v0.59.0
 	golang.org/x/sync v0.25.0
 	gorm.io/gorm v1.31.2
 	tailscale.com v1.105.0-pre.0.20261112091541-a2da5fbcaa53
@@ -149,7 +150,6 @@ require (
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	go4.org/mem v0.0.0-20240501181205-ae6ca9944745 // indirect
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb // indirect
-	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/exp v0.0.0-20261109185158-a52e3aef5920 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.62.0 // indirect

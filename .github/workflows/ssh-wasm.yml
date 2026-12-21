@@ -1,0 +1,44 @@
+name: ssh-wasm
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Build
+        env:
+          CGO_ENABLED: 0
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir dist
+          GOOS=js GOARCH=wasm go build -tags "$(go run tailscale.com/cmd/featuretags --min --add=netstack,health,ipnbus,dns,c2n)" -trimpath -ldflags="-s -w" -o dist/ssh.wasm ./cmd/ssh-wasm
+          cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" LICENSE dist/
+          cat > dist/package.json <<EOF
+          {
+            "name": "headscale-aio-ssh",
+            "version": "${VERSION}",
+            "license": "MIT",
+            "repository": {"type": "git", "url": "https://github.com/${GITHUB_REPOSITORY}"}
+          }
+          EOF
+
+      - name: Publish
+        working-directory: dist
+        run: npm publish --access public
