@@ -142,7 +142,7 @@ func main() {
 	}
 
 	for _, n := range nodes {
-		pages["/ui/nodes/"+n.Id] = ui.Node(&n, device, tags, true)
+		pages["/ui/nodes/"+n.Id] = ui.Node(&n, device, tags, true, true)
 	}
 
 	for _, u := range users {

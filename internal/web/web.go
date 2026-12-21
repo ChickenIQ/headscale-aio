@@ -80,7 +80,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	admin("POST /ui/nodes/{id}/tags", s.setNodeTags)
 	admin("POST /ui/nodes/{id}/routes", s.setNodeRoutes)
 	admin("POST /ui/nodes/{id}/expiry", s.setNodeExpiry)
-	admin("POST /ui/nodes/{id}/approval", s.setNodeApproval)
+	manager("POST /ui/nodes/{id}/approval", s.requireNodeApprover(s.setNodeApproval))
 
 	manager("GET /ui/users/{id}", s.requireUserManager(s.userPage))
 	manager("POST /ui/users", s.createUser)

@@ -55,7 +55,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, ui.Node(n, d, tags, s.hs.Config.Node.DeviceApproval))
+	return render(w, r, ui.Node(n, d, tags, s.hs.Config.Node.DeviceApproval, s.canApprove(r, n)))
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {

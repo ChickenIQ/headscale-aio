@@ -160,7 +160,7 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 	}
 }
 
-templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
+templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve bool) {
 	@layout(n.Name, "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
 		{{ manage := a.CanManage(n.Owner) }}
@@ -169,7 +169,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/ui/nodes", "Nodes")
 		@heading(n.Name, n.Fqdn) {
-			if a.Role.AtLeast(accounts.Member) && d.SshEnabled != nil && *d.SshEnabled {
+			if a.Role.AtLeast(accounts.Member) && (!deviceApproval || a.Role.AtLeast(accounts.Manager)) && d.SshEnabled != nil && *d.SshEnabled {
 				<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="show-modal">SSH</button>
 				<dialog id="ssh" class="dialog overscroll-contain" closedby="any">
 					<form action={ templ.SafeURL("/ui/nodes/" + n.Id + "/ssh") } target="_blank" hx-boost="false">
@@ -216,8 +216,8 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 			}
 		}
 		if !n.Approved {
-			@callout("warning", "Waiting for Approval", "This node can’t reach the tailnet until an admin approves it.") {
-				if a.IsAdmin() {
+			@callout("warning", "Waiting for Approval", "This node can’t reach the tailnet until it is approved.") {
+				if approve {
 					<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
 						<button class="btn" data-size="sm" name="approved" value="on">Approve</button>
 					</form>
@@ -339,7 +339,13 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 										<input type="hidden" name="exit" value="on"/>
 									}
 									for _, r := range listed {
-										<label class={ "label font-mono text-xs max-sm:min-h-11", templ.KV("text-amber-300", !slices.Contains(advertised, r)) }>
+										{{ stale := !slices.Contains(advertised, r) }}
+										<label
+											class={ "label font-mono text-xs max-sm:min-h-11", templ.KV("text-amber-300", stale) }
+											if stale {
+												title="Not Advertised"
+											}
+										>
 											<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
 											{ r }
 										</label>
@@ -378,19 +384,27 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 							}
 						}
 					}
-					if a.IsAdmin() && n.Approved && deviceApproval {
-						@actionRow("Approval", "Unapproved nodes can’t reach the tailnet.") {
-							@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
-								It will lose access until it is approved again.
-							}
-						}
+					if approve && n.Approved && deviceApproval {
+						@unapproveRow(n)
 					}
 				}
 				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", "Node deleted") {
 					This cannot be undone.
 				}
+			} else if approve && n.Approved && deviceApproval {
+				@rows("") {
+					@unapproveRow(n)
+				}
 			}
 		</div>
+	}
+}
+
+templ unapproveRow(n *api.Node) {
+	@actionRow("Approval", "Unapproved nodes can’t reach the tailnet.") {
+		@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
+			It will lose access until it is approved again.
+		}
 	}
 }
 
@@ -417,7 +431,7 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, tags []api.Tag, deviceA
 					<div class="grid gap-2">
 						@toggle("reusable", "Reusable", "Can be used more than once.")
 						@toggle("ephemeral", "Ephemeral", "Devices are removed when they go offline.")
-						if deviceApproval && a.IsAdmin() {
+						if deviceApproval && a.Role.AtLeast(accounts.Manager) {
 							@toggle("preapproved", "Pre-approved", "Devices join without waiting for approval.")
 						}
 					</div>
@@ -524,7 +538,7 @@ templ User(u accounts.Account, apiKeys []api.APIKey) {
 				@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
 					@settingInput("Email", "email", "name", u.Name, "")
 				}
-				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, managers also manage users, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
+				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, managers also manage users & approve devices, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
 					@roleSelect(u.Role)
 				}
 			}

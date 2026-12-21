@@ -64,6 +64,40 @@ func (s *server) requireNodeManager(next handler) handler {
 	}
 }
 
+func (s *server) requireNodeApprover(next handler) handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		n, err := s.hs.FetchNode(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+
+		if !s.canApprove(r, n) {
+			return errDenied
+		}
+
+		return next(w, r)
+	}
+}
+
+func (s *server) canApprove(r *http.Request, n *api.Node) bool {
+	a := currentAccount(r)
+	if a.IsAdmin() {
+		return true
+	}
+
+	if a.Role != accounts.Manager {
+		return false
+	}
+
+	user, err := n.Owner.GetOrEmpty().User.Get()
+	if err != nil {
+		return false
+	}
+
+	owner, ok := s.ac.FetchAccount(user.Id)
+	return ok && owner.Role != accounts.Admin
+}
+
 func (s *server) requireUserManager(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		u, ok := s.ac.FetchAccount(r.PathValue("id"))

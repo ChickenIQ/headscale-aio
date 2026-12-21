@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
@@ -13,6 +14,10 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 	n, err := s.hs.FetchNode(r.Context(), r.PathValue("id"))
 	if err != nil {
 		return err
+	}
+
+	if s.hs.Config.Node.DeviceApproval && !currentAccount(r).Role.AtLeast(accounts.Manager) {
+		return errDenied
 	}
 
 	user := r.FormValue("user")
