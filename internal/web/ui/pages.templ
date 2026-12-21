@@ -214,7 +214,8 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 					</form>
 				}
 			}
-		} else if !n.Approved {
+		}
+		if !n.Approved {
 			@callout("warning", "Waiting for Approval", "This node can’t reach the tailnet until an admin approves it.") {
 				if a.IsAdmin() {
 					<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
@@ -330,14 +331,15 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 								@combobox("tags", "tags", "none", true, choices, current)
 							}
 						}
-						if len(advertised) > 0 {
+						{{ listed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(advertised, routes)))) }}
+						if len(listed) > 0 {
 							@settingForm("Routes", "Approve the subnet routes this node advertises.", "/ui/nodes/"+n.Id+"/routes", "Save", "Routes updated", "") {
 								<div class="grid flex-1 gap-3 max-sm:gap-0">
 									if exit {
 										<input type="hidden" name="exit" value="on"/>
 									}
-									for _, r := range advertised {
-										<label class="label font-mono text-xs max-sm:min-h-11">
+									for _, r := range listed {
+										<label class={ "label font-mono text-xs max-sm:min-h-11", templ.KV("text-amber-300", !slices.Contains(advertised, r)) }>
 											<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
 											{ r }
 										</label>
