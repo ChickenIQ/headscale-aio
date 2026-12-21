@@ -72,11 +72,11 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	member("POST /ui/nodes/{id}/rename", s.requireNodeManager(s.renameNode))
 	member("POST /ui/nodes/{id}/expire", s.requireNodeManager(s.expireNode))
 	member("POST /ui/nodes/{id}/delete", s.requireNodeManager(s.deleteNode))
-	member("POST /ui/nodes/{id}/expiry", s.requireNodeManager(s.setNodeExpiry))
 	member("POST /ui/nodes/{id}/update", s.requireNodeManager(s.updateNodeClient))
 
 	admin("POST /ui/nodes/{id}/tags", s.setNodeTags)
 	admin("POST /ui/nodes/{id}/routes", s.setNodeRoutes)
+	admin("POST /ui/nodes/{id}/expiry", s.setNodeExpiry)
 	admin("POST /ui/nodes/{id}/approval", s.setNodeApproval)
 
 	admin("GET /ui/users/{id}", s.userPage)

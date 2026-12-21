@@ -208,7 +208,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 		}
 		if n.Expired {
 			@callout("error", "Key Expired", "This node has to log in again before it can reach the tailnet.") {
-				if manage {
+				if a.IsAdmin() {
 					<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
 						<button class="btn" data-size="sm" name="expiry" value="on">Renew</button>
 					</form>
@@ -358,14 +358,16 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 							}
 						}
 					}
-					@actionRow("Key Expiry", "Make the node log in again when its key expires.") {
-						<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
-							if n.Expiry.IsNull() {
-								<button class="btn" data-variant="outline" name="expiry" value="on">Turn On</button>
-							} else {
-								<button class="btn" data-variant="outline" name="expiry" value="off">Turn Off</button>
-							}
-						</form>
+					if a.IsAdmin() {
+						@actionRow("Key Expiry", "Make the node log in again when its key expires.") {
+							<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
+								if n.Expiry.IsNull() {
+									<button class="btn" data-variant="outline" name="expiry" value="on">Turn On</button>
+								} else {
+									<button class="btn" data-variant="outline" name="expiry" value="off">Turn Off</button>
+								}
+							</form>
+						}
 					}
 					if !n.Expiry.IsNull() && !n.Expired {
 						@actionRow("Expire Key", "The node has to log in again right away.") {
