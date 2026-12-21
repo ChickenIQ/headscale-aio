@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/go-chi/httprate"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -30,6 +31,7 @@ func rateLimit(cfg *types.Config) func(http.Handler) http.Handler {
 			ip = cmp.Or(xff.ClientIP(r.Header, r.RemoteAddr), ip)
 		}
 
+		ip, _, _ = strings.Cut(ip, "%")
 		return httprate.CanonicalizeIP(ip), nil
 	})
 }
