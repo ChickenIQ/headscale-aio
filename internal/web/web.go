@@ -58,7 +58,6 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	viewer("GET /ui/users", s.usersPage)
 	viewer("GET /ui/nodes", s.nodesPage)
 	viewer("GET /ui/nodes/{id}", s.nodePage)
-	viewer("GET /ui/nodes/{id}/ssh", s.sshPage)
 
 	viewer("GET /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.sshCheckPage))
 	viewer("POST /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.approveCheck))
@@ -71,6 +70,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	member("POST /ui/keys", s.createKey)
 	member("POST /ui/keys/{id}/revoke", s.revokeKey)
 
+	member("GET /ui/nodes/{id}/ssh", s.sshPage)
 	member("POST /ui/nodes/{id}/rename", s.requireNodeManager(s.renameNode))
 	member("POST /ui/nodes/{id}/expire", s.requireNodeManager(s.expireNode))
 	member("POST /ui/nodes/{id}/delete", s.requireNodeManager(s.deleteNode))

@@ -169,7 +169,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/ui/nodes", "Nodes")
 		@heading(n.Name, n.Fqdn) {
-			if d.SshEnabled != nil && *d.SshEnabled {
+			if a.Role.AtLeast(accounts.Member) && d.SshEnabled != nil && *d.SshEnabled {
 				<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="show-modal">SSH</button>
 				<dialog id="ssh" class="dialog overscroll-contain" closedby="any">
 					<form action={ templ.SafeURL("/ui/nodes/" + n.Id + "/ssh") } target="_blank" hx-boost="false">
