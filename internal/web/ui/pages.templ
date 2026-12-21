@@ -262,10 +262,10 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 					</div>
 					<div>
 						<dt>Tailscale</dt>
-						<dd class="flex flex-wrap items-center gap-2">
-							{ n.ClientVersion }
+						<dd class="flex flex-wrap items-center gap-2 *:[text-box:trim-both_cap_alphabetic] [&_.btn]:[text-box:trim-both_cap_alphabetic]">
+							<span>{ n.ClientVersion }</span>
 							if n.UpdateAvailable {
-								<form class="-my-1 flex" method="post" action={ "/ui/nodes/" + n.Id + "/update" } data-toast="Update started">
+								<form class="-my-0.5 flex" method="post" action={ "/ui/nodes/" + n.Id + "/update" } data-toast="Update started">
 									<button class="btn" data-size="xs" data-variant="outline" disabled?={ !manage }>Update</button>
 								</form>
 							}
