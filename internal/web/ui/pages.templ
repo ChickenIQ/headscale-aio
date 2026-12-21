@@ -265,13 +265,9 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 						<dd class="flex flex-wrap items-center gap-2">
 							{ n.ClientVersion }
 							if n.UpdateAvailable {
-								if manage {
-									<form method="post" action={ "/ui/nodes/" + n.Id + "/update" } data-toast="Update started">
-										<button class="btn -my-1" data-size="xs" data-variant="outline">Update</button>
-									</form>
-								} else {
-									@badge("Update", "info")
-								}
+								<form class="-my-1 flex" method="post" action={ "/ui/nodes/" + n.Id + "/update" } data-toast="Update started">
+									<button class="btn" data-size="xs" data-variant="outline" disabled?={ !manage }>Update</button>
+								</form>
 							}
 						</dd>
 					</div>
