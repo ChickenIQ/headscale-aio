@@ -114,7 +114,7 @@ templ page(title string, header templ.Component) {
 				select.select, select.select::picker(select) { appearance: base-select; }
 				select.select { align-items: center; }
 				select.select::picker-icon { display: none; }
-				select.select::picker(select) { @apply mt-1 rounded-md border p-1 shadow-lg; width: anchor-size(width); background: var(--popover); border-color: var(--border); }
+				select.select::picker(select) { @apply mt-1 rounded-md border p-1 shadow-lg; width: anchor-size(width); position-try-order: normal; background: var(--popover); border-color: var(--border); }
 				select.select option { @apply rounded-sm px-1.5 py-1.5 text-sm whitespace-normal wrap-anywhere; }
 				select.select option:is(:hover, :focus-visible, :checked) { @apply bg-accent; }
 				select.select option::checkmark { display: none; }

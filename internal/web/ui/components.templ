@@ -382,8 +382,10 @@ templ userSelect(users []accounts.Account, selected string) {
 
 templ roleSelect(selected accounts.Role) {
 	<select id="role" name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
-		for _, r := range []accounts.Role{accounts.Admin, accounts.Member, accounts.Viewer} {
-			<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
+		for _, r := range []accounts.Role{accounts.Admin, accounts.Manager, accounts.Member, accounts.Viewer} {
+			if accounts.FromContext(ctx).CanManageRole(r) {
+				<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
+			}
 		}
 	</select>
 }

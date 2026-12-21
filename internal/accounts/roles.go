@@ -4,7 +4,11 @@ import api "github.com/juanfont/headscale/gen/client/headscale/v0"
 
 func (a Account) CanManage(owner api.UserOrTags) bool {
 	user, err := owner.GetOrEmpty().User.Get()
-	return a.IsAdmin() || a.Role == Member && err == nil && user.Id == a.UserID
+	return a.IsAdmin() || a.Role.AtLeast(Member) && err == nil && user.Id == a.UserID
+}
+
+func (a Account) CanManageRole(r Role) bool {
+	return r.IsValid() && (a.IsAdmin() || a.Role == Manager && r != Admin)
 }
 
 func (a Account) IsAdmin() bool {
@@ -25,8 +29,10 @@ func (r Role) rank() int {
 		return 1
 	case Member:
 		return 2
-	case Admin:
+	case Manager:
 		return 3
+	case Admin:
+		return 4
 	}
 
 	return 0

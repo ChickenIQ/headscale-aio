@@ -53,6 +53,9 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 	name := strings.TrimSpace(r.FormValue("name"))
 	role := accounts.Role(r.FormValue("role"))
+	if !currentAccount(r).CanManageRole(role) {
+		return errDenied
+	}
 
 	_, token, err := s.ac.CreateAccount(r.Context(), name, role)
 	if err != nil {
@@ -72,6 +75,9 @@ func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
 	id, role := r.PathValue("id"), accounts.Role(r.FormValue("role"))
+	if !currentAccount(r).CanManageRole(role) {
+		return errDenied
+	}
 
 	// API keys have full access, so only admins may have them
 	if role != accounts.Admin {

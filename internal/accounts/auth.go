@@ -16,10 +16,11 @@ type Account struct {
 type Role string
 
 const (
-	None   Role = "none"
-	Viewer Role = "viewer"
-	Member Role = "member"
-	Admin  Role = "admin"
+	None    Role = "none"
+	Viewer  Role = "viewer"
+	Member  Role = "member"
+	Manager Role = "manager"
+	Admin   Role = "admin"
 )
 
 type ctxKey struct{}

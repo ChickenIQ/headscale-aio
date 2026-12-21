@@ -477,9 +477,9 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, tags []api.Tag, deviceA
 
 templ Users(users []accounts.Account, nodes map[string]int) {
 	@layout("Users", "/ui/users") {
-		{{ admin := accounts.FromContext(ctx).IsAdmin() }}
+		{{ a := accounts.FromContext(ctx) }}
 		@heading("Users", "") {
-			if admin {
+			if a.Role.AtLeast(accounts.Manager) {
 				@dialog("Add User", "primary", "Add a User", "/ui/users", secretModal) {
 					@field("Email", "email", "name", "user@example.com")
 					<div class="field">
@@ -493,7 +493,7 @@ templ Users(users []accounts.Account, nodes map[string]int) {
 			for _, u := range users {
 				<tr class="relative">
 					<td class="w-1/3 whitespace-normal wrap-break-word" data-sort={ u.Name }>
-						if admin {
+						if a.CanManageRole(u.Role) {
 							<a href={ "/ui/users/" + u.UserID } class="font-medium after:absolute after:inset-0">
 								@email(u.Name)
 							</a>
@@ -522,7 +522,7 @@ templ User(u accounts.Account, apiKeys []api.APIKey) {
 				@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
 					@settingInput("Email", "email", "name", u.Name, "")
 				}
-				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
+				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, managers also manage users, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
 					@roleSelect(u.Role)
 				}
 			}

@@ -64,6 +64,21 @@ func (s *server) requireNodeManager(next handler) handler {
 	}
 }
 
+func (s *server) requireUserManager(next handler) handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		u, ok := s.ac.FetchAccount(r.PathValue("id"))
+		if !ok {
+			return errNotFound
+		}
+
+		if !currentAccount(r).CanManageRole(u.Role) {
+			return errDenied
+		}
+
+		return next(w, r)
+	}
+}
+
 func (s *server) requireOwnSSHCheck(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		req, err := s.hs.FetchAuthRequest(r.Context(), r.PathValue("id"))

@@ -44,6 +44,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	public := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.None, fn)) }
 	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Viewer, fn)) }
 	member := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Member, fn)) }
+	manager := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Manager, fn)) }
 	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Admin, fn)) }
 
 	public("GET /ui/login", s.loginPage)
@@ -79,12 +80,13 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	admin("POST /ui/nodes/{id}/expiry", s.setNodeExpiry)
 	admin("POST /ui/nodes/{id}/approval", s.setNodeApproval)
 
-	admin("GET /ui/users/{id}", s.userPage)
-	admin("POST /ui/users", s.createUser)
-	admin("POST /ui/users/{id}/token", s.newToken)
-	admin("POST /ui/users/{id}/role", s.setUserRole)
-	admin("POST /ui/users/{id}/rename", s.renameUser)
-	admin("POST /ui/users/{id}/delete", s.deleteUser)
+	manager("GET /ui/users/{id}", s.requireUserManager(s.userPage))
+	manager("POST /ui/users", s.createUser)
+	manager("POST /ui/users/{id}/token", s.requireUserManager(s.newToken))
+	manager("POST /ui/users/{id}/role", s.requireUserManager(s.setUserRole))
+	manager("POST /ui/users/{id}/rename", s.requireUserManager(s.renameUser))
+	manager("POST /ui/users/{id}/delete", s.requireUserManager(s.deleteUser))
+
 	admin("POST /ui/users/{id}/api-keys", s.createAPIKey)
 	admin("POST /ui/users/{id}/api-keys/{key}/revoke", s.revokeAPIKey)
 
