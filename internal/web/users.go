@@ -106,7 +106,9 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if id == currentAccount(r).UserID {
-		s.sm.Put(r.Context(), "hash", hash)
+		if err := s.renewSession(r.Context(), "hash", hash); err != nil {
+			return err
+		}
 	}
 
 	return render(w, r, ui.Secret(token))
