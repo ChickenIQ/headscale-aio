@@ -7,7 +7,6 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
-	"github.com/juanfont/headscale/hscontrol/config"
 	"gorm.io/gorm"
 )
 
@@ -51,12 +50,10 @@ func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), 
 		return render(w, r, ui.Restarting())
 	}
 
-	limit := rateLimit(new(config.Default()))
-
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.RedirectHandler("/ui/recovery", http.StatusFound))
-	mux.Handle("GET /ui/login", limit(s.wrap(accounts.None, s.loginPage)))
-	mux.Handle("POST /ui/login", limit(s.wrap(accounts.None, s.login)))
+	mux.Handle("GET /ui/login", s.wrap(accounts.None, s.loginPage))
+	mux.Handle("POST /ui/login", s.wrap(accounts.None, s.login))
 	mux.Handle("POST /ui/logout", s.wrap(accounts.Viewer, s.logout))
 	mux.Handle("GET /ui/recovery", s.wrap(accounts.Viewer, page))
 	mux.Handle("POST /ui/recovery", s.wrap(accounts.Admin, fix))

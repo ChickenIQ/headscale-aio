@@ -52,7 +52,18 @@ func (s *server) deleteOldConsoles(ctx context.Context, userID string) error {
 
 	internal := map[string]bool{}
 	for _, k := range keys {
-		internal[k.Id] = k.Description == internalDescription
+		if k.Description != internalDescription {
+			continue
+		}
+
+		internal[k.Id] = true
+		if k.State != api.AuthKeyStateUsed && k.State != api.AuthKeyStateExpired {
+			continue
+		}
+
+		if err := s.hs.DeleteKey(ctx, k.Id); err != nil {
+			return err
+		}
 	}
 
 	nodes, err := s.hs.FetchNodes(ctx)

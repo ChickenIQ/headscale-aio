@@ -2,12 +2,10 @@ package hs
 
 import (
 	"context"
-	"errors"
 	"log"
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"github.com/juanfont/headscale/client"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -17,10 +15,6 @@ import (
 )
 
 func New(ctx context.Context, cfgPath string) (*Headscale, error) {
-	if ext := filepath.Ext(cfgPath); ext != ".hujson" && ext != ".json" {
-		return nil, errors.New("the config must be a .hujson or .json file")
-	}
-
 	cfg, err := config.Load(cfgPath, true, os.Environ())
 	if err != nil {
 		return nil, err

@@ -38,6 +38,10 @@ func run(ctx context.Context, cfgPath, addr string) error {
 		return errors.New("a config file is required: set -config or HS_CONFIG")
 	}
 
+	if ext := filepath.Ext(cfgPath); ext != ".hujson" && ext != ".json" {
+		return errors.New("the config must be a .hujson or .json file")
+	}
+
 	if _, err := os.Stat(cfgPath); errors.Is(err, os.ErrNotExist) {
 		if err := os.WriteFile(cfgPath, []byte("{}\n"), 0o600); err != nil {
 			return err

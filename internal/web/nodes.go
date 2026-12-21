@@ -78,13 +78,15 @@ func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	n, err := s.hs.RegisterNode(r.Context(), r.PathValue("id"), selectedUserID(r))
+	userID := selectedUserID(r)
+	n, err := s.hs.RegisterNode(r.Context(), r.PathValue("id"), userID)
 	if err != nil {
 		return err
 	}
 
 	known := slices.ContainsFunc(nodes, func(m api.Node) bool {
-		return m.MachineKey == n.MachineKey && m.Approved
+		u, _ := m.Owner.GetOrEmpty().User.Get()
+		return m.MachineKey == n.MachineKey && m.Approved && u.Id == userID
 	})
 
 	// Until hs adds a better way
