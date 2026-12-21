@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,7 +27,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	}
 
 	if !s.ac.HasAdmin() {
-		log.Printf("no admin yet, log in with setup token %s", setupToken)
+		log.Printf("no admin yet, log in with setup token %s", s.setupToken)
 	}
 
 	limit := rateLimit(h.Config)
@@ -82,9 +83,9 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	admin("POST /ui/nodes/{id}/expiry", s.setNodeExpiry)
 	manager("POST /ui/nodes/{id}/approval", s.requireNodeApprover(s.setNodeApproval))
 
-	manager("GET /ui/users/{id}", s.requireUserManager(s.userPage))
+	viewer("GET /ui/users/{id}", s.requireSelfOrManager(s.userPage))
 	manager("POST /ui/users", s.createUser)
-	manager("POST /ui/users/{id}/token", s.requireUserManager(s.newToken))
+	viewer("POST /ui/users/{id}/token", s.requireSelfOrManager(s.newToken))
 	manager("POST /ui/users/{id}/role", s.requireUserManager(s.setUserRole))
 	manager("POST /ui/users/{id}/rename", s.requireUserManager(s.renameUser))
 	manager("POST /ui/users/{id}/delete", s.requireUserManager(s.deleteUser))
@@ -119,7 +120,7 @@ func newServer(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()
 	sm.Cookie.Path = "/ui"
 	sm.Store = sessions
 
-	return &server{sm: sm, ac: ac, hs: h, restart: restart}, nil
+	return &server{sm: sm, ac: ac, hs: h, restart: restart, setupToken: rand.Text()}, nil
 }
 
 func Serve(ctx context.Context, addr string, h http.Handler) error {

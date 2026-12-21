@@ -172,7 +172,7 @@ templ nav(section string) {
 					@tabs(section)
 				</div>
 				<div class="ml-auto flex min-w-0 items-center gap-3">
-					<span class="truncate text-sm text-muted-foreground max-md:hidden">{ a.Name }</span>
+					<a href={ "/ui/users/" + a.UserID } class="truncate text-sm text-muted-foreground hover:text-foreground max-md:hidden">{ a.Name }</a>
 					@logout()
 				</div>
 			</div>

@@ -79,6 +79,9 @@ func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
 		return errDenied
 	}
 
+	s.apiKeyMu.Lock()
+	defer s.apiKeyMu.Unlock()
+
 	// API keys have full access, so only admins may have them
 	if role != accounts.Admin {
 		keys, err := s.hs.FetchAPIKeys(r.Context(), id)
@@ -115,6 +118,9 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
+	s.apiKeyMu.Lock()
+	defer s.apiKeyMu.Unlock()
+
 	u, ok := s.ac.FetchAccount(r.PathValue("id"))
 	if !ok {
 		return errNotFound

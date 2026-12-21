@@ -18,6 +18,10 @@ func (s *Store) CreateAccount(ctx context.Context, name string, role accounts.Ro
 		return accounts.Account{}, "", ErrNotEmail
 	}
 
+	if _, ok := find(s.db, "lower(name) = lower(?)", name); ok {
+		return accounts.Account{}, "", ErrNameTaken
+	}
+
 	id, created, err := s.hs.CreateUser(ctx, name)
 	if err != nil {
 		return accounts.Account{}, "", err
@@ -40,6 +44,10 @@ func (s *Store) CreateAccount(ctx context.Context, name string, role accounts.Ro
 func (s *Store) RenameAccount(ctx context.Context, userID, name string) error {
 	if !isEmail(name) {
 		return ErrNotEmail
+	}
+
+	if _, ok := find(s.db, "lower(name) = lower(?) AND user_id != ?", name, userID); ok {
+		return ErrNameTaken
 	}
 
 	return s.db.Transaction(func(tx *gorm.DB) error {

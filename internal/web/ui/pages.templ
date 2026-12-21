@@ -509,7 +509,7 @@ templ Users(users []accounts.Account, nodes map[string]int) {
 			for _, u := range users {
 				<tr class="relative">
 					<td class="w-1/3 whitespace-normal wrap-break-word" data-sort={ u.Name }>
-						if a.CanManageRole(u.Role) {
+						if a.CanManageRole(u.Role) || u.UserID == a.UserID {
 							<a href={ "/ui/users/" + u.UserID } class="font-medium after:absolute after:inset-0">
 								@email(u.Name)
 							</a>
@@ -531,15 +531,18 @@ templ Users(users []accounts.Account, nodes map[string]int) {
 
 templ User(u accounts.Account, apiKeys []api.APIKey) {
 	@layout(u.Name, "/ui/users") {
+		{{ manage := accounts.FromContext(ctx).CanManageRole(u.Role) }}
 		@back("/ui/users", "Users")
 		@heading(u.Name, "")
 		<div class="grid gap-4">
-			@rows("") {
-				@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
-					@settingInput("Email", "email", "name", u.Name, "")
-				}
-				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, managers also manage members & viewers and approve devices, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
-					@roleSelect(u.Role)
+			if manage {
+				@rows("") {
+					@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
+						@settingInput("Email", "email", "name", u.Name, "")
+					}
+					@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, managers also manage members & viewers and approve devices, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
+						@roleSelect(u.Role)
+					}
 				}
 			}
 			@rows("") {
@@ -577,8 +580,10 @@ templ User(u accounts.Account, apiKeys []api.APIKey) {
 					}
 				}
 			}
-			@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", "User deleted") {
-				Their nodes will be deleted too. This cannot be undone.
+			if manage {
+				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", "User deleted") {
+					Their nodes will be deleted too. This cannot be undone.
+				}
 			}
 		</div>
 	}

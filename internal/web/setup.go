@@ -1,24 +1,17 @@
 package web
 
 import (
-	"crypto/rand"
 	"crypto/subtle"
 	"net/http"
 	"strings"
-	"sync"
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
 )
 
-var (
-	setupToken = rand.Text()
-	setupMu    sync.Mutex
-)
-
 func (s *server) isSetupToken(token string) bool {
-	return subtle.ConstantTimeCompare([]byte(token), []byte(setupToken)) == 1 && !s.ac.HasAdmin()
+	return subtle.ConstantTimeCompare([]byte(token), []byte(s.setupToken)) == 1 && !s.ac.HasAdmin()
 }
 
 func (s *server) startSetup(w http.ResponseWriter, r *http.Request) error {
@@ -43,8 +36,8 @@ func (s *server) setupPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
-	setupMu.Lock()
-	defer setupMu.Unlock()
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
 
 	if !s.setupAllowed(r) {
 		return errNotFound

@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"sync"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/chickeniq/headscale-aio/internal/hs"
@@ -25,4 +26,8 @@ type server struct {
 	ac      *store.Store
 	hs      *hs.Headscale
 	restart func()
+
+	setupToken string
+	setupMu    sync.Mutex
+	apiKeyMu   sync.Mutex
 }
