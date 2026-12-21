@@ -53,12 +53,12 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-func expires(k api.AuthKey) string {
-	if k.State != api.AuthKeyStateValid {
-		return capitalize(string(k.State))
+func expires(state string, expiry time.Time) string {
+	if state != "valid" {
+		return capitalize(state)
 	}
 
-	return since(get(k.Expiry))
+	return since(expiry)
 }
 
 func get(t nullable.Nullable[time.Time]) time.Time {

@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/alexedwards/scs/gormstore"
@@ -84,6 +85,8 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	admin("POST /ui/users/{id}/role", s.setUserRole)
 	admin("POST /ui/users/{id}/rename", s.renameUser)
 	admin("POST /ui/users/{id}/delete", s.deleteUser)
+	admin("POST /ui/users/{id}/api-keys", s.createAPIKey)
+	admin("POST /ui/users/{id}/api-keys/{key}/revoke", s.revokeAPIKey)
 
 	admin("GET /ui/policy", s.policyPage)
 	admin("POST /ui/policy", s.savePolicy)
@@ -142,6 +145,15 @@ func selectedUserID(r *http.Request) string {
 	}
 
 	return r.FormValue("user")
+}
+
+func formExpiry(r *http.Request) *time.Time {
+	days, err := strconv.Atoi(r.FormValue("days"))
+	if err == nil && days == 0 {
+		days = 36500
+	}
+
+	return new(time.Now().Add(time.Duration(min(max(days, 1), 36500)) * 24 * time.Hour))
 }
 
 func formTags(r *http.Request) ([]string, error) {

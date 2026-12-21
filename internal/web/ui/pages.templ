@@ -427,7 +427,7 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, tags []api.Tag, deviceA
 								</div>
 								<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
 									@ownerLabel(k.Owner)
-									@keyStatus(k)
+									@keyStatus(string(k.State), get(k.Expiry))
 								</div>
 							</div>
 						</td>
@@ -435,7 +435,7 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, tags []api.Tag, deviceA
 							@ownerLabel(k.Owner)
 						</td>
 						<td class="text-muted-foreground" data-sort={ stamp(get(k.Expiry)) }>
-							@keyStatus(k)
+							@keyStatus(string(k.State), get(k.Expiry))
 						</td>
 						<td class="text-right">
 							if a.CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
@@ -489,7 +489,7 @@ templ Users(users []accounts.Account, nodes map[string]int) {
 	}
 }
 
-templ User(u accounts.Account) {
+templ User(u accounts.Account, apiKeys []api.APIKey) {
 	@layout(u.Name, "/ui/users") {
 		@back("/ui/users", "Users")
 		@heading(u.Name, "")
@@ -506,6 +506,34 @@ templ User(u accounts.Account) {
 				@actionRow("Login Token", "Create a new token to log in with. Their current token stops working.") {
 					@dialog("New Token", "outline", "Create a New Token for "+u.Name+"?", "/ui/users/"+u.UserID+"/token", secretModal) {
 						Their current token stops working.
+					}
+				}
+			}
+			if u.Role == accounts.Admin {
+				@rows("") {
+					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
+						@dialog("Create API Key", "outline", "Create an API Key", "/ui/users/"+u.UserID+"/api-keys", secretModal) {
+							<div class="field">
+								<label for="api-days">Expires in days (0 = never)</label>
+								<input id="api-days" class="input" type="number" name="days" value="90" min="0"/>
+							</div>
+						}
+					}
+					for _, k := range apiKeys {
+						<div class="flex flex-wrap items-center justify-between gap-4 px-5 py-3 max-sm:px-4">
+							<div class="grid gap-1 text-sm">
+								<span class="font-mono">{ k.Prefix }</span>
+								<span class="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+									@keyStatus(string(k.State), get(k.Expiry))
+									<span>Last used { strings.ToLower(since(get(k.LastSeen))) }</span>
+								</span>
+							</div>
+							if k.State == api.APIKeyStateValid {
+								@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/users/"+u.UserID+"/api-keys/"+k.Id+"/revoke", toast("API key revoked")) {
+									Anything using it stops working.
+								}
+							}
+						</div>
 					}
 				}
 			}

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -358,10 +359,10 @@ templ dot(s string) {
 	<span class="size-2 shrink-0 rounded-full bg-muted-foreground/50 data-[s=online]:bg-emerald-500 data-[s=valid]:bg-emerald-500 data-[s=expired]:bg-destructive data-[s=revoked]:bg-destructive data-[s=pending]:bg-amber-500" data-s={ s } aria-hidden="true"></span>
 }
 
-templ keyStatus(k api.AuthKey) {
+templ keyStatus(state string, expiry time.Time) {
 	<span class="inline-flex items-center gap-2">
-		@dot(string(k.State))
-		{ expires(k) }
+		@dot(state)
+		{ expires(state, expiry) }
 	</span>
 }
 

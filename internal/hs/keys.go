@@ -2,6 +2,7 @@ package hs
 
 import (
 	"context"
+	"time"
 
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
@@ -25,4 +26,21 @@ func (h *Headscale) CreateKey(ctx context.Context, body api.CreateAuthKeyBody) (
 
 func (h *Headscale) DeleteKey(ctx context.Context, id string) error {
 	return empty(h.Client.DeleteAuthKeyWithResponse(ctx, id))
+}
+
+func (h *Headscale) CreateAPIKey(ctx context.Context, userID string, expiry *time.Time) (string, error) {
+	key, err := value(h.Client.CreateAPIKeyWithResponse(ctx, api.CreateAPIKeyBody{Expiry: expiry, UserId: &userID}))
+	if err != nil {
+		return "", err
+	}
+
+	return key.Key, nil
+}
+
+func (h *Headscale) FetchAPIKeys(ctx context.Context, userID string) ([]api.APIKey, error) {
+	return h.Client.ListAPIKeysAll(ctx, &api.ListAPIKeysParams{User: &userID})
+}
+
+func (h *Headscale) DeleteAPIKey(ctx context.Context, id string) error {
+	return empty(h.Client.DeleteAPIKeyWithResponse(ctx, id))
 }

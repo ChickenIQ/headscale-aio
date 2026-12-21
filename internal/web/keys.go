@@ -3,9 +3,7 @@ package web
 import (
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -59,18 +57,13 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return errDenied
 	}
 
-	days, err := strconv.Atoi(r.FormValue("days"))
-	if err == nil && days == 0 {
-		days = 36500
-	}
-
 	body := api.CreateAuthKeyBody{
-		Expiry:      new(time.Now().Add(time.Duration(min(max(days, 1), 36500)) * 24 * time.Hour)),
 		Preapproved: new(r.FormValue("preapproved") != "" && currentAccount(r).IsAdmin()),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
 		UserId:      new(selectedUserID(r)),
 		Description: new(description),
+		Expiry:      formExpiry(r),
 	}
 
 	if len(tags) > 0 {

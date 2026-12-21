@@ -143,7 +143,7 @@ func main() {
 	}
 
 	for _, u := range users {
-		pages["/ui/users/"+u.UserID] = ui.User(u)
+		pages["/ui/users/"+u.UserID] = ui.User(u, nil)
 	}
 
 	ctx := accounts.WithAccount(context.Background(), admin)

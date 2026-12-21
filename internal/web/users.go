@@ -1,11 +1,14 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
@@ -35,7 +38,16 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return errNotFound
 	}
 
-	return render(w, r, ui.User(u))
+	if u.Role != accounts.Admin {
+		return render(w, r, ui.User(u, nil))
+	}
+
+	apiKeys, err := s.hs.FetchAPIKeys(r.Context(), u.UserID)
+	if err != nil {
+		return err
+	}
+
+	return render(w, r, ui.User(u, apiKeys))
 }
 
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
@@ -59,7 +71,21 @@ func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
-	if err := s.ac.SetRole(r.PathValue("id"), accounts.Role(r.FormValue("role"))); err != nil {
+	id, role := r.PathValue("id"), accounts.Role(r.FormValue("role"))
+
+	// API keys have full access, so only admins may have them
+	if role != accounts.Admin {
+		keys, err := s.hs.FetchAPIKeys(r.Context(), id)
+		if err != nil {
+			return err
+		}
+
+		if slices.ContainsFunc(keys, func(k api.APIKey) bool { return k.State == api.APIKeyStateValid }) {
+			return fmt.Errorf("%w: revoke their API keys first", errDenied)
+		}
+	}
+
+	if err := s.ac.SetRole(id, role); err != nil {
 		return err
 	}
 
@@ -78,6 +104,32 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return render(w, r, ui.Secret(token))
+}
+
+func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
+	u, ok := s.ac.FetchAccount(r.PathValue("id"))
+	if !ok {
+		return errNotFound
+	}
+
+	if u.Role != accounts.Admin {
+		return errDenied
+	}
+
+	key, err := s.hs.CreateAPIKey(r.Context(), u.UserID, formExpiry(r))
+	if err != nil {
+		return err
+	}
+
+	return render(w, r, ui.Secret(key))
+}
+
+func (s *server) revokeAPIKey(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.DeleteAPIKey(r.Context(), r.PathValue("key")); err != nil {
+		return err
+	}
+
+	return s.userPage(w, r)
 }
 
 func (s *server) deleteUser(w http.ResponseWriter, r *http.Request) error {
