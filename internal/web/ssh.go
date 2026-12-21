@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -19,6 +20,10 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return redirect(w, r, "/ui/nodes/"+n.Id)
 	}
 
+	if err := s.deleteOldConsoles(r.Context(), currentAccount(r).UserID); err != nil {
+		return err
+	}
+
 	key, err := s.hs.CreateKey(r.Context(), api.CreateAuthKeyBody{
 		Expiry:      new(time.Now().Add(5 * time.Minute)),
 		UserId:      new(currentAccount(r).UserID),
@@ -32,4 +37,33 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 
 	w.Header().Set("Cache-Control", "no-store")
 	return render(w, r, ui.SSH(n, user, key))
+}
+
+func (s *server) deleteOldConsoles(ctx context.Context, userID string) error {
+	keys, err := s.hs.FetchKeys(ctx, userID)
+	if err != nil {
+		return err
+	}
+
+	internal := map[string]bool{}
+	for _, k := range keys {
+		internal[k.Id] = k.Description == internalDescription
+	}
+
+	nodes, err := s.hs.FetchNodes(ctx)
+	if err != nil {
+		return err
+	}
+
+	for _, n := range nodes {
+		if !internal[n.AuthKeyId.GetOrEmpty()] || n.ConnectedToControl {
+			continue
+		}
+
+		if err := s.hs.DeleteNode(ctx, n.Id); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
