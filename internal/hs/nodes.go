@@ -45,6 +45,10 @@ func (h *Headscale) RenameNode(ctx context.Context, id, name string) error {
 	return h.updateNode(ctx, id, api.UpdateNodeBody{Name: &name})
 }
 
+func (h *Headscale) UpdateNodeClient(ctx context.Context, id string) error {
+	return check(h.Client.UpdateNodeClientWithResponse(ctx, id))
+}
+
 func (h *Headscale) ExpireNode(ctx context.Context, id string) error {
 	return check(h.Client.ExpireNodeWithResponse(ctx, id, nil))
 }

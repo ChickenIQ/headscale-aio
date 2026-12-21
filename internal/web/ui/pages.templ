@@ -128,6 +128,9 @@ templ Nodes(nodes []api.Node, serverURL string) {
 								if len(n.Problems) > 0 {
 									@badge("Problem", "destructive")
 								}
+								if n.UpdateAvailable {
+									@badge("Update", "info")
+								}
 							</span>
 							<div class="mt-1 font-mono text-xs text-muted-foreground">{ strings.Join(n.Addresses, ", ") }</div>
 							<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
@@ -245,7 +248,18 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 					</div>
 					<div>
 						<dt>OS</dt>
-						<dd>{ n.Os } { n.ClientVersion }</dd>
+						<dd class="flex flex-wrap items-center gap-2">
+							{ n.Os } { n.ClientVersion }
+							if n.UpdateAvailable {
+								if manage {
+									<form method="post" action={ "/ui/nodes/" + n.Id + "/update" } data-toast="Update started">
+										<button class="btn -my-1" data-size="xs" data-variant="outline">Update</button>
+									</form>
+								} else {
+									@badge("Update", "info")
+								}
+							}
+						</dd>
 					</div>
 					if exit {
 						<div>

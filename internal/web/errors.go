@@ -11,6 +11,13 @@ import (
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
+var updateRefused = map[string]string{
+	"updatesNotAllowed": "The node doesn’t allow remote updates. Run tailscale set --auto-update on it.",
+	"timeout":           "The node didn’t answer in time.",
+	"clientRefused":     "The node refused the update.",
+	"notConnected":      "The node is offline.",
+}
+
 func statusCode(err error) int {
 	if re, ok := errors.AsType[*v0.ResponseError](err); ok && re.Response != nil {
 		return re.Response.StatusCode
@@ -32,6 +39,11 @@ func message(err error) string {
 	re, ok := errors.AsType[*v0.ResponseError](err)
 	if !ok || re.Problem == nil {
 		return err.Error()
+	}
+
+	if re.Problem.Code == v0.ProblemCodeUpdateRefused {
+		reason, _ := re.Problem.Details["reason"].(string)
+		return cmp.Or(updateRefused[reason], re.Problem.Title)
 	}
 
 	lines := []string{cmp.Or(re.Problem.Detail, re.Problem.Title, err.Error())}

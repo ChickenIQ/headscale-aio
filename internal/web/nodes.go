@@ -130,6 +130,14 @@ func (s *server) expireNode(w http.ResponseWriter, r *http.Request) error {
 	return s.nodePage(w, r)
 }
 
+func (s *server) updateNodeClient(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.UpdateNodeClient(r.Context(), r.PathValue("id")); err != nil {
+		return err
+	}
+
+	return s.nodePage(w, r)
+}
+
 func (s *server) setNodeExpiry(w http.ResponseWriter, r *http.Request) error {
 	if err := s.hs.SetNodeExpiry(r.Context(), r.PathValue("id"), r.FormValue("expiry") == "on"); err != nil {
 		return err

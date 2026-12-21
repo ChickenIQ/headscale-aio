@@ -67,10 +67,10 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	body := api.CreateAuthKeyBody{
 		Expiry:      new(time.Now().Add(time.Duration(min(max(days, 1), 36500)) * 24 * time.Hour)),
 		Preapproved: new(r.FormValue("preapproved") != "" && currentAccount(r).IsAdmin()),
-		Description: new(description),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
 		UserId:      new(selectedUserID(r)),
+		Description: new(description),
 	}
 
 	if len(tags) > 0 {

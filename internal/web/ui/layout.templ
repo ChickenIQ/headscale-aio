@@ -107,6 +107,7 @@ templ page(title string, header templ.Component) {
 				.badge { text-box: trim-both cap alphabetic; }
 				.badge[data-variant=destructive] { @apply border-2 border-red-500/30 bg-red-500/10 text-red-300; }
 				.badge[data-variant=warning] { @apply border-2 border-amber-500/30 bg-amber-500/10 text-amber-300; }
+				.badge[data-variant=info] { @apply border-2 border-sky-500/30 bg-sky-500/10 text-sky-300; }
 				th[aria-sort=ascending] button::after { content: "↑"; }
 				th[aria-sort=descending] button::after { content: "↓"; }
 				select.select, select.select::picker(select) { appearance: base-select; }
