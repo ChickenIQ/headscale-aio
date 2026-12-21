@@ -9,6 +9,8 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
+const internalDescription = "__internal__"
+
 var (
 	errToken    = errors.New("invalid token")
 	errDenied   = errors.New("not allowed")

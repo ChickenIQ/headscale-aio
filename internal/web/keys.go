@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +22,10 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
+	keys = slices.DeleteFunc(keys, func(k api.AuthKey) bool {
+		return k.Description == internalDescription
+	})
 
 	users, err := s.fetchAccounts(r)
 	if err != nil {
@@ -49,6 +54,11 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return errDenied
 	}
 
+	description := strings.TrimSpace(r.FormValue("description"))
+	if description == internalDescription {
+		return errDenied
+	}
+
 	days, err := strconv.Atoi(r.FormValue("days"))
 	if err == nil && days == 0 {
 		days = 36500
@@ -57,7 +67,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	body := api.CreateAuthKeyBody{
 		Expiry:      new(time.Now().Add(time.Duration(min(max(days, 1), 36500)) * 24 * time.Hour)),
 		Preapproved: new(r.FormValue("preapproved") != "" && currentAccount(r).IsAdmin()),
-		Description: new(strings.TrimSpace(r.FormValue("description"))),
+		Description: new(description),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
 		UserId:      new(selectedUserID(r)),

@@ -22,7 +22,7 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 	key, err := s.hs.CreateKey(r.Context(), api.CreateAuthKeyBody{
 		Expiry:      new(time.Now().Add(5 * time.Minute)),
 		UserId:      new(currentAccount(r).UserID),
-		Description: new("SSH Console"),
+		Description: new(internalDescription),
 		Ephemeral:   new(true),
 		Preapproved: new(true),
 	})
