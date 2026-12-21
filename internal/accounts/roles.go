@@ -8,7 +8,7 @@ func (a Account) CanManage(owner api.UserOrTags) bool {
 }
 
 func (a Account) CanManageRole(r Role) bool {
-	return r.IsValid() && (a.IsAdmin() || a.Role == Manager && r != Admin)
+	return r.IsValid() && (a.IsAdmin() || a.Role == Manager && !r.AtLeast(Manager))
 }
 
 func (a Account) IsAdmin() bool {

@@ -16,6 +16,7 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/web"
 	"github.com/glebarez/sqlite"
+	"github.com/juanfont/headscale/hscontrol/db/sqliteconfig"
 	"golang.org/x/sync/errgroup"
 	"gorm.io/gorm"
 )
@@ -48,7 +49,12 @@ func run(ctx context.Context, cfgPath, addr string) error {
 		}
 	}
 
-	db, err := gorm.Open(sqlite.Open(filepath.Join(filepath.Dir(cfgPath), "aio.db") + "?_pragma=busy_timeout(5000)&_txlock=immediate"))
+	dsn, err := sqliteconfig.Default(filepath.Join(filepath.Dir(cfgPath), "aio.db")).ToURL()
+	if err != nil {
+		return err
+	}
+
+	db, err := gorm.Open(sqlite.Open(dsn))
 	if err != nil {
 		return err
 	}

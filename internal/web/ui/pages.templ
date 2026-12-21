@@ -538,7 +538,7 @@ templ User(u accounts.Account, apiKeys []api.APIKey) {
 				@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
 					@settingInput("Email", "email", "name", u.Name, "")
 				}
-				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, managers also manage users & approve devices, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
+				@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, managers also manage members & viewers and approve devices, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
 					@roleSelect(u.Role)
 				}
 			}
