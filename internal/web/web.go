@@ -63,9 +63,9 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	viewer("POST /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.approveCheck))
 	viewer("POST /ui/ssh-check/{id}/reject", s.requireOwnSSHCheck(s.rejectRequest))
 
-	member("GET /ui/register/{id}", s.registerPage)
-	member("POST /ui/register/{id}", s.registerNode)
-	member("POST /ui/register/{id}/reject", s.rejectRequest)
+	member("GET /ui/register/{id}", s.requireRegistration(s.registerPage))
+	member("POST /ui/register/{id}", s.requireRegistration(s.registerNode))
+	member("POST /ui/register/{id}/reject", s.requireRegistration(s.rejectRequest))
 
 	member("POST /ui/keys", s.createKey)
 	member("POST /ui/keys/{id}/revoke", s.revokeKey)

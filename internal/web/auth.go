@@ -79,6 +79,21 @@ func (s *server) requireUserManager(next handler) handler {
 	}
 }
 
+func (s *server) requireRegistration(next handler) handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		req, err := s.hs.FetchAuthRequest(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+
+		if req.Kind != api.AuthRequestKindRegistration {
+			return errNotFound
+		}
+
+		return next(w, r)
+	}
+}
+
 func (s *server) requireOwnSSHCheck(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		req, err := s.hs.FetchAuthRequest(r.Context(), r.PathValue("id"))
