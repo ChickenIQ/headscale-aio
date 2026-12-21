@@ -55,6 +55,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	viewer("GET /ui/users", s.usersPage)
 	viewer("GET /ui/nodes", s.nodesPage)
 	viewer("GET /ui/nodes/{id}", s.nodePage)
+	viewer("GET /ui/nodes/{id}/ssh", s.sshPage)
 
 	viewer("GET /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.sshCheckPage))
 	viewer("POST /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.approveCheck))

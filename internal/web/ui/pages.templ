@@ -157,7 +157,38 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 		{{ routes := subnets(n.EnabledRoutes) }}
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/ui/nodes", "Nodes")
-		@heading(n.Name, n.Fqdn)
+		@heading(n.Name, n.Fqdn) {
+			<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="show-modal">SSH</button>
+			<dialog id="ssh" class="dialog overscroll-contain" closedby="any">
+				<form action={ templ.SafeURL("/ui/nodes/" + n.Id + "/ssh") } target="_blank" hx-boost="false">
+					<header>
+						<h2>SSH to { n.Name }</h2>
+					</header>
+					<section class="grid gap-4">
+						<div class="field">
+							<label for="ssh-user">User</label>
+							<input id="ssh-user" class="input" name="user" value="root" autocomplete="off" spellcheck="false" required/>
+						</div>
+					</section>
+					<footer>
+						<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="close">Cancel</button>
+						<button class="btn">Connect</button>
+					</footer>
+				</form>
+			</dialog>
+			<script>
+				{
+					const f = document.querySelector('#ssh form');
+					const key = 'ssh-user:' + f.getAttribute('action');
+					f.user.value = localStorage.getItem(key) ?? localStorage.getItem('ssh-user') ?? f.user.value;
+					f.addEventListener('submit', () => {
+						f.closest('dialog').close();
+						localStorage.setItem(key, f.user.value);
+						localStorage.setItem('ssh-user', f.user.value);
+					});
+				}
+			</script>
+		}
 		for _, code := range n.Problems {
 			{{ p := problem(code) }}
 			@callout("error", p[0], p[1])
@@ -571,6 +602,97 @@ templ editor(title, submit, data, msg string) {
 			editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
 		}
 	</script>
+}
+
+templ SSH(n *api.Node, user, key string) {
+	@page(user+"@"+n.Name, templ.NopComponent) {
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/css/xterm.css" integrity="sha384-n2n7twoohnW+d3myBKaUgl7DSiwidw6MkQy9oesGzkPpMjejKRR3XlnD+5yCdtBD" crossorigin="anonymous"/>
+		<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/lib/xterm.js" integrity="sha384-f/1U6Z9wM4D71a5eRXEZnyOTMOvjqxr2XLwh+Go1OvIl3L3tOcvUrzudnhbECwl4" crossorigin="anonymous"></script>
+		<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.11.0/lib/addon-fit.js" integrity="sha384-txoiwu4RR2GD3qySbaj+BbzibkLbSJRcfqGYMu6z1EqHil4A2dyBiBW5dlacG6OR" crossorigin="anonymous"></script>
+		<script src="https://cdn.jsdelivr.net/npm/headscale-aio-ssh@0.0.1/wasm_exec.js" integrity="sha384-PWCs+V4BDf9yY1yjkD/p+9xNEs4iEbuvq+HezAOJiY3XL5GI6VyJXMsvnjiwNbce" crossorigin="anonymous"></script>
+		<div class="terminal fixed inset-0 p-3" data-key={ key } data-host={ n.Addresses[0] } data-user={ user }></div>
+		<dialog id="check" class="dialog overscroll-contain" closedby="none">
+			<form hx-boost="false">
+				<header>
+					<h2>Allow SSH?</h2>
+					<p>Enter your token to confirm it's you.</p>
+				</header>
+				<section class="grid gap-4">
+					<input class="input" type="password" name="token" aria-label="Token" autocomplete="current-password" spellcheck="false" required/>
+				</section>
+				<footer>
+					<button type="button" class="btn" data-variant="outline" name="reject">Reject</button>
+					<button class="btn">Allow</button>
+				</footer>
+			</form>
+		</dialog>
+		<script type="module">
+			const el = document.querySelector('.terminal');
+			const dialog = document.getElementById('check');
+			const check = dialog.querySelector('form');
+			const term = new Terminal({ fontFamily: '"Geist Mono Variable", ui-monospace, monospace', fontSize: 14, allowTransparency: true, theme: { background: '#0000' } });
+			const fit = new FitAddon.FitAddon();
+			const line = text => term.write('\r\x1b[2K' + text);
+			let session, checkID;
+
+			const connect = () => {
+				term.reset();
+				line('Connecting...');
+				let started = false;
+				session = startSSH({
+					host: el.dataset.host,
+					user: el.dataset.user,
+					rows: term.rows,
+					cols: term.cols,
+					write: data => {
+						if (!started) line('');
+						started = true;
+						term.write(data);
+					},
+					banner: msg => {
+						checkID = msg.match(/\/auth\/([A-Za-z0-9-]+)/)?.[1];
+						if (checkID) return dialog.showModal();
+						line(msg.replaceAll('\n', '\r\n'));
+					},
+					done: err => {
+						session = null;
+						dialog.close();
+						term.write('\r\n' + (err || 'Disconnected.') + ' Press Enter to reconnect.\r\n');
+					},
+				});
+			};
+
+			const answer = async action => {
+				const r = await fetch('/ui/ssh-check/' + checkID + action, { method: 'POST', body: new URLSearchParams(new FormData(check)) });
+				if (!r.ok) return check.token.setCustomValidity('Invalid token'), check.token.reportValidity();
+				dialog.close();
+				check.reset();
+				term.focus();
+			};
+			check.onsubmit = e => { e.preventDefault(); answer(''); };
+			check.reject.onclick = () => answer('/reject');
+			check.token.oninput = () => check.token.setCustomValidity('');
+
+			term.loadAddon(fit);
+			term.open(el);
+			term.focus();
+			document.fonts.ready.then(() => fit.fit());
+			new ResizeObserver(() => fit.fit()).observe(el);
+			term.onResize(({ rows, cols }) => session?.resize(rows, cols));
+			term.onData(d => session ? session.input(d) : d === '\r' && connect());
+
+			line('Starting...');
+			const dir = { mode: 0o40700, dev: 0, ino: 0, nlink: 1, uid: 0, gid: 0, rdev: 0, size: 0, blksize: 0, blocks: 0, atimeMs: 0, mtimeMs: 0, ctimeMs: 0 };
+			Object.assign(fs, { mkdir: (path, perm, cb) => cb(null), stat: (path, cb) => cb(null, dir) });
+			const go = new Go();
+			WebAssembly.instantiateStreaming(fetch('https://cdn.jsdelivr.net/npm/headscale-aio-ssh@0.0.1/ssh.wasm', { integrity: 'sha384-6gsyccR71tn7CX99jrLJrcZAb24AqZTe4K2gfCjTNHEVTFXOgVfb+IWU1wzPQgn6' }), go.importObject)
+				.then(({ instance }) => {
+					go.run(instance);
+					return startNode(el.dataset.key);
+				})
+				.then(connect, err => line(String(err)));
+		</script>
+	}
 }
 
 templ Restarting() {
