@@ -28,6 +28,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 		log.Printf("no admin yet, log in with setup token %s", setupToken)
 	}
 
+	limit := rateLimit(h.Config)
 	mux := http.NewServeMux()
 	mux.Handle("/", h.HTTPHandler())
 	mux.Handle("GET /{$}", http.RedirectHandler("/ui/nodes", http.StatusFound))
@@ -41,7 +42,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 		http.Redirect(w, r, "/ui/ssh-check/"+url.PathEscape(r.PathValue("id")), http.StatusFound)
 	})
 
-	public := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.None, fn)) }
+	public := func(p string, fn handler) { mux.Handle(p, limit(s.wrap(accounts.None, fn))) }
 	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Viewer, fn)) }
 	member := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Member, fn)) }
 	manager := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Manager, fn)) }
