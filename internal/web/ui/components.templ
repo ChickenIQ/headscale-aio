@@ -288,6 +288,59 @@ templ toggle(name, title, desc string) {
 	</label>
 }
 
+templ joinCommand(serverURL, key string, tags []api.Tag) {
+	<div class="grid gap-3" data-server={ serverURL } data-key={ key }>
+		<div class="-mb-1 flex items-center justify-between text-xs text-muted-foreground">
+			<span>Join Command</span>
+			<a href="https://tailscale.com/download" target="_blank" rel="noreferrer" class="hover:text-foreground">Download Tailscale ↗</a>
+		</div>
+		@copyField("")
+		<div class="grid grid-cols-2 gap-2 text-sm">
+			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--ssh"/> Tailscale SSH</label>
+			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--advertise-exit-node"/> Exit Node</label>
+			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--accept-routes"/> Accept Routes</label>
+			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--accept-dns" checked/> Accept DNS</label>
+			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--force-reauth"/> Force Reauth</label>
+			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--reset"/> Reset</label>
+		</div>
+		<div class="grid grid-cols-2 gap-2">
+			<div class="field">
+				<label>Hostname</label>
+				<input class="input" type="text" name="--hostname" placeholder="my-server" autocomplete="off" spellcheck="false"/>
+			</div>
+			if choices := tagChoices(tags, nil); len(choices) > 0 {
+				<div class="field">
+					<label for="join-tags">Tags</label>
+					@combobox("join-tags", "--advertise-tags", "none", true, choices, nil)
+				</div>
+			}
+			<div class="field col-span-2">
+				<label>Subnet Routes</label>
+				<input class="input" type="text" name="--advertise-routes" placeholder="192.168.1.0/24,10.0.0.0/8" autocomplete="off" spellcheck="false"/>
+			</div>
+		</div>
+		<script>
+			{
+				const b = document.currentScript.parentElement;
+				const update = () => {
+					const cmd = ['tailscale up --login-server', b.dataset.server];
+					if (b.dataset.key) cmd.push('--authkey', b.dataset.key);
+					for (const c of b.querySelectorAll('[type=checkbox]')) if (c.checked !== c.defaultChecked) cmd.push(c.checked ? c.name : c.name + '=false');
+					for (const i of b.querySelectorAll('[type=text][name]')) if (i.value.trim()) cmd.push(i.name + '=' + i.value.replaceAll(' ', ''));
+					for (const i of b.querySelectorAll('[type=hidden][name]')) {
+						const v = JSON.parse(i.value || '[]');
+						if (v.length) cmd.push(i.name + '=' + v.join(','));
+					}
+					b.querySelector('input[readonly]').value = cmd.join(' ');
+				};
+				b.addEventListener('input', update);
+				b.addEventListener('change', update);
+				update();
+			}
+		</script>
+	</div>
+}
+
 templ copyField(value string) {
 	<div class="flex w-full gap-2">
 		<input class="input font-mono text-xs" readonly value={ value } aria-label="Value to copy"/>

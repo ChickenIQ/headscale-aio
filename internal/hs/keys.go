@@ -26,7 +26,3 @@ func (h *Headscale) CreateKey(ctx context.Context, body api.CreateAuthKeyBody) (
 func (h *Headscale) DeleteKey(ctx context.Context, id string) error {
 	return empty(h.Client.DeleteAuthKeyWithResponse(ctx, id))
 }
-
-func (h *Headscale) JoinCommand(key string) string {
-	return "tailscale up --login-server " + h.Config.ServerURL + " --authkey " + key
-}

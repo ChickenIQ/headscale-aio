@@ -82,7 +82,7 @@ templ SSHCheck(req *api.AuthRequest) {
 	}
 }
 
-templ Nodes(nodes []api.Node, serverURL string) {
+templ Nodes(nodes []api.Node, tags []api.Tag, serverURL string) {
 	@layout("Nodes", "/ui/nodes") {
 		@heading("Nodes", "") {
 			if accounts.FromContext(ctx).Role.AtLeast(accounts.Member) {
@@ -94,10 +94,10 @@ templ Nodes(nodes []api.Node, serverURL string) {
 							<p>Run this on the device, then open the link it prints.</p>
 						</header>
 						<section>
-							@copyField("tailscale up --login-server " + serverURL)
+							@joinCommand(serverURL, "", tags)
 						</section>
 						<footer class="sm:justify-between">
-							<a href="/ui/keys" class="btn" data-variant="outline">Use a Key Instead</a>
+							<a href="/ui/keys" class="btn" data-variant="outline">Keys</a>
 							<button type="button" class="btn" data-variant="outline" commandfor="add-node" command="close">Close</button>
 						</footer>
 					</div>
@@ -305,7 +305,7 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 							}
 						} else {
 							@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/ui/nodes/"+n.Id+"/tags", "Save", "Tags updated", confirm) {
-								@combobox("tags", "tags", "None", true, choices, current)
+								@combobox("tags", "tags", "none", true, choices, current)
 							}
 						}
 						if len(advertised) > 0 {
@@ -380,7 +380,7 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, tags []api.Tag, deviceA
 						if choices := tagChoices(tags, nil); len(choices) > 0 {
 							<div class="field">
 								<label for="tags">Tags (overrides user)</label>
-								@combobox("tags", "tags", "None", true, choices, nil)
+								@combobox("tags", "tags", "none", true, choices, nil)
 							</div>
 						}
 					}
@@ -725,7 +725,20 @@ templ Restarting() {
 	}
 }
 
-templ Secret(secrets ...string) {
+templ Secret(secret string) {
+	@secretDialog() {
+		@copyField(secret)
+	}
+}
+
+templ KeySecret(key, serverURL string) {
+	@secretDialog() {
+		@copyField(key)
+		@joinCommand(serverURL, key, nil)
+	}
+}
+
+templ secretDialog() {
 	@layout("Copy It Now", "") {
 		<dialog id="secret" class="dialog overscroll-contain" closedby="none" onclose="this.remove()">
 			<div>
@@ -734,9 +747,7 @@ templ Secret(secrets ...string) {
 					<p>You won’t be able to see it again.</p>
 				</header>
 				<section class="grid gap-4">
-					for _, s := range secrets {
-						@copyField(s)
-					}
+					{ children... }
 				</section>
 				<footer>
 					<a href="" class="btn">Done</a>

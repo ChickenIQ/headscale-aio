@@ -17,7 +17,12 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Nodes(nodes, s.hs.Config.ServerURL))
+	tags, err := s.hs.FetchTags(r.Context())
+	if err != nil {
+		return err
+	}
+
+	return render(w, r, ui.Nodes(nodes, tags, s.hs.Config.ServerURL))
 }
 
 func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {

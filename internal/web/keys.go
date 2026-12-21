@@ -82,7 +82,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Secret(key, s.hs.JoinCommand(key)))
+	return render(w, r, ui.KeySecret(key, s.hs.Config.ServerURL))
 }
 
 func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {

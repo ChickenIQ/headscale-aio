@@ -104,6 +104,7 @@ templ page(title string, header templ.Component) {
 				[data-tone=error] { @apply border-red-500/30 bg-red-500/10; }
 				[data-tone=danger] { @apply border-destructive/40; }
 				.btn[data-variant=destructive] { @apply bg-red-600 text-white hover:bg-red-700; }
+				.combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
 				.badge { text-box: trim-both cap alphabetic; }
 				.badge[data-variant=destructive] { @apply border-2 border-red-500/30 bg-red-500/10 text-red-300; }
 				.badge[data-variant=warning] { @apply border-2 border-amber-500/30 bg-amber-500/10 text-amber-300; }

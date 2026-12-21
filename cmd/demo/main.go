@@ -131,7 +131,7 @@ func main() {
 	tags := []api.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}}
 
 	pages := map[string]templ.Component{
-		"/ui/nodes":  ui.Nodes(nodes, serverURL),
+		"/ui/nodes":  ui.Nodes(nodes, tags, serverURL),
 		"/ui/keys":   ui.Keys(keys, users, tags, true),
 		"/ui/users":  ui.Users(users, map[string]int{"1": 1, "2": 2, "3": 1}),
 		"/ui/policy": ui.Policy(policy),
