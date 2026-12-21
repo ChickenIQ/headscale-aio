@@ -9,6 +9,7 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 )
 
 func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
@@ -17,16 +18,31 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	devices, err := s.hs.FetchDevices(r.Context())
+	if err != nil {
+		return err
+	}
+
+	byID := map[string]apiv2.Device{}
+	for _, d := range devices {
+		byID[d.NodeId] = d
+	}
+
 	tags, err := s.hs.FetchTags(r.Context())
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, ui.Nodes(nodes, tags, s.hs.Config.ServerURL))
+	return render(w, r, ui.Nodes(nodes, byID, tags, s.hs.Config.ServerURL))
 }
 
 func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 	n, err := s.hs.FetchNode(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+
+	d, err := s.hs.FetchDevice(r.Context(), n.Id)
 	if err != nil {
 		return err
 	}
@@ -39,7 +55,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, ui.Node(n, tags, s.hs.Config.Node.DeviceApproval))
+	return render(w, r, ui.Node(n, d, tags, s.hs.Config.Node.DeviceApproval))
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {

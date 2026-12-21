@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 
 	"github.com/juanfont/headscale/client"
+	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/config"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -42,9 +44,22 @@ func New(ctx context.Context, cfgPath string) (*Headscale, error) {
 		return nil, err
 	}
 
-	return &Headscale{app: app, Config: cfg.Config, ConfigPath: cfg.File, Client: c}, nil
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "unix", cfg.Config.UnixSocket)
+	}
+
+	v2, err := apiv2.NewClientWithResponses("http://headscale", apiv2.WithHTTPClient(&http.Client{Transport: &http.Transport{DialContext: dial}}))
+	if err != nil {
+		return nil, err
+	}
+
+	return &Headscale{app: app, Config: cfg.Config, ConfigPath: cfg.File, Client: c, V2: v2}, nil
 }
 
-func (h *Headscale) Serve(ctx context.Context) error { return h.app.Serve(ctx) }
+func (h *Headscale) Serve(ctx context.Context) error {
+	return h.app.Serve(ctx)
+}
 
-func (h *Headscale) HTTPHandler() http.Handler { return h.app.HTTPHandler() }
+func (h *Headscale) HTTPHandler() http.Handler {
+	return h.app.HTTPHandler()
+}

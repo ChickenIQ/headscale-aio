@@ -3,9 +3,11 @@ package hs
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"time"
 
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/oapi-codegen/nullable"
 )
 
@@ -80,4 +82,30 @@ func (h *Headscale) DeleteNode(ctx context.Context, id string) error {
 
 func (h *Headscale) updateNode(ctx context.Context, id string, body api.UpdateNodeBody) error {
 	return check(h.Client.UpdateNodeWithResponse(ctx, id, nil, body))
+}
+
+func (h *Headscale) FetchDevice(ctx context.Context, id string) (*apiv2.Device, error) {
+	res, err := h.V2.GetDeviceWithResponse(ctx, id, &apiv2.GetDeviceParams{Fields: new("all")})
+	if err != nil {
+		return nil, err
+	}
+
+	if res.JSON200 == nil {
+		return nil, fmt.Errorf("fetch device %s: %s", id, res.Status())
+	}
+
+	return res.JSON200, nil
+}
+
+func (h *Headscale) FetchDevices(ctx context.Context) ([]apiv2.Device, error) {
+	res, err := h.V2.ListDevicesWithResponse(ctx, "-", &apiv2.ListDevicesParams{Fields: new("all")})
+	if err != nil {
+		return nil, err
+	}
+
+	if res.JSON200 == nil {
+		return nil, fmt.Errorf("fetch devices: %s", res.Status())
+	}
+
+	return res.JSON200.Devices, nil
 }

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/types"
 )
@@ -16,6 +17,8 @@ const (
 )
 
 type Headscale struct {
+	// Probably removed if every feature moves to V0
+	V2         *apiv2.ClientWithResponses
 	Client     *api.ClientWithResponses
 	app        *hscontrol.Headscale
 	Config     *types.Config

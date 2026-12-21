@@ -10,6 +10,7 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 )
 
 templ Login() {
@@ -82,7 +83,7 @@ templ SSHCheck(req *api.AuthRequest) {
 	}
 }
 
-templ Nodes(nodes []api.Node, tags []api.Tag, serverURL string) {
+templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, serverURL string) {
 	@layout("Nodes", "/ui/nodes") {
 		@heading("Nodes", "") {
 			if accounts.FromContext(ctx).Role.AtLeast(accounts.Member) {
@@ -119,6 +120,13 @@ templ Nodes(nodes []api.Node, tags []api.Tag, serverURL string) {
 								if s := subnets(n.AdvertisedRoutes); len(s) > 0 {
 									@badge("Subnets", routesVariant(s, n.EnabledRoutes))
 								}
+								{{ d := devices[n.Id] }}
+								if d.SshEnabled != nil && *d.SshEnabled {
+									@badge("SSH", "outline")
+								}
+								if d.BlocksIncomingConnections {
+									@badge("Shields Up", "outline")
+								}
 								if n.Ephemeral {
 									@badge("Ephemeral", "outline")
 								}
@@ -152,7 +160,7 @@ templ Nodes(nodes []api.Node, tags []api.Tag, serverURL string) {
 	}
 }
 
-templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
+templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval bool) {
 	@layout(n.Name, "/ui/nodes") {
 		{{ a := accounts.FromContext(ctx) }}
 		{{ manage := a.CanManage(n.Owner) }}
@@ -161,36 +169,38 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/ui/nodes", "Nodes")
 		@heading(n.Name, n.Fqdn) {
-			<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="show-modal">SSH</button>
-			<dialog id="ssh" class="dialog overscroll-contain" closedby="any">
-				<form action={ templ.SafeURL("/ui/nodes/" + n.Id + "/ssh") } target="_blank" hx-boost="false">
-					<header>
-						<h2>SSH to { n.Name }</h2>
-					</header>
-					<section class="grid gap-4">
-						<div class="field">
-							<label for="ssh-user">User</label>
-							<input id="ssh-user" class="input" name="user" value="root" autocomplete="off" spellcheck="false" required/>
-						</div>
-					</section>
-					<footer>
-						<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="close">Cancel</button>
-						<button class="btn">Connect</button>
-					</footer>
-				</form>
-			</dialog>
-			<script>
-				{
-					const f = document.querySelector('#ssh form');
-					const key = 'ssh-user:' + f.getAttribute('action');
-					f.user.value = localStorage.getItem(key) ?? localStorage.getItem('ssh-user') ?? f.user.value;
-					f.addEventListener('submit', () => {
-						f.closest('dialog').close();
-						localStorage.setItem(key, f.user.value);
-						localStorage.setItem('ssh-user', f.user.value);
-					});
-				}
-			</script>
+			if d.SshEnabled != nil && *d.SshEnabled {
+				<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="show-modal">SSH</button>
+				<dialog id="ssh" class="dialog overscroll-contain" closedby="any">
+					<form action={ templ.SafeURL("/ui/nodes/" + n.Id + "/ssh") } target="_blank" hx-boost="false">
+						<header>
+							<h2>SSH to { n.Name }</h2>
+						</header>
+						<section class="grid gap-4">
+							<div class="field">
+								<label for="ssh-user">User</label>
+								<input id="ssh-user" class="input" name="user" value="root" autocomplete="off" spellcheck="false" required/>
+							</div>
+						</section>
+						<footer>
+							<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="close">Cancel</button>
+							<button class="btn">Connect</button>
+						</footer>
+					</form>
+				</dialog>
+				<script>
+					{
+						const f = document.querySelector('#ssh form');
+						const key = 'ssh-user:' + f.getAttribute('action');
+						f.user.value = localStorage.getItem(key) ?? localStorage.getItem('ssh-user') ?? f.user.value;
+						f.addEventListener('submit', () => {
+							f.closest('dialog').close();
+							localStorage.setItem(key, f.user.value);
+							localStorage.setItem('ssh-user', f.user.value);
+						});
+					}
+				</script>
+			}
 		}
 		for _, code := range n.Problems {
 			{{ p := problem(code) }}
@@ -248,8 +258,12 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 					</div>
 					<div>
 						<dt>OS</dt>
+						<dd>{ distro(n, d) }</dd>
+					</div>
+					<div>
+						<dt>Tailscale</dt>
 						<dd class="flex flex-wrap items-center gap-2">
-							{ n.Os } { n.ClientVersion }
+							{ n.ClientVersion }
 							if n.UpdateAvailable {
 								if manage {
 									<form method="post" action={ "/ui/nodes/" + n.Id + "/update" } data-toast="Update started">
@@ -261,16 +275,28 @@ templ Node(n *api.Node, tags []api.Tag, deviceApproval bool) {
 							}
 						</dd>
 					</div>
+					if d.ClientConnectivity != nil {
+						<div>
+							<dt>Connectivity</dt>
+							<dd>{ connectivity(d) }</dd>
+						</div>
+						if len(d.ClientConnectivity.Endpoints) > 0 {
+							<div>
+								<dt>Endpoints</dt>
+								<dd class="font-mono text-xs/5">{ strings.Join(d.ClientConnectivity.Endpoints, ", ") }</dd>
+							</div>
+						}
+					}
+					if j := joined(n); j != "" {
+						<div>
+							<dt>Joined With</dt>
+							<dd>{ j }</dd>
+						</div>
+					}
 					if exit {
 						<div>
 							<dt>Exit Node</dt>
 							<dd>Approved</dd>
-						</div>
-					}
-					if len(routes) > 0 {
-						<div>
-							<dt>Approved Routes</dt>
-							<dd class="font-mono text-xs/5">{ strings.Join(routes, ", ") }</dd>
 						</div>
 					}
 					<div>

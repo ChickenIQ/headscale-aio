@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/oapi-codegen/nullable"
 )
 
@@ -127,4 +129,44 @@ func userChoices(users []accounts.Account) []choice {
 	}
 
 	return choices
+}
+
+func distro(n *api.Node, d *apiv2.Device) string {
+	if d.Distro == nil || d.Distro.Name == "" {
+		return n.Os
+	}
+
+	return d.Distro.Name + " " + d.Distro.Version
+}
+
+func connectivity(d *apiv2.Device) string {
+	c, s := d.ClientConnectivity, d.ClientConnectivity.ClientSupports
+	features := []struct {
+		name string
+		ok   bool
+	}{{"Shields Up", d.BlocksIncomingConnections}, {"UDP", s.Udp}, {"IPv6", s.Ipv6}, {"UPnP", s.Upnp}, {"NAT-PMP", s.Pmp}, {"PCP", s.Pcp}, {"Hard NAT", c.MappingVariesByDestIP}}
+
+	var parts []string
+	for _, f := range features {
+		if f.ok {
+			parts = append(parts, f.name)
+		}
+	}
+
+	return cmp.Or(strings.Join(parts, ", "), "Relay only")
+}
+
+func joined(n *api.Node) string {
+	method := map[api.NodeRegisterMethod]string{
+		api.NodeRegisterMethodAuthKey: "Auth key",
+		api.NodeRegisterMethodCli:     "Login link",
+		api.NodeRegisterMethodOidc:    "OIDC",
+	}[n.RegisterMethod]
+
+	by, err := n.CreatedBy.Get()
+	if method == "" || err != nil || by.LoginName == "" {
+		return method
+	}
+
+	return method + " - " + by.LoginName
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/web/ui"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/oapi-codegen/nullable"
 )
 
@@ -93,6 +94,8 @@ var (
 )
 
 func main() {
+	device := &apiv2.Device{SshEnabled: new(true), Distro: &apiv2.Distro{Name: "ubuntu", Version: "24.04"}, ClientConnectivity: &apiv2.ClientConnectivity{ClientSupports: apiv2.ClientSupports{Udp: true, Ipv6: true}, Endpoints: []string{"203.0.113.7:41641", "192.168.1.20:41641"}}}
+
 	flag.Parse()
 
 	admin := accounts.Account{UserID: "1", Name: "admin@example.com", Role: accounts.Admin, LastSeen: now}
@@ -131,7 +134,7 @@ func main() {
 	tags := []api.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}}
 
 	pages := map[string]templ.Component{
-		"/ui/nodes":  ui.Nodes(nodes, tags, serverURL),
+		"/ui/nodes":  ui.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags, serverURL),
 		"/ui/keys":   ui.Keys(keys, users, tags, true),
 		"/ui/users":  ui.Users(users, map[string]int{"1": 1, "2": 2, "3": 1}),
 		"/ui/policy": ui.Policy(policy),
@@ -139,7 +142,7 @@ func main() {
 	}
 
 	for _, n := range nodes {
-		pages["/ui/nodes/"+n.Id] = ui.Node(&n, tags, true)
+		pages["/ui/nodes/"+n.Id] = ui.Node(&n, device, tags, true)
 	}
 
 	for _, u := range users {
