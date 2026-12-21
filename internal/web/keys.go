@@ -57,13 +57,18 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return errDenied
 	}
 
+	expiry, err := formExpiry(r)
+	if err != nil {
+		return err
+	}
+
 	body := api.CreateAuthKeyBody{
 		Preapproved: new(r.FormValue("preapproved") != "" && currentAccount(r).IsAdmin()),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
 		UserId:      new(selectedUserID(r)),
 		Description: new(description),
-		Expiry:      formExpiry(r),
+		Expiry:      expiry,
 	}
 
 	if len(tags) > 0 {

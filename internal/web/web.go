@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -150,20 +151,24 @@ func selectedUserID(r *http.Request) string {
 	return r.FormValue("user")
 }
 
-func formExpiry(r *http.Request) *time.Time {
+func formExpiry(r *http.Request) (*time.Time, error) {
 	days, err := strconv.Atoi(r.FormValue("days"))
-	if err == nil && days == 0 {
+	if err != nil || days < 0 {
+		return nil, fmt.Errorf("%w: days", errInvalid)
+	}
+
+	if days == 0 {
 		days = 36500
 	}
 
-	return new(time.Now().Add(time.Duration(min(max(days, 1), 36500)) * 24 * time.Hour))
+	return new(time.Now().Add(time.Duration(min(days, 36500)) * 24 * time.Hour)), nil
 }
 
 func formTags(r *http.Request) ([]string, error) {
 	var tags []string
 	if v := r.FormValue("tags"); v != "" {
 		if err := json.Unmarshal([]byte(v), &tags); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%w: tags", errInvalid)
 		}
 	}
 

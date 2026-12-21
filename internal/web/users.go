@@ -124,7 +124,12 @@ func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		return errDenied
 	}
 
-	key, err := s.hs.CreateAPIKey(r.Context(), u.UserID, formExpiry(r))
+	expiry, err := formExpiry(r)
+	if err != nil {
+		return err
+	}
+
+	key, err := s.hs.CreateAPIKey(r.Context(), u.UserID, expiry)
 	if err != nil {
 		return err
 	}

@@ -12,6 +12,7 @@ import (
 const internalDescription = "__internal__"
 
 var (
+	errInvalid  = errors.New("invalid input")
 	errToken    = errors.New("invalid token")
 	errDenied   = errors.New("not allowed")
 	errNotFound = errors.New("not found")

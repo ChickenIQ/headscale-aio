@@ -15,7 +15,7 @@ func (s *Store) CreateAccount(ctx context.Context, name string, role accounts.Ro
 	}
 
 	if !isEmail(name) {
-		return accounts.Account{}, "", errNotEmail
+		return accounts.Account{}, "", ErrNotEmail
 	}
 
 	id, created, err := s.hs.CreateUser(ctx, name)
@@ -28,7 +28,7 @@ func (s *Store) CreateAccount(ctx context.Context, name string, role accounts.Ro
 
 	if err := s.db.Create(&a).Error; err != nil {
 		if !created {
-			return accounts.Account{}, "", errNameTaken
+			return accounts.Account{}, "", ErrNameTaken
 		}
 
 		return accounts.Account{}, "", errors.Join(err, s.hs.DeleteUser(ctx, id))
@@ -39,7 +39,7 @@ func (s *Store) CreateAccount(ctx context.Context, name string, role accounts.Ro
 
 func (s *Store) RenameAccount(ctx context.Context, userID, name string) error {
 	if !isEmail(name) {
-		return errNotEmail
+		return ErrNotEmail
 	}
 
 	return s.db.Transaction(func(tx *gorm.DB) error {
@@ -54,7 +54,7 @@ func (s *Store) RenameAccount(ctx context.Context, userID, name string) error {
 func (s *Store) DeleteAccount(ctx context.Context, userID string) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		if isLastAdmin(tx, userID) {
-			return errLastAdmin
+			return ErrLastAdmin
 		}
 
 		if err := s.hs.DeleteUser(ctx, userID); err != nil {

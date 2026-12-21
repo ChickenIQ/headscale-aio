@@ -12,7 +12,7 @@ func (s *Store) SetRole(userID string, role accounts.Role) error {
 
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		if role != accounts.Admin && isLastAdmin(tx, userID) {
-			return errLastAdmin
+			return ErrLastAdmin
 		}
 
 		return update(tx, userID, "role", role)

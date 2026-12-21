@@ -8,9 +8,9 @@ import (
 )
 
 var (
-	errNotEmail    = errors.New("the name must be an email, like person@example.com")
-	errNameTaken   = errors.New("a user with this email already exists")
-	errLastAdmin   = errors.New("cannot remove the last admin")
+	ErrNotEmail    = errors.New("the name must be an email, like person@example.com")
+	ErrNameTaken   = errors.New("a user with this email already exists")
+	ErrLastAdmin   = errors.New("cannot remove the last admin")
 	errUnknownRole = errors.New("unknown role")
 )
 
