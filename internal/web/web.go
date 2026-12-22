@@ -57,6 +57,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 
 	viewer("POST /ui/logout", s.logout)
 	viewer("GET /ui/keys", s.keysPage)
+	viewer("GET /ui/keys/{id}", s.keyPage)
 	viewer("GET /ui/users", s.usersPage)
 	viewer("GET /ui/nodes", s.nodesPage)
 	viewer("GET /ui/nodes/{id}", s.nodePage)

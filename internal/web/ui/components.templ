@@ -209,10 +209,10 @@ templ badge(label, variant string) {
 	<span class="badge" data-variant={ variant }>{ label }</span>
 }
 
-templ danger(title, desc, confirm, action, msg string) {
+templ danger(title, desc, submit, confirm, action, msg string) {
 	@rows("danger") {
 		@actionRow(title, desc) {
-			@dialog("Delete", "destructive", confirm, action, toast(msg)) {
+			@dialog(submit, "destructive", confirm, action, toast(msg)) {
 				{ children... }
 			}
 		}

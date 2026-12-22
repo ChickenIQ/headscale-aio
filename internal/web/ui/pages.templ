@@ -388,7 +388,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 						@unapproveRow(n)
 					}
 				}
-				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", "Node deleted") {
+				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", "Node deleted") {
 					This cannot be undone.
 				}
 			} else if approve && n.Approved && deviceApproval {
@@ -443,33 +443,23 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, tags []api.Tag, deviceA
 		} else if len(keys) == 0 {
 			@empty("No Keys Yet", "Keys for your account show up here.")
 		} else {
-			@table("Key", "Owner", "Expires", "") {
+			@table("Key", "Owner", "Expires") {
 				for _, k := range keys {
-					<tr>
+					<tr class="relative">
 						<td class="whitespace-normal wrap-anywhere" data-sort={ cmp.Or(k.Description, k.Prefix) }>
-							<div class="grid min-h-11 min-w-0 content-center gap-1">
+							<a href={ "/ui/keys/" + k.Id } class="grid min-h-11 min-w-0 content-center gap-1 after:absolute after:inset-0">
 								if k.Description != "" {
 									<div class="font-medium">{ k.Description }</div>
 								}
 								<div class="flex flex-wrap items-center gap-1">
 									<span class="mr-1 font-mono text-xs text-muted-foreground">{ k.Prefix }</span>
-									if k.Reusable {
-										@badge("Reusable", "outline")
-									} else {
-										@badge("Single Use", "outline")
-									}
-									if k.Ephemeral {
-										@badge("Ephemeral", "outline")
-									}
-									if k.Preapproved {
-										@badge("Pre-approved", "outline")
-									}
+									@keyBadges(k)
 								</div>
 								<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
 									@ownerLabel(k.Owner)
 									@keyStatus(string(k.State), get(k.Expiry))
 								</div>
-							</div>
+							</a>
 						</td>
 						<td class="whitespace-normal wrap-break-word">
 							@ownerLabel(k.Owner)
@@ -477,17 +467,96 @@ templ Keys(keys []api.AuthKey, users []accounts.Account, tags []api.Tag, deviceA
 						<td class="text-muted-foreground" data-sort={ stamp(get(k.Expiry)) }>
 							@keyStatus(string(k.State), get(k.Expiry))
 						</td>
-						<td class="text-right">
-							if a.CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
-								@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "/ui/keys/"+k.Id+"/revoke", toast("Key revoked")) {
-									Nodes that already joined with it are not affected.
-								}
-							}
-						</td>
 					</tr>
 				}
 			}
 		}
+	}
+}
+
+templ Key(k *api.AuthKey, nodes []api.Node) {
+	{{ title := cmp.Or(k.Description, k.Prefix) }}
+	@layout(title, "/ui/keys") {
+		@back("/ui/keys", "Keys")
+		@heading(title, "")
+		<div class="grid gap-4">
+			@panel("Details", "") {
+				<dl class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm wrap-break-word max-sm:gap-x-4 lg:grid-cols-3 [&_dd]:mt-1 [&_dd]:min-w-0 [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
+					<div>
+						<dt>Status</dt>
+						<dd>
+							@keyStatus(string(k.State), get(k.Expiry))
+						</dd>
+					</div>
+					<div>
+						<dt>Owner</dt>
+						<dd>
+							@ownerLabel(k.Owner)
+						</dd>
+					</div>
+					<div>
+						<dt>Prefix</dt>
+						<dd class="font-mono text-xs/5">{ k.Prefix }</dd>
+					</div>
+					<div>
+						<dt>Options</dt>
+						<dd class="flex flex-wrap items-center gap-1">
+							@keyBadges(*k)
+						</dd>
+					</div>
+					<div>
+						<dt>Created</dt>
+						<dd>{ since(get(k.Created)) }</dd>
+					</div>
+					<div>
+						<dt>First Used</dt>
+						<dd>{ since(get(k.FirstUsed)) }</dd>
+					</div>
+					if !k.Revoked.IsNull() {
+						<div>
+							<dt>Revoked</dt>
+							<dd>{ since(get(k.Revoked)) }</dd>
+						</div>
+					}
+				</dl>
+			}
+			if len(nodes) == 0 {
+				@empty("No Nodes", "Nodes that join with this key show up here.")
+			} else {
+				@table("Node", "Owner", "Last Seen") {
+					for _, n := range nodes {
+						<tr class="relative">
+							<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
+								<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
+							</td>
+							<td class="whitespace-normal wrap-break-word">
+								@ownerLabel(n.Owner)
+							</td>
+							<td class="text-muted-foreground" data-sort={ stamp(get(n.LastSeen)) }>{ since(get(n.LastSeen)) }</td>
+						</tr>
+					}
+				}
+			}
+			if accounts.FromContext(ctx).CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
+				@danger("Revoke Key", "It can’t be used to join anymore. This cannot be undone.", "Revoke", "Revoke "+title+"?", "/ui/keys/"+k.Id+"/revoke", "Key revoked") {
+					Nodes that already joined with it are not affected.
+				}
+			}
+		</div>
+	}
+}
+
+templ keyBadges(k api.AuthKey) {
+	if k.Reusable {
+		@badge("Reusable", "outline")
+	} else {
+		@badge("Single Use", "outline")
+	}
+	if k.Ephemeral {
+		@badge("Ephemeral", "outline")
+	}
+	if k.Preapproved {
+		@badge("Pre-approved", "outline")
 	}
 }
 
@@ -581,7 +650,7 @@ templ User(u accounts.Account, apiKeys []api.APIKey) {
 				}
 			}
 			if manage {
-				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", "User deleted") {
+				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete", "Delete "+u.Name+"?", "/ui/users/"+u.UserID+"/delete", "User deleted") {
 					Their nodes will be deleted too. This cannot be undone.
 				}
 			}

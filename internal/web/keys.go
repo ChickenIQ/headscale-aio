@@ -26,6 +26,16 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		return k.Description == internalDescription
 	})
 
+	rank := func(k api.AuthKey) int {
+		if k.State == api.AuthKeyStateValid {
+			return 0
+		}
+
+		return 1
+	}
+
+	slices.SortStableFunc(keys, func(a, b api.AuthKey) int { return rank(a) - rank(b) })
+
 	users, err := s.fetchAccounts(r)
 	if err != nil {
 		return err
@@ -40,6 +50,32 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return render(w, r, ui.Keys(keys, users, tags, s.hs.Config.Node.DeviceApproval))
+}
+
+func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
+	k, err := s.hs.FetchKey(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+
+	a := currentAccount(r)
+	owner, _ := k.Owner.GetOrEmpty().User.Get()
+	if k.Description == internalDescription || !a.IsAdmin() && owner.Id != a.UserID {
+		return errDenied
+	}
+
+	nodes, err := s.hs.FetchNodes(r.Context())
+	if err != nil {
+		return err
+	}
+
+	nodes = slices.DeleteFunc(nodes, func(n api.Node) bool {
+		id, _ := n.AuthKeyId.Get()
+		return id != k.Id
+	})
+
+	slices.SortStableFunc(nodes, byStatus)
+	return render(w, r, ui.Key(k, nodes))
 }
 
 func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
@@ -98,5 +134,5 @@ func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.keysPage(w, r)
+	return s.keyPage(w, r)
 }

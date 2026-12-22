@@ -18,6 +18,8 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	slices.SortStableFunc(nodes, byStatus)
+
 	devices, err := s.hs.FetchDevices(r.Context())
 	if err != nil {
 		return err
@@ -34,6 +36,23 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return render(w, r, ui.Nodes(nodes, byID, tags, s.hs.Config.ServerURL))
+}
+
+func byStatus(a, b api.Node) int {
+	rank := func(n api.Node) int {
+		switch {
+		case n.Expired:
+			return 3
+		case !n.Approved:
+			return 0
+		case n.ConnectedToControl:
+			return 1
+		}
+
+		return 2
+	}
+
+	return rank(a) - rank(b)
 }
 
 func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
