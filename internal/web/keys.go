@@ -36,6 +36,18 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 
 	slices.SortStableFunc(keys, func(a, b api.AuthKey) int { return rank(a) - rank(b) })
 
+	nodes, err := s.hs.FetchNodes(r.Context())
+	if err != nil {
+		return err
+	}
+
+	counts := map[string]int{}
+	for _, n := range nodes {
+		if id, err := n.AuthKeyId.Get(); err == nil {
+			counts[id]++
+		}
+	}
+
 	users, err := s.fetchAccounts(r)
 	if err != nil {
 		return err
@@ -49,7 +61,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, ui.Keys(keys, users, tags, s.hs.Config.Node.DeviceApproval))
+	return render(w, r, ui.Keys(keys, counts, users, tags, s.hs.Config.Node.DeviceApproval))
 }
 
 func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {

@@ -226,6 +226,38 @@ templ empty(title, desc string) {
 	</div>
 }
 
+templ filters(noun string, total int, fs ...filter) {
+	<div class="mb-4 flex flex-wrap items-center gap-2" data-filters data-noun={ noun }>
+		<div class="relative max-sm:basis-full">
+			<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+			<input type="search" class="input w-64 pl-9 max-sm:w-full" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"/>
+		</div>
+		for _, f := range fs {
+			if len(f.Choices) > 0 {
+				<details name="filter" class="relative [&:has(:checked)>summary]:border-solid">
+					<summary class="btn list-none border-dashed" data-variant="outline">
+						{ f.Label }
+						<span data-n class="tabular-nums"></span>
+						<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+					</summary>
+					<div class="absolute top-full left-0 z-10 mt-1 grid max-h-80 min-w-44 gap-0.5 overflow-y-auto rounded-md border bg-(--popover) p-1 shadow-lg">
+						if f.Search {
+							<input type="text" class="mb-1 border-b bg-transparent px-2 py-1.5 text-sm outline-none" placeholder={ "Search " + strings.ToLower(f.Label) + "s" } aria-label={ "Search " + f.Label } autocomplete="off" spellcheck="false" data-choices/>
+						}
+						for _, c := range f.Choices {
+							<label class="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm whitespace-nowrap hover:bg-accent">
+								<input type="checkbox" class="input" name={ f.Name } value={ c.Value }/>
+								{ c.Label }
+							</label>
+						}
+					</div>
+				</details>
+			}
+		}
+		<span class="ml-auto text-sm text-muted-foreground tabular-nums" data-count>{ count(total, noun) }</span>
+	</div>
+}
+
 templ table(headers ...string) {
 	<div class="table-container rounded-xl border bg-card">
 		<table class="table max-sm:[&_tr>*:not(:first-child,:last-child)]:hidden [&_td]:px-4 [&_td]:py-3 [&_td]:tabular-nums [&_th]:h-10 [&_th]:bg-muted/40 [&_th]:px-4 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">

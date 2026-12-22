@@ -46,7 +46,27 @@ templ page(title string, header templ.Component) {
 					if (title) document.getElementById('toaster').toast({ category: 'success', title })
 				})
 				document.addEventListener('htmx:response:error', e => e.target.closest('dialog')?.close())
+				document.addEventListener('input', e => {
+					const bar = e.target.closest('[data-filters]')
+					if (!bar) return
+					if (e.target.matches('[data-choices]')) {
+						const q = e.target.value.trim().toLowerCase()
+						e.target.parentElement.querySelectorAll('label').forEach(l => l.hidden = !l.textContent.toLowerCase().includes(q))
+						return
+					}
+					const q = bar.querySelector('[type=search]').value.trim().toLowerCase()
+					const picked = {}
+					bar.querySelectorAll(':checked').forEach(c => (picked[c.name] ??= []).push(c.value))
+					bar.querySelectorAll('details').forEach(d => d.querySelector('[data-n]').textContent = d.querySelectorAll(':checked').length || '')
+					const rows = [...bar.nextElementSibling.querySelectorAll('tbody tr')]
+					const match = tr => tr.textContent.toLowerCase().includes(q) && Object.entries(picked).every(([k, vs]) => vs.some(v => tr.dataset[k]?.split(' ').includes(v)))
+					rows.forEach(tr => tr.hidden = !match(tr))
+					const shown = rows.filter(tr => !tr.hidden).length
+					const total = rows.length + ' ' + bar.dataset.noun + (rows.length === 1 ? '' : 's')
+					bar.querySelector('[data-count]').textContent = shown < rows.length ? shown + ' of ' + total : total
+				})
 				document.addEventListener('click', e => {
+					document.querySelectorAll('details[name=filter][open]').forEach(d => d.contains(e.target) || (d.open = false))
 					const th = e.target.closest('th[data-sort]')
 					if (!th) return
 					const body = th.closest('table').tBodies[0]
@@ -109,8 +129,8 @@ templ page(title string, header templ.Component) {
 				.badge[data-variant=destructive] { @apply border-2 border-red-500/30 bg-red-500/10 text-red-300; }
 				.badge[data-variant=warning] { @apply border-2 border-amber-500/30 bg-amber-500/10 text-amber-300; }
 				.badge[data-variant=info] { @apply border-2 border-sky-500/30 bg-sky-500/10 text-sky-300; }
-				th[aria-sort=ascending] button::after { content: "↑"; }
-				th[aria-sort=descending] button::after { content: "↓"; }
+				th[aria-sort=ascending] button::after { content: "↓"; }
+				th[aria-sort=descending] button::after { content: "↑"; }
 				select.select, select.select::picker(select) { appearance: base-select; }
 				select.select { align-items: center; }
 				select.select::picker-icon { display: none; }

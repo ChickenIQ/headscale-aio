@@ -135,7 +135,7 @@ func main() {
 
 	pages := map[string]templ.Component{
 		"/ui/nodes":  ui.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags, serverURL),
-		"/ui/keys":   ui.Keys(keys, users, tags, true),
+		"/ui/keys":   ui.Keys(keys, nil, users, tags, true),
 		"/ui/users":  ui.Users(users, map[string]int{"1": 1, "2": 2, "3": 1}),
 		"/ui/policy": ui.Policy(policy),
 		"/ui/config": ui.Config(config, serverURL),

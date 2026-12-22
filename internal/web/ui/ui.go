@@ -126,6 +126,92 @@ func tagChoices(tags []api.Tag, current []string) []choice {
 	return choices
 }
 
+type filter struct {
+	Name, Label string
+	Choices     []choice
+	Search      bool
+}
+
+func choices(values ...string) []choice {
+	c := make([]choice, len(values))
+	for i, v := range values {
+		c[i] = choice{v, capitalize(v)}
+	}
+
+	return c
+}
+
+func ownerFilters[T any](items []T, owner func(T) api.UserOrTags) []filter {
+	var owners, tags []choice
+	seen := map[string]bool{}
+	for _, it := range items {
+		o := owner(it).GetOrEmpty()
+		for _, t := range o.Tags {
+			if !seen[t] {
+				seen[t] = true
+				tags = append(tags, choice{t, t})
+			}
+		}
+
+		u, err := o.User.Get()
+		if err != nil || seen[u.Id] {
+			continue
+		}
+
+		seen[u.Id] = true
+		owners = append(owners, choice{u.Id, cmp.Or(u.Name, u.LoginName)})
+	}
+
+	byLabel := func(a, b choice) int { return strings.Compare(a.Label, b.Label) }
+	slices.SortFunc(owners, byLabel)
+	slices.SortFunc(tags, byLabel)
+	if len(tags) > 0 {
+		owners = append(owners, choice{"tagged", "Tagged"})
+	}
+
+	return []filter{{"owner", "Owner", owners, true}, {"tag", "Tag", tags, true}}
+}
+
+func ownerAttrs(o api.UserOrTags) templ.Attributes {
+	v := o.GetOrEmpty()
+	u, err := v.User.Get()
+	if err != nil {
+		return templ.Attributes{"data-owner": "tagged", "data-tag": strings.Join(v.Tags, " ")}
+	}
+
+	return templ.Attributes{"data-owner": u.Id}
+}
+
+func ownerSort(o api.UserOrTags) string {
+	v := o.GetOrEmpty()
+	if u, err := v.User.Get(); err == nil {
+		return "0 " + cmp.Or(u.Name, u.LoginName)
+	}
+
+	return "1 " + strconv.Itoa(len(v.Tags)) + " " + strings.Join(v.Tags, " ")
+}
+
+func routeKinds(routes []string) string {
+	var kinds []string
+	if hasExit(routes) {
+		kinds = append(kinds, "exit")
+	}
+
+	if len(subnets(routes)) > 0 {
+		kinds = append(kinds, "subnets")
+	}
+
+	return strings.Join(kinds, " ")
+}
+
+func count(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+
+	return strconv.Itoa(n) + " " + noun + "s"
+}
+
 func userChoices(users []accounts.Account) []choice {
 	choices := make([]choice, len(users))
 	for i, u := range users {
