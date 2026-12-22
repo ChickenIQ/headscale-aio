@@ -40,12 +40,13 @@
 [data-tone=warning] { @apply border-amber-500/30 bg-amber-500/10; }
 [data-tone=error] { @apply border-red-500/30 bg-red-500/10; }
 [data-tone=danger] { @apply border-destructive/40; }
+[data-tooltip]::before { @apply border bg-popover font-sans font-normal text-foreground shadow-lg; }
 .btn[data-variant=destructive] { @apply bg-red-600 text-white hover:bg-red-700; }
 .combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
 .badge { @apply h-auto rounded-md; }
-.badge[data-variant=destructive] { @apply border border-red-500/30 bg-red-500/10 text-red-300; }
-.badge[data-variant=warning] { @apply border border-amber-500/30 bg-amber-500/10 text-amber-300; }
-.badge[data-variant=info] { @apply border border-sky-500/30 bg-sky-500/10 text-sky-300; }
+.badge[data-variant=destructive] { @apply border border-red-500/20 bg-red-500/5 text-red-400; }
+.badge[data-variant=warning] { @apply border border-amber-500/20 bg-amber-500/5 text-amber-400; }
+.badge[data-variant=info] { @apply border border-sky-500/20 bg-sky-500/5 text-sky-400; }
 tbody tr:has(a) { cursor: pointer; }
 th[aria-sort=ascending] button::after { content: "↓"; }
 th[aria-sort=descending] button::after { content: "↑"; }

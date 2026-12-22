@@ -108,16 +108,16 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 		if len(nodes) == 0 {
 			@empty("No Nodes Yet", "Nodes show up here once a device joins your tailnet.")
 		} else {
-			@filters("node", len(nodes), append(ownerFilters(nodes, func(n api.Node) api.UserOrTags { return n.Owner }),
+			@filters("node", len(nodes), ownerFilter(nodes, func(n api.Node) api.UserOrTags { return n.Owner }),
 				filter{"route", "Route", []choice{{"exit", "Exit Node"}, {"subnets", "Subnets"}}, false},
-				filter{"status", "Status", choices("pending", "online", "offline", "expired"), false})...)
+				filter{"status", "Status", choices("pending", "online", "offline", "expired"), false})
 			@table("Name", "Addresses", "Owner", "Status") {
 				for _, n := range nodes {
 					{{ d := devices[n.Id] }}
 					<tr { ownerAttrs(n.Owner)... } data-status={ status(n) } data-route={ routeKinds(n.AdvertisedRoutes) }>
 						<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
 							<a href={ "/ui/nodes/" + n.Id } class="sr-only">{ n.Name }</a>
-							<span class="font-medium" data-copy>
+							<span class="font-medium whitespace-nowrap" data-copy>
 								{ n.Name }<span class="font-normal text-muted-foreground">{ strings.TrimPrefix(n.Fqdn, n.Name) }</span>
 							</span>
 							<div class="mt-1 flex flex-wrap items-center gap-1 empty:hidden">
@@ -143,15 +143,11 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 									@badge("Expiry Disabled", "outline")
 								}
 								if len(n.Problems) > 0 {
-									@badge("Problem", "destructive")
+									@badge("Error", "destructive")
 								}
 								if n.UpdateAvailable {
 									@badge("Update", "info")
 								}
-							</div>
-							<div class="mt-1 grid gap-1 text-xs text-muted-foreground sm:hidden">
-								<span class="font-mono">{ strings.Join(n.Addresses, ", ") }</span>
-								@ownerLabel(n.Owner)
 							</div>
 						</td>
 						<td class="font-mono text-xs/5">
@@ -164,15 +160,17 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 						<td class="whitespace-normal wrap-break-word" data-sort={ ownerSort(n.Owner) }>
 							@ownerLabel(n.Owner)
 						</td>
-						<td data-sort={ stamp(get(n.LastSeen)) } title={ "Last seen " + strings.ToLower(since(get(n.LastSeen))) }>
-							if s := status(n); s == "offline" {
-								<span class="inline-flex items-center gap-2 text-muted-foreground">
-									@dot(s)
-									{ since(get(n.LastSeen)) }
-								</span>
-							} else {
-								@statusDot(s)
-							}
+						<td data-sort={ stamp(get(n.LastSeen)) }>
+							<span data-tooltip={ "Last seen " + strings.ToLower(since(get(n.LastSeen))) }>
+								if s := status(n); s == "offline" {
+									<span class="inline-flex items-center gap-2 text-muted-foreground">
+										@dot(s)
+										{ since(get(n.LastSeen)) }
+									</span>
+								} else {
+									@statusDot(s)
+								}
+							</span>
 						</td>
 					</tr>
 				}
@@ -221,38 +219,6 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 						});
 					}
 				</script>
-			}
-		}
-		for _, code := range n.Problems {
-			{{ p := problem(code) }}
-			@callout("error", p[0], p[1])
-		}
-		if n.Expired {
-			@callout("error", "Key Expired", "This node has to log in again before it can reach the tailnet.") {
-				if a.IsAdmin() {
-					<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
-						<button class="btn" data-size="sm" name="expiry" value="on">Renew</button>
-					</form>
-				}
-			}
-		}
-		if !n.Approved {
-			@callout("warning", "Waiting for Approval", "This node can’t reach the tailnet until it is approved.") {
-				if approve {
-					<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
-						<button class="btn" data-size="sm" name="approved" value="on">Approve</button>
-					</form>
-				}
-			}
-		}
-		if a.IsAdmin() && hasExit(n.AdvertisedRoutes) && !exit {
-			@callout("warning", "Exit Node Requested", "This node offers to route all traffic for other nodes.") {
-				<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } data-toast="Exit node approved">
-					for _, r := range routes {
-						<input type="hidden" name="route" value={ r }/>
-					}
-					<button class="btn" data-size="sm" name="exit" value="on">Approve</button>
-				</form>
 			}
 		}
 		<div class="grid gap-4">
@@ -311,10 +277,16 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 							<dd>{ j }</dd>
 						</div>
 					}
-					if exit {
+					if exit || hasExit(n.AdvertisedRoutes) {
 						<div>
 							<dt>Exit Node</dt>
-							<dd>Approved</dd>
+							<dd>
+								if exit {
+									Approved
+								} else {
+									Not Approved
+								}
+							</dd>
 						</div>
 					}
 					<div>
@@ -330,6 +302,14 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 						<dd>{ humanize.Time(n.Created) }</dd>
 					</div>
 				</dl>
+			}
+			if len(n.Problems) > 0 {
+				@rows("") {
+					for _, code := range n.Problems {
+						{{ p := problem(code) }}
+						@actionRow(p[0], p[1], badge("Error", "destructive"))
+					}
+				}
 			}
 			if manage {
 				@rows("") {
@@ -364,7 +344,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 										<label
 											class={ "label font-mono text-xs max-sm:min-h-11", templ.KV("text-amber-300", stale) }
 											if stale {
-												title="Not Advertised"
+												data-tooltip="Not Advertised"
 											}
 										>
 											<input type="checkbox" class="input" name="route" value={ r } checked?={ slices.Contains(n.EnabledRoutes, r) }/>
@@ -386,6 +366,15 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 								Other nodes can’t use it as an exit node until it is approved again.
 							}
 						}
+					} else if a.IsAdmin() && hasExit(n.AdvertisedRoutes) {
+						@actionRow("Exit Node", "This node offers to route all traffic for other nodes.") {
+							<form method="post" action={ "/ui/nodes/" + n.Id + "/routes" } data-toast="Exit node approved">
+								for _, r := range routes {
+									<input type="hidden" name="route" value={ r }/>
+								}
+								<button class="btn" name="exit" value="on">Approve</button>
+							</form>
+						}
 					}
 					if a.IsAdmin() {
 						@actionRow("Key Expiry", "Make the node log in again when its key expires.") {
@@ -398,33 +387,51 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 							</form>
 						}
 					}
-					if !n.Expiry.IsNull() && !n.Expired {
+					if n.Expired {
+						@actionRow("Node Key", "This node has to log in again before it can reach the tailnet.", badge("Expired", "destructive")) {
+							if a.IsAdmin() {
+								<form method="post" action={ "/ui/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
+									<button class="btn" name="expiry" value="on">Renew</button>
+								</form>
+							}
+						}
+					} else if !n.Expiry.IsNull() {
 						@actionRow("Expire Key", "The node has to log in again right away.") {
 							@dialog("Expire", "outline", "Expire "+n.Name+"?", "/ui/nodes/"+n.Id+"/expire", toast("Node expired")) {
 								It will have to log in again.
 							}
 						}
 					}
-					if approve && n.Approved && deviceApproval {
-						@unapproveRow(n)
+					if !n.Approved || approve && deviceApproval {
+						@approvalRow(n, approve)
 					}
 				}
 				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete", "Delete "+n.Name+"?", "/ui/nodes/"+n.Id+"/delete", "Node deleted") {
 					This cannot be undone.
 				}
-			} else if approve && n.Approved && deviceApproval {
+			} else if approve && (!n.Approved || deviceApproval) {
 				@rows("") {
-					@unapproveRow(n)
+					@approvalRow(n, approve)
 				}
 			}
 		</div>
 	}
 }
 
-templ unapproveRow(n *api.Node) {
-	@actionRow("Approval", "Unapproved nodes can’t reach the tailnet.") {
-		@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
-			It will lose access until it is approved again.
+templ approvalRow(n *api.Node, approve bool) {
+	if !n.Approved {
+		@actionRow("Approval", "This node can’t reach the tailnet until it is approved.") {
+			if approve {
+				<form method="post" action={ "/ui/nodes/" + n.Id + "/approval" } data-toast="Node approved">
+					<button class="btn" name="approved" value="on">Approve</button>
+				</form>
+			}
+		}
+	} else {
+		@actionRow("Approval", "Unapproved nodes can’t reach the tailnet.") {
+			@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "/ui/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
+				It will lose access until it is approved again.
+			}
 		}
 	}
 }
@@ -464,8 +471,8 @@ templ Keys(keys []api.AuthKey, nodes map[string]int, users []store.Account, tags
 		} else if len(keys) == 0 {
 			@empty("No Keys Yet", "Keys for your account show up here.")
 		} else {
-			@filters("key", len(keys), append(ownerFilters(keys, func(k api.AuthKey) api.UserOrTags { return k.Owner }),
-				filter{"status", "Status", choices("valid", "used", "expired", "revoked"), false})...)
+			@filters("key", len(keys), ownerFilter(keys, func(k api.AuthKey) api.UserOrTags { return k.Owner }),
+				filter{"status", "Status", choices("valid", "used", "expired", "revoked"), false})
 			@table("Key", "Nodes", "Owner", "Expires") {
 				for _, k := range keys {
 					<tr { ownerAttrs(k.Owner)... } data-status={ string(k.State) }>
@@ -478,10 +485,6 @@ templ Keys(keys []api.AuthKey, nodes map[string]int, users []store.Account, tags
 							<div class="mt-1 flex flex-wrap items-center gap-1">
 								<span class="me-1 text-xs text-muted-foreground">{ usage(k) }</span>
 								@keyBadges(k)
-							</div>
-							<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
-								@ownerLabel(k.Owner)
-								@keyStatus(string(k.State), get(k.Expiry))
 							</div>
 						</td>
 						<td>{ strconv.Itoa(nodes[k.Id]) }</td>
@@ -606,7 +609,6 @@ templ Users(users []store.Account, nodes map[string]int) {
 						<span class="font-medium" data-copy>
 							@email(u.Name)
 						</span>
-						<div class="mt-1 text-xs text-muted-foreground capitalize sm:hidden">{ string(u.Role) }</div>
 					</td>
 					<td class="capitalize">{ string(u.Role) }</td>
 					<td>{ strconv.Itoa(nodes[u.UserID]) }</td>
@@ -628,7 +630,7 @@ templ User(u store.Account, apiKeys []api.APIKey) {
 					@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
 						@settingInput("Email", "email", "name", u.Name, "")
 					}
-					@settingForm("Role", "Everyone sees all nodes. Viewers see their keys, members manage their nodes & keys, managers also manage members & viewers and approve devices, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
+					@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
 						@roleSelect(u.Role)
 					}
 				}

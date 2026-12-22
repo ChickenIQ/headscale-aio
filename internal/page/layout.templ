@@ -44,6 +44,7 @@ templ page(title string, header templ.Component) {
 					const { raw, status } = e.detail.ctx.response
 					if (raw.redirected && new URL(raw.url).pathname === '/ui/login') return location.assign('/ui/login')
 					if (status < 400) e.detail.ctx.toast = e.target.dataset?.toast
+					if (e.target.tagName === 'FORM' && !raw.redirected) e.detail.ctx.swap += ' show:none'
 				})
 				document.addEventListener('htmx:after:swap', e => {
 					const title = e.detail.ctx.toast

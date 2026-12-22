@@ -93,9 +93,14 @@ templ panel(title, desc string) {
 	</section>
 }
 
-templ panelHeader(title, desc string) {
+templ panelHeader(title, desc string, badges ...templ.Component) {
 	<header>
-		<h2 class="font-semibold">{ title }</h2>
+		<h2 class="flex flex-wrap items-center gap-2 font-semibold">
+			{ title }
+			for _, b := range badges {
+				@b
+			}
+		</h2>
 		if desc != "" {
 			<p class="mt-1 text-sm text-muted-foreground">{ desc }</p>
 		}
@@ -177,10 +182,10 @@ templ combobox(id, name, placeholder string, multiple bool, choices []choice, se
 	</div>
 }
 
-templ actionRow(title, desc string) {
+templ actionRow(title, desc string, badges ...templ.Component) {
 	<div class="flex flex-wrap items-center justify-between gap-4 p-5 max-sm:p-4">
 		<div class="min-w-0 grow basis-60 max-sm:basis-full">
-			@panelHeader(title, desc)
+			@panelHeader(title, desc, badges...)
 		</div>
 		{ children... }
 	</div>
@@ -262,7 +267,7 @@ templ filters(noun string, total int, fs ...filter) {
 
 templ table(headers ...string) {
 	<div class="table-container rounded-xl border bg-card">
-		<table class="table max-sm:[&_tr>*:not(:first-child,:last-child)]:hidden [&_td]:px-4 [&_td]:py-3 [&_td]:tabular-nums [&_th]:h-10 [&_th]:bg-muted/40 [&_th]:px-4 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">
+		<table class="table min-w-160 [&_td]:px-4 [&_td]:py-3 [&_td]:tabular-nums [&_th]:h-10 [&_th]:bg-muted/40 [&_th]:px-4 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">
 			<thead>
 				<tr>
 					for _, h := range headers {
@@ -394,7 +399,12 @@ templ dot(s string) {
 }
 
 templ keyStatus(state string, expiry time.Time) {
-	<span class="inline-flex items-center gap-2">
+	<span
+		class="inline-flex items-center gap-2"
+		if d := expiryDate(expiry); d != "" {
+			data-tooltip={ d }
+		}
+	>
 		@dot(state)
 		{ expires(state, expiry) }
 	</span>

@@ -94,6 +94,19 @@ func stamp(t time.Time) string {
 	return strconv.FormatInt(max(t.Unix(), 0), 10)
 }
 
+func expiryDate(t time.Time) string {
+	if since(t) == "Never" {
+		return ""
+	}
+
+	verb := "Expires "
+	if t.Before(time.Now()) {
+		verb = "Expired "
+	}
+
+	return verb + t.Format("Jan 2, 2006 15:04 MST")
+}
+
 func since(t time.Time) string {
 	if t.IsZero() || time.Until(t) > 50*365*24*time.Hour {
 		return "Never"
@@ -128,7 +141,7 @@ func problem(code string) [2]string {
 		return p
 	}
 
-	return [2]string{"Problem", "headscale reports " + code + " for this node."}
+	return [2]string{"Unknown Error", "headscale reports " + code + " for this node."}
 }
 
 type choice struct{ Value, Label string }
@@ -159,7 +172,7 @@ func choices(values ...string) []choice {
 	return c
 }
 
-func ownerFilters[T any](items []T, owner func(T) api.UserOrTags) []filter {
+func ownerFilter[T any](items []T, owner func(T) api.UserOrTags) filter {
 	var owners, tags []choice
 	seen := map[string]bool{}
 	for _, it := range items {
@@ -183,18 +196,15 @@ func ownerFilters[T any](items []T, owner func(T) api.UserOrTags) []filter {
 	byLabel := func(a, b choice) int { return strings.Compare(a.Label, b.Label) }
 	slices.SortFunc(owners, byLabel)
 	slices.SortFunc(tags, byLabel)
-	if len(tags) > 0 {
-		owners = append(owners, choice{"tagged", "Tagged"})
-	}
 
-	return []filter{{"owner", "Owner", owners, true}, {"tag", "Tag", tags, true}}
+	return filter{"owner", "Owner", append(owners, tags...), true}
 }
 
 func ownerAttrs(o api.UserOrTags) templ.Attributes {
 	v := o.GetOrEmpty()
 	u, err := v.User.Get()
 	if err != nil {
-		return templ.Attributes{"data-owner": "tagged", "data-tag": strings.Join(v.Tags, " ")}
+		return templ.Attributes{"data-owner": strings.Join(v.Tags, " ")}
 	}
 
 	return templ.Attributes{"data-owner": u.Id}
