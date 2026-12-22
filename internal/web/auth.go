@@ -98,6 +98,38 @@ func (s *server) canApprove(r *http.Request, n *api.Node) bool {
 	return ok && owner.Role != store.Admin
 }
 
+func (s *server) requireKeyViewer(next handler) handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		k, err := s.hs.FetchKey(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+
+		a := currentAccount(r)
+		owner, _ := k.Owner.GetOrEmpty().User.Get()
+		if k.Description == internalDescription || !a.IsAdmin() && owner.Id != a.UserID {
+			return errDenied
+		}
+
+		return next(w, r)
+	}
+}
+
+func (s *server) requireKeyManager(next handler) handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		k, err := s.hs.FetchKey(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+
+		if !currentAccount(r).CanManage(k.Owner) {
+			return errDenied
+		}
+
+		return next(w, r)
+	}
+}
+
 func (s *server) requireUserManager(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		u, ok := s.ac.FetchAccount(r.PathValue("id"))
@@ -138,7 +170,7 @@ func (s *server) requireRegistration(next handler) handler {
 	}
 }
 
-func (s *server) requireOwnSSHCheck(next handler) handler {
+func (s *server) requireSSHCheckOwner(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		req, err := s.hs.FetchAuthRequest(r.Context(), r.PathValue("id"))
 		if err != nil {

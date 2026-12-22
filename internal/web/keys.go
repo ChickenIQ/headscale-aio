@@ -70,12 +70,6 @@ func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	a := currentAccount(r)
-	owner, _ := k.Owner.GetOrEmpty().User.Get()
-	if k.Description == internalDescription || !a.IsAdmin() && owner.Id != a.UserID {
-		return errDenied
-	}
-
 	nodes, err := s.hs.FetchNodes(r.Context())
 	if err != nil {
 		return err
@@ -133,16 +127,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {
-	k, err := s.hs.FetchKey(r.Context(), r.PathValue("id"))
-	if err != nil {
-		return err
-	}
-
-	if !currentAccount(r).CanManage(k.Owner) {
-		return errDenied
-	}
-
-	if err := s.hs.DeleteKey(r.Context(), k.Id); err != nil {
+	if err := s.hs.DeleteKey(r.Context(), r.PathValue("id")); err != nil {
 		return err
 	}
 

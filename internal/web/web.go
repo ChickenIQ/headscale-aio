@@ -52,28 +52,15 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	manager := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Manager, fn)) }
 	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Admin, fn)) }
 
-	public("GET /ui/login", s.loginPage)
 	public("POST /ui/login", s.login)
-	public("GET /ui/setup", s.setupPage)
 	public("POST /ui/setup", s.setup)
+	public("GET /ui/login", s.loginPage)
+	public("GET /ui/setup", s.setupPage)
 
 	viewer("POST /ui/logout", s.logout)
-	viewer("GET /ui/keys", s.keysPage)
-	viewer("GET /ui/keys/{id}", s.keyPage)
-	viewer("GET /ui/users", s.usersPage)
+
 	viewer("GET /ui/nodes", s.nodesPage)
 	viewer("GET /ui/nodes/{id}", s.nodePage)
-
-	viewer("GET /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.sshCheckPage))
-	viewer("POST /ui/ssh-check/{id}", s.requireOwnSSHCheck(s.approveCheck))
-	viewer("POST /ui/ssh-check/{id}/reject", s.requireOwnSSHCheck(s.rejectRequest))
-
-	member("GET /ui/register/{id}", s.requireRegistration(s.registerPage))
-	member("POST /ui/register/{id}", s.requireRegistration(s.registerNode))
-	member("POST /ui/register/{id}/reject", s.requireRegistration(s.rejectRequest))
-
-	member("POST /ui/keys", s.createKey)
-	member("POST /ui/keys/{id}/revoke", s.revokeKey)
 
 	member("GET /ui/nodes/{id}/ssh", s.sshPage)
 	member("POST /ui/nodes/{id}/rename", s.requireNodeManager(s.renameNode))
@@ -81,14 +68,31 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	member("POST /ui/nodes/{id}/delete", s.requireNodeManager(s.deleteNode))
 	member("POST /ui/nodes/{id}/update", s.requireNodeManager(s.updateNodeClient))
 
+	manager("POST /ui/nodes/{id}/approval", s.requireNodeApprover(s.setNodeApproval))
+
 	admin("POST /ui/nodes/{id}/tags", s.setNodeTags)
 	admin("POST /ui/nodes/{id}/routes", s.setNodeRoutes)
 	admin("POST /ui/nodes/{id}/expiry", s.setNodeExpiry)
-	manager("POST /ui/nodes/{id}/approval", s.requireNodeApprover(s.setNodeApproval))
 
+	member("GET /ui/register/{id}", s.requireRegistration(s.registerPage))
+	member("POST /ui/register/{id}", s.requireRegistration(s.registerNode))
+	member("POST /ui/register/{id}/reject", s.requireRegistration(s.rejectRequest))
+
+	viewer("GET /ui/ssh-check/{id}", s.requireSSHCheckOwner(s.sshCheckPage))
+	viewer("POST /ui/ssh-check/{id}", s.requireSSHCheckOwner(s.approveCheck))
+	viewer("POST /ui/ssh-check/{id}/reject", s.requireSSHCheckOwner(s.rejectRequest))
+
+	viewer("GET /ui/keys", s.keysPage)
+	viewer("GET /ui/keys/{id}", s.requireKeyViewer(s.keyPage))
+
+	member("POST /ui/keys", s.createKey)
+	member("POST /ui/keys/{id}/revoke", s.requireKeyManager(s.revokeKey))
+
+	viewer("GET /ui/users", s.usersPage)
 	viewer("GET /ui/users/{id}", s.requireSelfOrManager(s.userPage))
-	manager("POST /ui/users", s.createUser)
 	viewer("POST /ui/users/{id}/token", s.requireSelfOrManager(s.newToken))
+
+	manager("POST /ui/users", s.createUser)
 	manager("POST /ui/users/{id}/role", s.requireUserManager(s.setUserRole))
 	manager("POST /ui/users/{id}/rename", s.requireUserManager(s.renameUser))
 	manager("POST /ui/users/{id}/delete", s.requireUserManager(s.deleteUser))
