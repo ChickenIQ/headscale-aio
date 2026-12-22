@@ -31,7 +31,7 @@ func (s *Store) NewToken(userID string) (string, string, error) {
 }
 
 func newToken() string {
-	return rand.Text() + rand.Text()
+	return "hsaio_" + rand.Text() + rand.Text()
 }
 
 func hash(token string) string {
