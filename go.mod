@@ -6,15 +6,15 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/alexedwards/scs/gormstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.17
 	github.com/dustin/go-humanize v1.1.0
 	github.com/glebarez/sqlite v1.11.0
 	github.com/go-chi/httprate v0.16.1
 	github.com/juanfont/headscale v0.30.0-alpha.1.0.20261219094347-b125085470c4
 	github.com/oapi-codegen/nullable v1.2.0
 	github.com/realclientip/realclientip-go v1.0.0
-	github.com/tailscale/hujson v0.0.0-20261208193648-91791f591629
-	golang.org/x/crypto v0.59.0
+	github.com/tailscale/hujson v0.0.0-20261214173757-8cf2fc3ee7af
+	golang.org/x/crypto v0.62.0
 	golang.org/x/sync v0.25.0
 	gorm.io/gorm v1.31.2
 	tailscale.com v1.105.0-pre.0.20261112091541-a2da5fbcaa53
@@ -152,11 +152,11 @@ require (
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb // indirect
 	golang.org/x/exp v0.0.0-20261109185158-a52e3aef5920 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect
 	golang.zx2c4.com/wireguard/windows v1.0.1 // indirect

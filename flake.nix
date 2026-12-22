@@ -25,7 +25,7 @@
           build =
             pkg:
             pkgs.buildGoModule {
-              vendorHash = "sha256-b+/lCkI7n8C4WBblVz1IqB0gKGrJQPjPDfa2fI5sBlU=";
+              vendorHash = "sha256-agK4ljcf3+a4wMMFuv/Dd8NMmdD7cFOQQqQryas4qBo=";
               subPackages = [ "cmd/${pkg}" ];
               name = "headscale-aio";
               env.CGO_ENABLED = 0;

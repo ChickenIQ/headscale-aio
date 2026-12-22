@@ -23,15 +23,15 @@ templ page(title string, header templ.Component) {
 			<meta name="darkreader-lock"/>
 			<meta name="theme-color" content="#000000"/>
 			<title>{ title } - headscale-aio</title>
-			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/basecoat.cdn.min.css" integrity="sha384-A+rQJpnSoueQDpgDtOphDPMtsCI9x4Z6VJw5rWe+NNgMBr1hBsg1k1J7oI9aemlx" crossorigin="anonymous"/>
+			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/basecoat.cdn.min.css" integrity="sha384-Xmc/bN9Q+O4kd7ZXS49ETwK7qlq1vc8609YvNvio5YzTxWxa/CGXnS4jPgHN3L3J" crossorigin="anonymous"/>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.1/index.css" integrity="sha384-if8MdL2mPpInuz+gfwSqWsp0oVymAAWrxIgU35SlqXZzzjvGAQmx91Y+mMGGibpp" crossorigin="anonymous"/>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.3.1/index.css" integrity="sha384-NST9F93++1eck4FnDE0yqyWiwNNfBoWDI9qHmFymatO15xmb9YIy6A3BP1wUJs2A" crossorigin="anonymous"/>
 			if !isDemo(ctx) {
 				<link rel="stylesheet" href={ cssPath }/>
 			}
-			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/basecoat.min.js" integrity="sha384-8quVTucELYP8gr//1Xmp9K6SgzUwJ+tAxvHrBlcYeRYIEi4hd9nkcLZJjqmEVZJ1" crossorigin="anonymous" defer></script>
-			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/combobox.min.js" integrity="sha384-6Z2S4cRS8c6w87v2/KFrMyo8XT7MSjTlINtEFoQ7MkNAH/fYOb0eKP4FVZ7lHKuk" crossorigin="anonymous" defer></script>
-			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/basecoat.min.js" integrity="sha384-gYT2Gfpo9wLoQs5e4qLNg4hlne5rfcfgGxGyDet15u/S1pqbDkikEs4EW0PGizEv" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/combobox.min.js" integrity="sha384-ROMC+YlRqm5vkeD7jJMrG9w+8xQV9DLWY/Wr/xFpSSO4dZ1tRkkq4gJ49fpBDTqp" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
 			if !isDemo(ctx) {
 				<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous" defer></script>
 			}
@@ -143,7 +143,7 @@ templ nav(section string) {
 }
 
 templ tabs(section string) {
-	<nav aria-label="Main" class="flex">
+	<nav aria-label="Main" class="tabs" data-variant="line">
 		@navLink(section, "/ui/nodes", "Nodes")
 		@navLink(section, "/ui/keys", "Keys")
 		@navLink(section, "/ui/users", "Users")
@@ -157,8 +157,9 @@ templ tabs(section string) {
 templ navLink(section, href, label string) {
 	<a
 		href={ href }
-		class="relative flex h-11 shrink-0 items-center px-3 text-sm text-muted-foreground transition-colors hover:text-foreground sm:h-14 data-active:text-foreground data-active:after:absolute data-active:after:inset-x-3 data-active:after:bottom-0 data-active:after:h-0.5 data-active:after:rounded-full data-active:after:bg-foreground"
-		data-active?={ strings.HasPrefix(section, href) }
+		if strings.HasPrefix(section, href) {
+			aria-current="page"
+		}
 	>{ label }</a>
 }
 

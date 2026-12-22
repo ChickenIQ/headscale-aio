@@ -43,6 +43,9 @@
 [data-tooltip]::before { @apply border bg-popover font-sans font-normal text-foreground shadow-lg; }
 .btn[data-variant=destructive] { @apply bg-red-600 text-white hover:bg-red-700; }
 .combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
+nav.tabs { @apply h-11 p-0 sm:h-14; }
+nav.tabs > a { @apply h-full px-3 font-normal; }
+nav.tabs > a::after { @apply inset-x-3 bottom-0 rounded-full; }
 .badge { @apply h-auto rounded-md; }
 .badge[data-variant=destructive] { @apply border border-red-500/20 bg-red-500/5 text-red-400; }
 .badge[data-variant=warning] { @apply border border-amber-500/20 bg-amber-500/5 text-amber-400; }
