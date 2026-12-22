@@ -638,17 +638,17 @@ templ Unavailable() {
 }
 
 templ editor(title, submit, data, msg string) {
-	<form method="post" data-toast={ msg }>
+	<form method="post" data-toast={ msg } class="flex flex-1 flex-col">
 		@heading(title, "") {
 			<button class="btn">{ submit }</button>
 		}
 		{ children... }
-		<div class="overflow-hidden rounded-xl border bg-card">
+		<div class="flex flex-1 flex-col overflow-hidden rounded-xl border bg-card">
 			<div class="flex items-center justify-between border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
 				<span class="font-mono">HuJSON</span>
 				<a href={ docs[title] } target="_blank" rel="noreferrer" class="hover:text-foreground">Docs ↗</a>
 			</div>
-			<div class="editor h-[calc(100dvh-20rem)] sm:h-[calc(100dvh-17rem)] min-h-80"></div>
+			<div class="editor min-h-80 flex-1"></div>
 		</div>
 		<textarea name="data" hidden>{ data }</textarea>
 	</form>
