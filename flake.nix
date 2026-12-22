@@ -6,7 +6,7 @@
     let
       forAll =
         f:
-        nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
+        nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (
           system: f system nixpkgs.legacyPackages.${system}
         );
     in
@@ -65,7 +65,7 @@
 
             buildPhase = ''
               runHook preBuild
-              for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 freebsd/amd64; do
+              for t in linux/amd64 linux/arm64; do
                 os=$(dirname $t) arch=$(basename $t)
                 GOOS=$os GOARCH=$arch go build -ldflags="-s -w" -o "$out/headscale-aio_''${os}_$arch" ./cmd/app
               done
