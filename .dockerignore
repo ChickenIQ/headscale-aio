@@ -1,7 +1,7 @@
-.git
-.github
-tmp
-site
-result*
-**/*_templ.go
 internal/page/app.css
+**/*_templ.go
+result*
+.github
+site
+.git
+tmp

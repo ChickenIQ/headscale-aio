@@ -55,6 +55,11 @@
             ${build "demo"}/bin/demo -out $out
           '';
 
+          rootfs = pkgs.runCommand "headscale-aio-rootfs" { } ''
+            mkdir -p $out/etc/ssl/certs $out/var/lib/headscale $out/var/run/headscale
+            cp ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt $out/etc/ssl/certs/ca-certificates.crt
+          '';
+
           release = (build "app").overrideAttrs {
             installPhase = "cd $out && sha256sum * > checksums.txt";
 

@@ -1,4 +1,6 @@
 internal/page/app.css
 *_templ.go
-tmp/
 result*
+rootfs
+dist
+tmp
