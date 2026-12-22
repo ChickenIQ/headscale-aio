@@ -56,6 +56,42 @@ select.select::picker(select) { @apply mt-1 rounded-md border bg-popover p-1 sha
 select.select option { @apply rounded-sm px-1.5 py-1.5 text-sm whitespace-normal wrap-anywhere; }
 select.select option:is(:hover, :focus-visible, :checked) { @apply bg-accent; }
 select.select option::checkmark { display: none; }
+.ace_editor.ace-basecoat {
+	background: var(--card);
+	color: var(--foreground);
+	line-height: 1.6;
+
+	& .ace_gutter { background: var(--card); color: var(--muted-foreground); }
+	& .ace_gutter-active-line { background: none; }
+	&.ace_focus .ace_gutter-selected { color: var(--foreground); }
+	& .ace_selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
+	& .ace_cursor { color: var(--foreground); }
+	& .ace_hidden-cursors .ace_cursor { opacity: 0; }
+	& .ace_bracket { border: 1px solid var(--border); }
+	& .ace_fold { background: var(--accent); border: none; border-radius: 4px; color: var(--muted-foreground); height: auto; margin: 0; vertical-align: baseline; line-height: inherit; pointer-events: none; }
+	& .ace_indent-guide { background: none; box-shadow: inset -1px 0 var(--border); }
+	& :is(.ace_comment, .ace_paren, .ace_punctuation, .ace_keyword) { color: var(--muted-foreground); }
+	& :is(.ace_variable, .ace_meta.ace_tag) { color: var(--chart-1); }
+	& .ace_string { color: #86efac; }
+	& .ace_constant { color: #fcd34d; }
+
+	& :is(.ace_mobile-menu, .ace_search) { background: var(--popover); border: 1px solid var(--border); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.5); font: 0.875rem/1.25rem var(--font-sans); }
+	& .ace_mobile-menu { color: var(--foreground); border-radius: 0.375rem; padding: 0.25rem; }
+	& .ace_mobile-button { padding: 0.375rem 0.5rem; border-radius: 0.25rem; }
+	& .ace_mobile-button:active { background: var(--accent); }
+
+	& .ace_search { top: 0.5rem; right: 0.5rem; display: grid; gap: 0.375rem; width: min(22rem, calc(100% - 1rem)); padding: 0.375rem; border-radius: 0.5rem; color: var(--muted-foreground); }
+	& :is(.ace_search_form, .ace_replace_form, .ace_search_options) { display: flex; align-items: center; gap: 0.25rem; margin: 0; line-height: inherit; }
+	& .ace_search_form { margin-right: 2rem; }
+	& .ace_search_field { flex: 1; min-width: 0; height: 2rem; padding: 0 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--card); color: var(--foreground); box-sizing: border-box; }
+	& :is(.ace_searchbtn, .ace_button) { display: inline-flex; align-items: center; justify-content: center; height: 2rem; min-width: 2rem; margin: 0; padding: 0 0.5rem; border: 0; border-radius: 0.375rem; background: none; color: var(--foreground); opacity: 1; }
+	& :is(.ace_searchbtn, .ace_button):hover, & .ace_button.checked { background: var(--accent); }
+	& :is(.ace_searchbtn.prev, .ace_searchbtn.next)::after { border-color: var(--muted-foreground); }
+	& .ace_search_counter { float: none; margin-right: auto; padding: 0 0.25rem; font: inherit; }
+	& .ace_search_form.ace_nomatch { outline: 0; }
+	& .ace_search_form.ace_nomatch .ace_search_field { border-color: var(--destructive); }
+	& .ace_searchbtn_close { top: 0.875rem; right: 0.75rem; filter: invert(1); }
+}
 @layer base {
 	*, ::before, ::after { border-color: var(--border); }
 	::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }

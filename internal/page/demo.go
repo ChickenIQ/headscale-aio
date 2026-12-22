@@ -47,7 +47,11 @@ const demoScript = `<script>
 			old.replaceWith(s)
 		})
 
-		document.querySelector('header a[href="/ui/"]')?.insertAdjacentHTML('beforeend', ' <span class="badge" data-variant="secondary">DEMO</span>')
+		const title = document.querySelector('header a[href="/ui/"]')
+		if (title) {
+			title.style.cssText = 'display: flex; align-items: baseline; gap: 0.5rem'
+			title.insertAdjacentHTML('beforeend', '<span class="badge" data-variant="secondary">DEMO</span>')
+		}
 		scrollTo(0, 0)
 	}
 

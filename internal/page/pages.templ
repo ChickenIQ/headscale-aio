@@ -740,21 +740,6 @@ templ editor(title, submit, data, msg string) {
 		</div>
 		<textarea name="data" hidden>{ data }</textarea>
 	</form>
-	<style>
-		.ace-basecoat, .ace-basecoat .ace_gutter { background: var(--card); color: var(--muted-foreground); }
-		.ace-basecoat { color: var(--foreground); line-height: 1.6; }
-		.ace-basecoat.ace_focus .ace_gutter-active-line { background: color-mix(in oklab, var(--accent) 60%, transparent); }
-		.ace-basecoat .ace_selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
-		.ace-basecoat .ace_cursor { color: var(--foreground); }
-		.ace-basecoat .ace_hidden-cursors .ace_cursor { opacity: 0; }
-		.ace-basecoat .ace_bracket { border: 1px solid var(--border); }
-		.ace-basecoat .ace_fold { background: var(--accent); border: none; border-radius: 4px; color: var(--muted-foreground); height: auto; margin: 0; vertical-align: baseline; line-height: inherit; pointer-events: none; }
-		.ace-basecoat .ace_indent-guide { background: none; box-shadow: inset -1px 0 var(--border); }
-		.ace-basecoat :is(.ace_comment, .ace_paren, .ace_punctuation, .ace_keyword) { color: var(--muted-foreground); }
-		.ace-basecoat :is(.ace_variable, .ace_meta.ace_tag) { color: var(--chart-1); }
-		.ace-basecoat .ace_string { color: #86efac; }
-		.ace-basecoat .ace_constant { color: #fcd34d; }
-	</style>
 	<script>
 		{
 			const el = document.querySelector('.editor');
@@ -770,11 +755,21 @@ templ editor(title, submit, data, msg string) {
 				showPrintMargin: false,
 				wrap: false,
 			});
-			editor.renderer.setPadding(0);
+			editor.renderer.setPadding(12);
 			editor.renderer.setScrollMargin(8, 8);
 			editor.commands.bindKey('Ctrl-S|Cmd-S', () => form.requestSubmit());
 			form.onsubmit = () => { form.data.value = editor.getValue() };
 			editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
+			let selected = [];
+			const mark = () => {
+				selected.forEach(row => editor.session.removeGutterDecoration(row, 'ace_gutter-selected'));
+				const { start, end } = editor.getSelectionRange();
+				selected = Array.from({ length: end.row - start.row + 1 }, (_, i) => start.row + i);
+				selected.forEach(row => editor.session.addGutterDecoration(row, 'ace_gutter-selected'));
+			};
+			editor.selection.on('changeCursor', mark);
+			editor.selection.on('changeSelection', mark);
+			mark();
 		}
 	</script>
 }
