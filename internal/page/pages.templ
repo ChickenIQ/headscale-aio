@@ -342,7 +342,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 									for _, r := range listed {
 										{{ stale := !slices.Contains(advertised, r) }}
 										<label
-											class={ "label font-mono text-xs max-sm:min-h-11", templ.KV("text-amber-300", stale) }
+											class={ "label font-mono text-xs max-sm:min-h-11", templ.KV("text-warning", stale) }
 											if stale {
 												data-tooltip="Not Advertised"
 											}
@@ -696,8 +696,7 @@ templ Config(data, serverURL string) {
 templ Recovery(title, data, failure string) {
 	@page("Recovery", recoveryHeader(true)) {
 		<div class="mb-4 rounded-xl px-4 py-3" data-tone="error">
-			<p class="font-medium">headscale Failed to Start</p>
-			<pre class="mt-1 whitespace-pre-wrap wrap-break-word font-mono text-xs/5 text-muted-foreground">{ failure }</pre>
+			<pre class="whitespace-pre-wrap wrap-break-word font-mono text-xs/5 text-muted-foreground">{ failure }</pre>
 		</div>
 		@editor(title, "Save & Restart", data, "")
 	}

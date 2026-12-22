@@ -395,7 +395,7 @@ templ logout() {
 }
 
 templ dot(s string) {
-	<span class="size-2 shrink-0 rounded-full bg-muted-foreground/50 data-[s=online]:bg-emerald-500 data-[s=valid]:bg-emerald-500 data-[s=expired]:bg-destructive data-[s=revoked]:bg-destructive data-[s=pending]:bg-amber-500" data-s={ s } aria-hidden="true"></span>
+	<span class="size-2 shrink-0 rounded-full bg-muted-foreground/50 data-[s=online]:bg-success data-[s=valid]:bg-success data-[s=expired]:bg-destructive data-[s=revoked]:bg-destructive data-[s=pending]:bg-warning" data-s={ s } aria-hidden="true"></span>
 }
 
 templ keyStatus(state string, expiry time.Time) {
