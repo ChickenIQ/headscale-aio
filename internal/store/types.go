@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"gorm.io/gorm"
@@ -18,3 +19,21 @@ type Store struct {
 	db *gorm.DB
 	hs *hs.Headscale
 }
+
+type Account struct {
+	UserID   string `gorm:"primaryKey"`
+	LastSeen time.Time
+	Name     string
+	Hash     string
+	Role     Role
+}
+
+type Role string
+
+const (
+	None    Role = "none"
+	Viewer  Role = "viewer"
+	Member  Role = "member"
+	Manager Role = "manager"
+	Admin   Role = "admin"
+)

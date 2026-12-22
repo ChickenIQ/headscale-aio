@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -61,7 +61,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, ui.Keys(keys, counts, users, tags, s.hs.Config.Node.DeviceApproval))
+	return render(w, r, page.Keys(keys, counts, users, tags, s.hs.Config.Node.DeviceApproval))
 }
 
 func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
@@ -87,7 +87,7 @@ func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	slices.SortStableFunc(nodes, byStatus)
-	return render(w, r, ui.Key(k, nodes))
+	return render(w, r, page.Key(k, nodes))
 }
 
 func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
@@ -112,7 +112,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	body := api.CreateAuthKeyBody{
-		Preapproved: new(r.FormValue("preapproved") != "" && currentAccount(r).Role.AtLeast(accounts.Manager)),
+		Preapproved: new(r.FormValue("preapproved") != "" && currentAccount(r).Role.AtLeast(store.Manager)),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
 		UserId:      new(selectedUserID(r)),
@@ -129,7 +129,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.KeySecret(key, s.hs.Config.ServerURL))
+	return render(w, r, page.KeySecret(key, s.hs.Config.ServerURL))
 }
 
 func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {

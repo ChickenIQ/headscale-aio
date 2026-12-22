@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
 func (s *server) isSetupToken(token string) bool {
@@ -32,7 +32,7 @@ func (s *server) setupPage(w http.ResponseWriter, r *http.Request) error {
 		serverURL = ""
 	}
 
-	return render(w, r, ui.Setup(serverURL))
+	return render(w, r, page.Setup(serverURL))
 }
 
 func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
@@ -47,7 +47,7 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	a, token, err := s.ac.CreateAccount(r.Context(), strings.TrimSpace(r.FormValue("name")), accounts.Admin)
+	a, token, err := s.ac.CreateAccount(r.Context(), strings.TrimSpace(r.FormValue("name")), store.Admin)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	defer s.restart()
-	return render(w, r, ui.Secret(token))
+	return render(w, r, page.Secret(token))
 }
 
 func (s *server) setupAllowed(r *http.Request) bool {

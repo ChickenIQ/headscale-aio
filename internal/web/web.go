@@ -14,8 +14,8 @@ import (
 
 	"github.com/alexedwards/scs/gormstore"
 	"github.com/alexedwards/scs/v2"
-	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/page"
 	"github.com/chickeniq/headscale-aio/internal/store"
 	"gorm.io/gorm"
 )
@@ -32,6 +32,8 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 
 	limit := rateLimit(h.Config)
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ui/app.css", page.ServeCSS)
+
 	mux.Handle("/", h.HTTPHandler())
 	mux.Handle("GET /{$}", http.RedirectHandler("/ui/nodes", http.StatusFound))
 	mux.Handle("GET /ui/", http.RedirectHandler("/ui/nodes", http.StatusFound))
@@ -44,11 +46,11 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 		http.Redirect(w, r, "/ui/ssh-check/"+url.PathEscape(r.PathValue("id")), http.StatusFound)
 	})
 
-	public := func(p string, fn handler) { mux.Handle(p, limit(s.wrap(accounts.None, fn))) }
-	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Viewer, fn)) }
-	member := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Member, fn)) }
-	manager := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Manager, fn)) }
-	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(accounts.Admin, fn)) }
+	public := func(p string, fn handler) { mux.Handle(p, limit(s.wrap(store.None, fn))) }
+	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Viewer, fn)) }
+	member := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Member, fn)) }
+	manager := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Manager, fn)) }
+	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Admin, fn)) }
 
 	public("GET /ui/login", s.loginPage)
 	public("POST /ui/login", s.login)
@@ -136,7 +138,7 @@ func Serve(ctx context.Context, addr string, h http.Handler) error {
 	return nil
 }
 
-func (s *server) fetchAccounts(r *http.Request) ([]accounts.Account, error) {
+func (s *server) fetchAccounts(r *http.Request) ([]store.Account, error) {
 	if !currentAccount(r).IsAdmin() {
 		return nil, nil
 	}

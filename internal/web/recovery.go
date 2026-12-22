@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	"gorm.io/gorm"
 )
 
@@ -28,9 +28,9 @@ func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), 
 		title, fetch, save = "Policy", h.FetchOfflinePolicy, h.SaveOfflinePolicy
 	}
 
-	page := func(w http.ResponseWriter, r *http.Request) error {
+	recoveryPage := func(w http.ResponseWriter, r *http.Request) error {
 		if !currentAccount(r).IsAdmin() {
-			return render(w, r, ui.Unavailable())
+			return render(w, r, page.Unavailable())
 		}
 
 		data, err := fetch(r.Context())
@@ -38,7 +38,7 @@ func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), 
 			return err
 		}
 
-		return render(w, r, ui.Recovery(title, data, failure.Error()))
+		return render(w, r, page.Recovery(title, data, failure.Error()))
 	}
 
 	fix := func(w http.ResponseWriter, r *http.Request) error {
@@ -47,16 +47,20 @@ func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), 
 		}
 		defer s.restart()
 
-		return render(w, r, ui.Restarting())
+		return render(w, r, page.Restarting())
 	}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ui/app.css", page.ServeCSS)
+
 	mux.Handle("GET /", http.RedirectHandler("/ui/recovery", http.StatusFound))
-	mux.Handle("GET /ui/login", s.wrap(accounts.None, s.loginPage))
-	mux.Handle("POST /ui/login", s.wrap(accounts.None, s.login))
-	mux.Handle("POST /ui/logout", s.wrap(accounts.Viewer, s.logout))
-	mux.Handle("GET /ui/recovery", s.wrap(accounts.Viewer, page))
-	mux.Handle("POST /ui/recovery", s.wrap(accounts.Admin, fix))
+
+	mux.Handle("POST /ui/login", s.wrap(store.None, s.login))
+	mux.Handle("GET /ui/login", s.wrap(store.None, s.loginPage))
+	mux.Handle("POST /ui/logout", s.wrap(store.Viewer, s.logout))
+
+	mux.Handle("GET /ui/recovery", s.wrap(store.Viewer, recoveryPage))
+	mux.Handle("POST /ui/recovery", s.wrap(store.Admin, fix))
 
 	return mux, nil
 }

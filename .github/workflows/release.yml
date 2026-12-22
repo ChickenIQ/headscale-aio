@@ -11,21 +11,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
         with:
-          go-version-file: go.mod
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          enable_kvm: false
 
-      - name: Build
-        env:
-          CGO_ENABLED: 0
-        run: |
-          go run github.com/a-h/templ/cmd/templ@$(go list -m -f '{{.Version}}' github.com/a-h/templ) generate
-          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 freebsd/amd64; do
-            GOOS=${t%/*} GOARCH=${t#*/} go build -trimpath -ldflags="-s -w" -o "dist/headscale-aio_${t/\//_}" ./cmd/app
-          done
-          cd dist && sha256sum * > checksums.txt
+      - run: nix build .#release
 
       - name: Upload
+        run: gh release upload "$GITHUB_REF_NAME" result/*
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/*

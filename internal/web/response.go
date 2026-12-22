@@ -4,13 +4,13 @@ import (
 	"net/http"
 
 	"github.com/a-h/templ"
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
 )
 
-func render(w http.ResponseWriter, r *http.Request, page templ.Component, opts ...func(*templ.ComponentHandler)) error {
+func render(w http.ResponseWriter, r *http.Request, component templ.Component, opts ...func(*templ.ComponentHandler)) error {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
-	templ.Handler(page, opts...).ServeHTTP(w, r)
+	templ.Handler(component, opts...).ServeHTTP(w, r)
 	return nil
 }
 
@@ -20,5 +20,5 @@ func redirect(w http.ResponseWriter, r *http.Request, url string) error {
 }
 
 func handleError(w http.ResponseWriter, r *http.Request, err error) {
-	render(w, r, ui.Error(message(err)), templ.WithStatus(statusCode(err)))
+	render(w, r, page.Error(message(err)), templ.WithStatus(statusCode(err)))
 }

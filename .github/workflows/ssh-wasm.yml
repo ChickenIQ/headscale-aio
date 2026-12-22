@@ -14,9 +14,11 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
         with:
-          go-version-file: go.mod
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          enable_kvm: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -24,12 +26,10 @@ jobs:
 
       - name: Build
         env:
-          CGO_ENABLED: 0
           VERSION: ${{ inputs.version }}
         run: |
-          mkdir dist
-          GOOS=js GOARCH=wasm go build -tags "$(go run tailscale.com/cmd/featuretags --min --add=netstack,health,ipnbus,dns,c2n)" -trimpath -ldflags="-s -w" -o dist/ssh.wasm ./cmd/ssh-wasm
-          cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" LICENSE dist/
+          nix build .#ssh-wasm
+          cp -r --no-preserve=mode result dist
           cat > dist/package.json <<EOF
           {
             "name": "headscale-aio-ssh",

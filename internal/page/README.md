@@ -1,4 +1,4 @@
-# ui
+# page
 
 I am not a frontend dev.
 

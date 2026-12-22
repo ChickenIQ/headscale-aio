@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/hs"
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 )
@@ -35,7 +35,7 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Nodes(nodes, byID, tags, s.hs.Config.ServerURL))
+	return render(w, r, page.Nodes(nodes, byID, tags, s.hs.Config.ServerURL))
 }
 
 func byStatus(a, b api.Node) int {
@@ -74,7 +74,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, ui.Node(n, d, tags, s.hs.Config.Node.DeviceApproval, s.canApprove(r, n)))
+	return render(w, r, page.Node(n, d, tags, s.hs.Config.Node.DeviceApproval, s.canApprove(r, n)))
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
@@ -88,7 +88,7 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Register(req, users, s.hs.Config.Node.DeviceApproval))
+	return render(w, r, page.Register(req, users, s.hs.Config.Node.DeviceApproval))
 }
 
 func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
@@ -132,7 +132,7 @@ func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.SSHCheck(req))
+	return render(w, r, page.SSHCheck(req))
 }
 
 func (s *server) approveCheck(w http.ResponseWriter, r *http.Request) error {

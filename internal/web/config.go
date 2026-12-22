@@ -3,7 +3,7 @@ package web
 import (
 	"net/http"
 
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
 )
 
 func (s *server) configPage(w http.ResponseWriter, r *http.Request) error {
@@ -12,7 +12,7 @@ func (s *server) configPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Config(data, s.hs.Config.ServerURL))
+	return render(w, r, page.Config(data, s.hs.Config.ServerURL))
 }
 
 func (s *server) saveConfig(w http.ResponseWriter, r *http.Request) error {
@@ -21,5 +21,5 @@ func (s *server) saveConfig(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer s.restart()
 
-	return render(w, r, ui.Restarting())
+	return render(w, r, page.Restarting())
 }

@@ -7,19 +7,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
-func (s *server) wrap(minRole accounts.Role, handle handler) http.Handler {
+func (s *server) wrap(minRole store.Role, handle handler) http.Handler {
 	h := func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		defer cancel()
 
 		r = r.WithContext(ctx)
 		acc, ok := s.ac.FromHash(s.sm.GetString(r.Context(), "hash"))
-		if minRole != accounts.None && !ok {
+		if minRole != store.None && !ok {
 			http.Redirect(w, r, "/ui/login", http.StatusSeeOther)
 			return
 		}
@@ -29,8 +29,8 @@ func (s *server) wrap(minRole accounts.Role, handle handler) http.Handler {
 			return
 		}
 
-		r = r.WithContext(accounts.WithAccount(r.Context(), acc))
-		if minRole != accounts.None && !acc.Role.AtLeast(minRole) {
+		r = r.WithContext(store.WithAccount(r.Context(), acc))
+		if minRole != store.None && !acc.Role.AtLeast(minRole) {
 			handleError(w, r, errDenied)
 			return
 		}
@@ -85,7 +85,7 @@ func (s *server) canApprove(r *http.Request, n *api.Node) bool {
 		return true
 	}
 
-	if a.Role != accounts.Manager {
+	if a.Role != store.Manager {
 		return false
 	}
 
@@ -95,7 +95,7 @@ func (s *server) canApprove(r *http.Request, n *api.Node) bool {
 	}
 
 	owner, ok := s.ac.FetchAccount(user.Id)
-	return ok && owner.Role != accounts.Admin
+	return ok && owner.Role != store.Admin
 }
 
 func (s *server) requireUserManager(next handler) handler {
@@ -169,7 +169,7 @@ func (s *server) requireOwnSSHCheck(next handler) handler {
 }
 
 func (s *server) loginPage(w http.ResponseWriter, r *http.Request) error {
-	return render(w, r, ui.Login())
+	return render(w, r, page.Login())
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) error {
@@ -207,6 +207,6 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
 	return redirect(w, r, "/ui/login")
 }
 
-func currentAccount(r *http.Request) accounts.Account {
-	return accounts.FromContext(r.Context())
+func currentAccount(r *http.Request) store.Account {
+	return store.FromContext(r.Context())
 }

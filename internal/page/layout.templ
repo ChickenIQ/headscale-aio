@@ -1,9 +1,9 @@
-package ui
+package page
 
 import (
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
+	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
 templ layout(title, section string) {
@@ -26,11 +26,15 @@ templ page(title string, header templ.Component) {
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/basecoat.cdn.min.css" integrity="sha384-A+rQJpnSoueQDpgDtOphDPMtsCI9x4Z6VJw5rWe+NNgMBr1hBsg1k1J7oI9aemlx" crossorigin="anonymous"/>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.1/index.css" integrity="sha384-if8MdL2mPpInuz+gfwSqWsp0oVymAAWrxIgU35SlqXZzzjvGAQmx91Y+mMGGibpp" crossorigin="anonymous"/>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.3.1/index.css" integrity="sha384-NST9F93++1eck4FnDE0yqyWiwNNfBoWDI9qHmFymatO15xmb9YIy6A3BP1wUJs2A" crossorigin="anonymous"/>
-			<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js" integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
+			if !isDemo(ctx) {
+				<link rel="stylesheet" href={ cssPath }/>
+			}
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/basecoat.min.js" integrity="sha384-8quVTucELYP8gr//1Xmp9K6SgzUwJ+tAxvHrBlcYeRYIEi4hd9nkcLZJjqmEVZJ1" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/combobox.min.js" integrity="sha384-6Z2S4cRS8c6w87v2/KFrMyo8XT7MSjTlINtEFoQ7MkNAH/fYOb0eKP4FVZ7lHKuk" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.5/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
-			<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous" defer></script>
+			if !isDemo(ctx) {
+				<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous" defer></script>
+			}
 			<script>
 				document.addEventListener('htmx:before:history:update', e => {
 					const { history, sourceElement, response } = e.detail
@@ -66,6 +70,21 @@ templ page(title string, header templ.Component) {
 					bar.querySelector('[data-count]').textContent = shown < rows.length ? shown + ' of ' + total : total
 				})
 				document.addEventListener('click', e => {
+					if (getSelection().toString()) return
+					const copy = e.target.closest('[data-copy]')
+					if (copy) {
+						const t = document.createElement('textarea')
+						t.value = copy.textContent.trim()
+						document.body.append(t)
+						t.select()
+						document.execCommand('copy')
+						t.remove()
+						return document.getElementById('toaster').toast({ category: 'success', title: 'Copied' })
+					}
+					const tr = e.target.closest('tbody tr')
+					if (tr && !e.target.closest('a, button, input, label, summary')) tr.querySelector('a')?.click()
+				})
+				document.addEventListener('click', e => {
 					document.querySelectorAll('details[name=filter][open]').forEach(d => d.contains(e.target) || (d.open = false))
 					const th = e.target.closest('th[data-sort]')
 					if (!th) return
@@ -84,87 +103,6 @@ templ page(title string, header templ.Component) {
 			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous"></script>
 			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js" integrity="sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs" crossorigin="anonymous"></script>
 			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js" integrity="sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o" crossorigin="anonymous"></script>
-			<style type="text/tailwindcss">
-				@theme {
-					--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-					--font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
-				}
-				@theme inline {
-					--color-card: var(--card);
-					--color-muted: var(--muted);
-					--color-muted-foreground: var(--muted-foreground);
-					--color-accent: var(--accent);
-					--color-background: var(--background);
-					--color-foreground: var(--foreground);
-					--color-destructive: var(--destructive);
-				}
-				:root.dark {
-					--background: #000000;
-					--foreground: #ededed;
-					--card: #0a0a0a;
-					--card-foreground: #ededed;
-					--popover: #111111;
-					--popover-foreground: #ededed;
-					--primary: #ededed;
-					--primary-foreground: #0a0a0a;
-					--secondary: #1a1a1a;
-					--secondary-foreground: #ededed;
-					--muted: #1a1a1a;
-					--muted-foreground: #a1a1a1;
-					--accent: #1f1f1f;
-					--accent-foreground: #ededed;
-					--destructive: #e5484d;
-					--border: rgb(255 255 255 / 0.1);
-					--input: rgb(255 255 255 / 0.14);
-					--radius: 0.5rem;
-				}
-				.btn:not([data-variant=outline]) { border-width: 0; }
-				[data-tone] { @apply border-2; }
-				[data-tone=warning] { @apply border-amber-500/30 bg-amber-500/10; }
-				[data-tone=error] { @apply border-red-500/30 bg-red-500/10; }
-				[data-tone=danger] { @apply border-destructive/40; }
-				.btn[data-variant=destructive] { @apply bg-red-600 text-white hover:bg-red-700; }
-				.combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
-				.badge { text-box: trim-both cap alphabetic; }
-				.badge[data-variant=destructive] { @apply border-2 border-red-500/30 bg-red-500/10 text-red-300; }
-				.badge[data-variant=warning] { @apply border-2 border-amber-500/30 bg-amber-500/10 text-amber-300; }
-				.badge[data-variant=info] { @apply border-2 border-sky-500/30 bg-sky-500/10 text-sky-300; }
-				th[aria-sort=ascending] button::after { content: "↓"; }
-				th[aria-sort=descending] button::after { content: "↑"; }
-				select.select, select.select::picker(select) { appearance: base-select; }
-				select.select { align-items: center; }
-				select.select::picker-icon { display: none; }
-				select.select::picker(select) { @apply mt-1 rounded-md border p-1 shadow-lg; width: anchor-size(width); position-try-order: normal; background: var(--popover); border-color: var(--border); }
-				select.select option { @apply rounded-sm px-1.5 py-1.5 text-sm whitespace-normal wrap-anywhere; }
-				select.select option:is(:hover, :focus-visible, :checked) { @apply bg-accent; }
-				select.select option::checkmark { display: none; }
-				@layer base {
-					*, ::before, ::after { border-color: var(--border); }
-					::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
-					a, button, input, select, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-					@media (max-width: 639px) {
-						.input, .select { font-size: 16px; }
-					}
-				}
-				@layer components {
-					.dialog { @apply text-start whitespace-normal; }
-					.dialog > * > header > h2 { @apply text-base wrap-anywhere; }
-					@media (max-height: 40rem) {
-						.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
-					}
-					form.htmx-request button:not([type=button], [form]) { @apply pointer-events-none; }
-					form.htmx-request button:not([type=button], [form])::before {
-						content: "";
-						@apply size-0 shrink-0 rounded-full border-0 border-current border-r-transparent -me-2 opacity-0;
-						animation: appear 0s 200ms forwards;
-					}
-					@media (prefers-reduced-motion: no-preference) {
-						form.htmx-request button:not([type=button], [form])::before { animation: spin 0.6s linear infinite, appear 0s 200ms forwards; }
-					}
-					@keyframes spin { to { rotate: 360deg; } }
-					@keyframes appear { to { width: 0.875rem; height: 0.875rem; border-width: 2px; margin-inline-end: 0; opacity: 1; } }
-				}
-			</style>
 		</head>
 		<body
 			class="flex min-h-dvh flex-col"
@@ -183,7 +121,7 @@ templ page(title string, header templ.Component) {
 }
 
 templ nav(section string) {
-	{{ a := accounts.FromContext(ctx) }}
+	{{ a := store.FromContext(ctx) }}
 	if a.UserID != "" {
 		<header class="sticky -top-14 z-20 border-b bg-background sm:top-0">
 			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
@@ -208,7 +146,7 @@ templ tabs(section string) {
 		@navLink(section, "/ui/nodes", "Nodes")
 		@navLink(section, "/ui/keys", "Keys")
 		@navLink(section, "/ui/users", "Users")
-		if accounts.FromContext(ctx).IsAdmin() {
+		if store.FromContext(ctx).IsAdmin() {
 			@navLink(section, "/ui/policy", "Policy")
 			@navLink(section, "/ui/config", "Config")
 		}

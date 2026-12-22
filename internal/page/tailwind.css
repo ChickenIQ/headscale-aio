@@ -1,0 +1,87 @@
+@import "tailwindcss" source(none);
+@source "./*.templ";
+
+@theme {
+	--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@theme inline {
+	--color-card: var(--card);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-popover: var(--popover);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-destructive: var(--destructive);
+}
+:root.dark {
+	--background: #000000;
+	--foreground: #ededed;
+	--card: #0a0a0a;
+	--card-foreground: #ededed;
+	--popover: #111111;
+	--popover-foreground: #ededed;
+	--primary: #ededed;
+	--primary-foreground: #0a0a0a;
+	--secondary: #1a1a1a;
+	--secondary-foreground: #ededed;
+	--muted: #1a1a1a;
+	--muted-foreground: #a1a1a1;
+	--accent: #1f1f1f;
+	--accent-foreground: #ededed;
+	--destructive: #e5484d;
+	--border: rgb(255 255 255 / 0.1);
+	--input: rgb(255 255 255 / 0.14);
+	--radius: 0.5rem;
+}
+.btn:not([data-variant=outline]) { border-width: 0; }
+[data-tone] { @apply border-2; }
+[data-tone=warning] { @apply border-amber-500/30 bg-amber-500/10; }
+[data-tone=error] { @apply border-red-500/30 bg-red-500/10; }
+[data-tone=danger] { @apply border-destructive/40; }
+.btn[data-variant=destructive] { @apply bg-red-600 text-white hover:bg-red-700; }
+.combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
+.badge { @apply h-auto rounded-md; }
+.badge[data-variant=destructive] { @apply border border-red-500/30 bg-red-500/10 text-red-300; }
+.badge[data-variant=warning] { @apply border border-amber-500/30 bg-amber-500/10 text-amber-300; }
+.badge[data-variant=info] { @apply border border-sky-500/30 bg-sky-500/10 text-sky-300; }
+tbody tr:has(a) { cursor: pointer; }
+th[aria-sort=ascending] button::after { content: "↓"; }
+th[aria-sort=descending] button::after { content: "↑"; }
+select.select, select.select::picker(select) { appearance: base-select; }
+select.select { align-items: center; }
+select.select::picker-icon { display: none; }
+select.select::picker(select) { @apply mt-1 rounded-md border bg-popover p-1 shadow-lg; width: anchor-size(width); position-try-order: normal; border-color: var(--border); }
+select.select option { @apply rounded-sm px-1.5 py-1.5 text-sm whitespace-normal wrap-anywhere; }
+select.select option:is(:hover, :focus-visible, :checked) { @apply bg-accent; }
+select.select option::checkmark { display: none; }
+@layer base {
+	*, ::before, ::after { border-color: var(--border); }
+	::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
+	a, button, input, select, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+	@media (max-width: 639px) {
+		.input, .select { font-size: 16px; }
+	}
+}
+@layer components {
+	[data-copy] { @apply -mx-1 cursor-pointer rounded px-1 hover:bg-muted; }
+	[data-copy]::after { content: ""; @apply ms-1 inline-block size-3 align-[-1px] bg-current opacity-0; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='14' height='14' x='8' y='8' rx='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/></svg>") center / contain no-repeat; }
+	[data-copy]:hover::after { @apply opacity-100; }
+	.dialog { @apply text-start whitespace-normal; }
+	.dialog > * > header > h2 { @apply text-base wrap-anywhere; }
+	@media (max-height: 40rem) {
+		.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
+	}
+	form.htmx-request button:not([type=button], [form]) { @apply pointer-events-none; }
+	form.htmx-request button:not([type=button], [form])::before {
+		content: "";
+		@apply size-0 shrink-0 rounded-full border-0 border-current border-r-transparent -me-2 opacity-0;
+		animation: appear 0s 200ms forwards;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		form.htmx-request button:not([type=button], [form])::before { animation: spin 0.6s linear infinite, appear 0s 200ms forwards; }
+	}
+	@keyframes spin { to { rotate: 360deg; } }
+	@keyframes appear { to { width: 0.875rem; height: 0.875rem; border-width: 2px; margin-inline-end: 0; opacity: 1; } }
+}

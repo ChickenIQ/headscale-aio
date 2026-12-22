@@ -5,37 +5,36 @@ import (
 	"errors"
 	"net/mail"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"gorm.io/gorm"
 )
 
-func (s *Store) CreateAccount(ctx context.Context, name string, role accounts.Role) (accounts.Account, string, error) {
+func (s *Store) CreateAccount(ctx context.Context, name string, role Role) (Account, string, error) {
 	if !role.IsValid() {
-		return accounts.Account{}, "", errUnknownRole
+		return Account{}, "", errUnknownRole
 	}
 
 	if !isEmail(name) {
-		return accounts.Account{}, "", ErrNotEmail
+		return Account{}, "", ErrNotEmail
 	}
 
 	if _, ok := find(s.db, "lower(name) = lower(?)", name); ok {
-		return accounts.Account{}, "", ErrNameTaken
+		return Account{}, "", ErrNameTaken
 	}
 
 	id, created, err := s.hs.CreateUser(ctx, name)
 	if err != nil {
-		return accounts.Account{}, "", err
+		return Account{}, "", err
 	}
 
 	token := newToken()
-	a := accounts.Account{UserID: id, Name: name, Role: role, Hash: hash(token)}
+	a := Account{UserID: id, Name: name, Role: role, Hash: hash(token)}
 
 	if err := s.db.Create(&a).Error; err != nil {
 		if !created {
-			return accounts.Account{}, "", ErrNameTaken
+			return Account{}, "", ErrNameTaken
 		}
 
-		return accounts.Account{}, "", errors.Join(err, s.hs.DeleteUser(ctx, id))
+		return Account{}, "", errors.Join(err, s.hs.DeleteUser(ctx, id))
 	}
 
 	return a, token, nil
@@ -69,7 +68,7 @@ func (s *Store) DeleteAccount(ctx context.Context, userID string) error {
 			return err
 		}
 
-		return tx.Delete(&accounts.Account{UserID: userID}).Error
+		return tx.Delete(&Account{UserID: userID}).Error
 	})
 }
 

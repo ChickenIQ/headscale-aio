@@ -1,4 +1,4 @@
-package ui
+package page
 
 import (
 	"cmp"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -44,11 +44,13 @@ templ email(s string) {
 templ ownerLabel(o api.UserOrTags) {
 	{{ v := o.GetOrEmpty() }}
 	if u, err := v.User.Get(); err == nil {
-		@email(cmp.Or(u.Name, u.LoginName))
+		<span data-copy>
+			@email(cmp.Or(u.Name, u.LoginName))
+		</span>
 	} else {
 		<span class="inline-flex flex-wrap gap-1">
 			for _, t := range v.Tags {
-				<span class="rounded-md border bg-muted px-1.5 py-0.5 font-mono text-xs">{ t }</span>
+				<span class="mx-0 rounded-md border bg-muted px-1.5 py-0.5 font-mono text-xs after:hidden hover:border-muted-foreground" data-copy>{ t }</span>
 			}
 		</span>
 	}
@@ -240,7 +242,7 @@ templ filters(noun string, total int, fs ...filter) {
 						<span data-n class="tabular-nums"></span>
 						<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
 					</summary>
-					<div class="absolute top-full left-0 z-10 mt-1 grid max-h-80 min-w-44 gap-0.5 overflow-y-auto rounded-md border bg-(--popover) p-1 shadow-lg">
+					<div class="absolute top-full left-0 z-10 mt-1 grid max-h-80 min-w-44 gap-0.5 overflow-y-auto rounded-md border bg-popover p-1 shadow-lg">
 						if f.Search {
 							<input type="text" class="mb-1 border-b bg-transparent px-2 py-1.5 text-sm outline-none" placeholder={ "Search " + strings.ToLower(f.Label) + "s" } aria-label={ "Search " + f.Label } autocomplete="off" spellcheck="false" data-choices/>
 						}
@@ -405,17 +407,17 @@ templ statusDot(s string) {
 	</span>
 }
 
-templ userSelect(users []accounts.Account, selected string) {
+templ userSelect(users []store.Account, selected string) {
 	<div class="field">
 		<label for="user">User</label>
 		@combobox("user", "user", "Search users", false, userChoices(users), []string{selected})
 	</div>
 }
 
-templ roleSelect(selected accounts.Role) {
+templ roleSelect(selected store.Role) {
 	<select id="role" name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
-		for _, r := range []accounts.Role{accounts.Admin, accounts.Manager, accounts.Member, accounts.Viewer} {
-			if accounts.FromContext(ctx).CanManageRole(r) {
+		for _, r := range []store.Role{store.Admin, store.Manager, store.Member, store.Viewer} {
+			if store.FromContext(ctx).CanManageRole(r) {
 				<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
 			}
 		}
@@ -423,13 +425,15 @@ templ roleSelect(selected accounts.Role) {
 }
 
 templ urlWarning(serverURL string) {
-	<div class="url-warning" data-url={ serverURL } hidden>
-		@callout("warning", "Server URL Mismatch", "Devices connect to "+serverURL+", which isn’t the address you opened this page at.")
-	</div>
-	<script>
-		{
-			const w = document.currentScript.previousElementSibling;
-			w.hidden = location.origin === new URL(w.dataset.url).origin;
-		}
-	</script>
+	if !isDemo(ctx) {
+		<div class="url-warning" data-url={ serverURL } hidden>
+			@callout("warning", "Server URL Mismatch", "Devices connect to "+serverURL+", which isn’t the address you opened this page at.")
+		</div>
+		<script>
+			{
+				const w = document.currentScript.previousElementSibling;
+				w.hidden = location.origin === new URL(w.dataset.url).origin;
+			}
+		</script>
+	}
 }

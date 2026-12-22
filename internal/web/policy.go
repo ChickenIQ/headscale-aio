@@ -3,7 +3,7 @@ package web
 import (
 	"net/http"
 
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
 )
 
 func (s *server) policyPage(w http.ResponseWriter, r *http.Request) error {
@@ -12,7 +12,7 @@ func (s *server) policyPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Policy(data))
+	return render(w, r, page.Policy(data))
 }
 
 func (s *server) savePolicy(w http.ResponseWriter, r *http.Request) error {

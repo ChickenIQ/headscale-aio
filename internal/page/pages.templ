@@ -1,4 +1,4 @@
-package ui
+package page
 
 import (
 	"cmp"
@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -45,9 +45,9 @@ templ Setup(serverURL string) {
 	}
 }
 
-templ Register(req *api.AuthRequest, users []accounts.Account, deviceApproval bool) {
+templ Register(req *api.AuthRequest, users []store.Account, deviceApproval bool) {
 	@layout("Add Device", "/ui/nodes") {
-		{{ a := accounts.FromContext(ctx) }}
+		{{ a := store.FromContext(ctx) }}
 		@centered() {
 			@formCard("Add "+req.Hostname+"?", joinText(deviceApproval), toast("Device added")) {
 				if a.IsAdmin() {
@@ -86,7 +86,7 @@ templ SSHCheck(req *api.AuthRequest) {
 templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, serverURL string) {
 	@layout("Nodes", "/ui/nodes") {
 		@heading("Nodes", "") {
-			if accounts.FromContext(ctx).Role.AtLeast(accounts.Member) {
+			if store.FromContext(ctx).Role.AtLeast(store.Member) {
 				<button type="button" class="btn" commandfor="add-node" command="show-modal">Add Node</button>
 				<dialog id="add-node" class="dialog overscroll-contain" closedby="any">
 					<div>
@@ -113,17 +113,23 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 				filter{"status", "Status", choices("pending", "online", "offline", "expired"), false})...)
 			@table("Name", "Addresses", "Owner", "Status") {
 				for _, n := range nodes {
-					<tr class="relative" { ownerAttrs(n.Owner)... } data-status={ status(n) } data-route={ routeKinds(n.AdvertisedRoutes) }>
+					{{ d := devices[n.Id] }}
+					<tr { ownerAttrs(n.Owner)... } data-status={ status(n) } data-route={ routeKinds(n.AdvertisedRoutes) }>
 						<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
-							<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
-							<span class="ms-1 -my-0.5 inline-flex flex-wrap gap-1">
+							<a href={ "/ui/nodes/" + n.Id } class="sr-only">{ n.Name }</a>
+							<span class="font-medium" data-copy>
+								{ n.Name }<span class="font-normal text-muted-foreground">{ strings.TrimPrefix(n.Fqdn, n.Name) }</span>
+							</span>
+							<div class="mt-1 flex flex-wrap items-center gap-1 empty:hidden">
+								if os := distro(&n, &d); os != "" {
+									<span class="me-1 text-xs text-muted-foreground">{ os }</span>
+								}
 								if hasExit(n.AdvertisedRoutes) {
 									@badge("Exit Node", routesVariant(hs.ExitRoutes, n.EnabledRoutes))
 								}
 								if s := subnets(n.AdvertisedRoutes); len(s) > 0 {
 									@badge("Subnets", routesVariant(s, n.EnabledRoutes))
 								}
-								{{ d := devices[n.Id] }}
 								if d.SshEnabled != nil && *d.SshEnabled {
 									@badge("SSH", "outline")
 								}
@@ -142,7 +148,7 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 								if n.UpdateAvailable {
 									@badge("Update", "info")
 								}
-							</span>
+							</div>
 							<div class="mt-1 grid gap-1 text-xs text-muted-foreground sm:hidden">
 								<span class="font-mono">{ strings.Join(n.Addresses, ", ") }</span>
 								@ownerLabel(n.Owner)
@@ -150,7 +156,9 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 						</td>
 						<td class="font-mono text-xs/5">
 							for _, addr := range n.Addresses {
-								<div class={ templ.KV("text-muted-foreground", strings.Contains(addr, ":")) }>{ addr }</div>
+								<div>
+									<span class={ templ.KV("text-muted-foreground", strings.Contains(addr, ":")) } data-copy>{ addr }</span>
+								</div>
 							}
 						</td>
 						<td class="whitespace-normal wrap-break-word" data-sort={ ownerSort(n.Owner) }>
@@ -175,14 +183,14 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 
 templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve bool) {
 	@layout(n.Name, "/ui/nodes") {
-		{{ a := accounts.FromContext(ctx) }}
+		{{ a := store.FromContext(ctx) }}
 		{{ manage := a.CanManage(n.Owner) }}
 		{{ exit := hasExit(n.EnabledRoutes) }}
 		{{ routes := subnets(n.EnabledRoutes) }}
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/ui/nodes", "Nodes")
 		@heading(n.Name, n.Fqdn) {
-			if a.Role.AtLeast(accounts.Member) && (!deviceApproval || a.Role.AtLeast(accounts.Manager)) && d.SshEnabled != nil && *d.SshEnabled {
+			if a.Role.AtLeast(store.Member) && (!deviceApproval || a.Role.AtLeast(store.Manager)) && d.SshEnabled != nil && *d.SshEnabled {
 				<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="show-modal">SSH</button>
 				<dialog id="ssh" class="dialog overscroll-contain" closedby="any">
 					<form action={ templ.SafeURL("/ui/nodes/" + n.Id + "/ssh") } target="_blank" hx-boost="false">
@@ -421,11 +429,11 @@ templ unapproveRow(n *api.Node) {
 	}
 }
 
-templ Keys(keys []api.AuthKey, nodes map[string]int, users []accounts.Account, tags []api.Tag, deviceApproval bool) {
+templ Keys(keys []api.AuthKey, nodes map[string]int, users []store.Account, tags []api.Tag, deviceApproval bool) {
 	@layout("Keys", "/ui/keys") {
-		{{ a := accounts.FromContext(ctx) }}
+		{{ a := store.FromContext(ctx) }}
 		@heading("Keys", "") {
-			if a.Role.AtLeast(accounts.Member) {
+			if a.Role.AtLeast(store.Member) {
 				@dialog("Create Key", "primary", "Create a Key", "/ui/keys", secretModal) {
 					@field("Description", "text", "description", "")
 					if a.IsAdmin() {
@@ -444,14 +452,14 @@ templ Keys(keys []api.AuthKey, nodes map[string]int, users []accounts.Account, t
 					<div class="grid gap-2">
 						@toggle("reusable", "Reusable", "Can be used more than once.")
 						@toggle("ephemeral", "Ephemeral", "Devices are removed when they go offline.")
-						if deviceApproval && a.Role.AtLeast(accounts.Manager) {
+						if deviceApproval && a.Role.AtLeast(store.Manager) {
 							@toggle("preapproved", "Pre-approved", "Devices join without waiting for approval.")
 						}
 					</div>
 				}
 			}
 		}
-		if len(keys) == 0 && a.Role.AtLeast(accounts.Member) {
+		if len(keys) == 0 && a.Role.AtLeast(store.Member) {
 			@empty("No Keys Yet", "Create a key to add devices without logging in on them.")
 		} else if len(keys) == 0 {
 			@empty("No Keys Yet", "Keys for your account show up here.")
@@ -460,21 +468,21 @@ templ Keys(keys []api.AuthKey, nodes map[string]int, users []accounts.Account, t
 				filter{"status", "Status", choices("valid", "used", "expired", "revoked"), false})...)
 			@table("Key", "Nodes", "Owner", "Expires") {
 				for _, k := range keys {
-					<tr class="relative" { ownerAttrs(k.Owner)... } data-status={ string(k.State) }>
+					<tr { ownerAttrs(k.Owner)... } data-status={ string(k.State) }>
 						<td class="whitespace-normal wrap-anywhere" data-sort={ cmp.Or(k.Description, k.Prefix) }>
-							<a href={ "/ui/keys/" + k.Id } class="grid min-h-11 min-w-0 content-center gap-1 after:absolute after:inset-0">
-								if k.Description != "" {
-									<div class="font-medium">{ k.Description }</div>
-								}
-								<div class="flex flex-wrap items-center gap-1">
-									<span class="mr-1 font-mono text-xs text-muted-foreground">{ k.Prefix }</span>
-									@keyBadges(k)
-								</div>
-								<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
-									@ownerLabel(k.Owner)
-									@keyStatus(string(k.State), get(k.Expiry))
-								</div>
-							</a>
+							<a href={ "/ui/keys/" + k.Id } class="sr-only">{ cmp.Or(k.Description, k.Prefix) }</a>
+							<div class="flex flex-wrap items-baseline gap-x-1">
+								<span class="font-mono" data-copy>{ k.Prefix }</span>
+								<span class="text-muted-foreground">{ k.Description }</span>
+							</div>
+							<div class="mt-1 flex flex-wrap items-center gap-1">
+								<span class="me-1 text-xs text-muted-foreground">{ usage(k) }</span>
+								@keyBadges(k)
+							</div>
+							<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
+								@ownerLabel(k.Owner)
+								@keyStatus(string(k.State), get(k.Expiry))
+							</div>
 						</td>
 						<td>{ strconv.Itoa(nodes[k.Id]) }</td>
 						<td class="whitespace-normal wrap-break-word" data-sort={ ownerSort(k.Owner) }>
@@ -512,11 +520,12 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 					</div>
 					<div>
 						<dt>Prefix</dt>
-						<dd class="font-mono text-xs/5">{ k.Prefix }</dd>
+						<dd class="font-mono text-xs/5"><span data-copy>{ k.Prefix }</span></dd>
 					</div>
 					<div>
 						<dt>Options</dt>
 						<dd class="flex flex-wrap items-center gap-1">
+							<span class="me-1">{ usage(*k) }</span>
 							@keyBadges(*k)
 						</dd>
 					</div>
@@ -528,7 +537,7 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 						<dt>First Used</dt>
 						<dd>{ since(get(k.FirstUsed)) }</dd>
 					</div>
-					if !k.Revoked.IsNull() {
+					if !get(k.Revoked).IsZero() {
 						<div>
 							<dt>Revoked</dt>
 							<dd>{ since(get(k.Revoked)) }</dd>
@@ -541,9 +550,10 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 			} else {
 				@table("Node", "Owner", "Last Seen") {
 					for _, n := range nodes {
-						<tr class="relative">
+						<tr>
 							<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
-								<a href={ "/ui/nodes/" + n.Id } class="font-medium after:absolute after:inset-0">{ n.Name }</a>
+								<a href={ "/ui/nodes/" + n.Id } class="sr-only">{ n.Name }</a>
+								<span class="font-medium" data-copy>{ n.Name }</span>
 							</td>
 							<td class="whitespace-normal wrap-break-word">
 								@ownerLabel(n.Owner)
@@ -553,7 +563,7 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 					}
 				}
 			}
-			if accounts.FromContext(ctx).CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
+			if store.FromContext(ctx).CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
 				@danger("Revoke Key", "It can’t be used to join anymore. This cannot be undone.", "Revoke", "Revoke "+title+"?", "/ui/keys/"+k.Id+"/revoke", "Key revoked") {
 					Nodes that already joined with it are not affected.
 				}
@@ -563,11 +573,6 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 }
 
 templ keyBadges(k api.AuthKey) {
-	if k.Reusable {
-		@badge("Reusable", "outline")
-	} else {
-		@badge("Single Use", "outline")
-	}
 	if k.Ephemeral {
 		@badge("Ephemeral", "outline")
 	}
@@ -576,16 +581,16 @@ templ keyBadges(k api.AuthKey) {
 	}
 }
 
-templ Users(users []accounts.Account, nodes map[string]int) {
+templ Users(users []store.Account, nodes map[string]int) {
 	@layout("Users", "/ui/users") {
-		{{ a := accounts.FromContext(ctx) }}
+		{{ a := store.FromContext(ctx) }}
 		@heading("Users", "") {
-			if a.Role.AtLeast(accounts.Manager) {
+			if a.Role.AtLeast(store.Manager) {
 				@dialog("Add User", "primary", "Add a User", "/ui/users", secretModal) {
 					@field("Email", "email", "name", "user@example.com")
 					<div class="field">
 						<label for="role">Role</label>
-						@roleSelect(accounts.Member)
+						@roleSelect(store.Member)
 					</div>
 				}
 			}
@@ -593,17 +598,14 @@ templ Users(users []accounts.Account, nodes map[string]int) {
 		@filters("user", len(users), filter{"role", "Role", choices("admin", "manager", "member", "viewer"), false})
 		@table("Email", "Role", "Nodes", "Last Seen") {
 			for _, u := range users {
-				<tr class="relative" data-role={ string(u.Role) }>
+				<tr data-role={ string(u.Role) }>
 					<td class="w-1/3 whitespace-normal wrap-break-word" data-sort={ u.Name }>
 						if a.CanManageRole(u.Role) || u.UserID == a.UserID {
-							<a href={ "/ui/users/" + u.UserID } class="font-medium after:absolute after:inset-0">
-								@email(u.Name)
-							</a>
-						} else {
-							<span class="font-medium">
-								@email(u.Name)
-							</span>
+							<a href={ "/ui/users/" + u.UserID } class="sr-only">{ u.Name }</a>
 						}
+						<span class="font-medium" data-copy>
+							@email(u.Name)
+						</span>
 						<div class="mt-1 text-xs text-muted-foreground capitalize sm:hidden">{ string(u.Role) }</div>
 					</td>
 					<td class="capitalize">{ string(u.Role) }</td>
@@ -615,9 +617,9 @@ templ Users(users []accounts.Account, nodes map[string]int) {
 	}
 }
 
-templ User(u accounts.Account, apiKeys []api.APIKey) {
+templ User(u store.Account, apiKeys []api.APIKey) {
 	@layout(u.Name, "/ui/users") {
-		{{ manage := accounts.FromContext(ctx).CanManageRole(u.Role) }}
+		{{ manage := store.FromContext(ctx).CanManageRole(u.Role) }}
 		@back("/ui/users", "Users")
 		@heading(u.Name, "")
 		<div class="grid gap-4">
@@ -638,7 +640,7 @@ templ User(u accounts.Account, apiKeys []api.APIKey) {
 					}
 				}
 			}
-			if u.Role == accounts.Admin {
+			if u.Role == store.Admin {
 				@rows("") {
 					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
 						@dialog("Create API Key", "outline", "Create an API Key", "/ui/users/"+u.UserID+"/api-keys", secretModal) {

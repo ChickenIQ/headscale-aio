@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/accounts"
-	"github.com/chickeniq/headscale-aio/internal/web/ui"
+	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -29,7 +29,7 @@ func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, ui.Users(users, counts))
+	return render(w, r, page.Users(users, counts))
 }
 
 func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
@@ -38,8 +38,8 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return errNotFound
 	}
 
-	if u.Role != accounts.Admin {
-		return render(w, r, ui.User(u, nil))
+	if u.Role != store.Admin {
+		return render(w, r, page.User(u, nil))
 	}
 
 	apiKeys, err := s.hs.FetchAPIKeys(r.Context(), u.UserID)
@@ -47,12 +47,12 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.User(u, apiKeys))
+	return render(w, r, page.User(u, apiKeys))
 }
 
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 	name := strings.TrimSpace(r.FormValue("name"))
-	role := accounts.Role(r.FormValue("role"))
+	role := store.Role(r.FormValue("role"))
 	if !currentAccount(r).CanManageRole(role) {
 		return errDenied
 	}
@@ -62,7 +62,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Secret(token))
+	return render(w, r, page.Secret(token))
 }
 
 func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
@@ -74,7 +74,7 @@ func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
-	id, role := r.PathValue("id"), accounts.Role(r.FormValue("role"))
+	id, role := r.PathValue("id"), store.Role(r.FormValue("role"))
 	if !currentAccount(r).CanManageRole(role) {
 		return errDenied
 	}
@@ -83,7 +83,7 @@ func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
 	defer s.apiKeyMu.Unlock()
 
 	// API keys have full access, so only admins may have them
-	if role != accounts.Admin {
+	if role != store.Admin {
 		keys, err := s.hs.FetchAPIKeys(r.Context(), id)
 		if err != nil {
 			return err
@@ -114,7 +114,7 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, ui.Secret(token))
+	return render(w, r, page.Secret(token))
 }
 
 func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
@@ -126,7 +126,7 @@ func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		return errNotFound
 	}
 
-	if u.Role != accounts.Admin {
+	if u.Role != store.Admin {
 		return errDenied
 	}
 
@@ -140,7 +140,7 @@ func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.Secret(key))
+	return render(w, r, page.Secret(key))
 }
 
 func (s *server) revokeAPIKey(w http.ResponseWriter, r *http.Request) error {

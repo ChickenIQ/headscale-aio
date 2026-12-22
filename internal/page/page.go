@@ -1,22 +1,40 @@
-package ui
+package page
 
 import (
 	"cmp"
+	"crypto/sha256"
+	_ "embed"
+	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/chickeniq/headscale-aio/internal/accounts"
 	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/oapi-codegen/nullable"
 )
 
-var secretModal = templ.Attributes{"hx-target": "body", "hx-swap": "beforeend ignoreTitle:true", "hx-select": "#secret"}
+//go:embed app.css
+var css []byte
+var cssPath = fmt.Sprintf("/ui/app.css?v=%x", sha256.Sum256(css))
+
+func ServeCSS(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Write(css)
+}
+
+var secretModal = templ.Attributes{
+	"hx-swap":   "beforeend ignoreTitle:true",
+	"hx-select": "#secret",
+	"hx-target": "body",
+}
 
 var docs = map[string]string{
 	"Config": "https://headscale.net/stable/ref/configuration/",
@@ -204,6 +222,14 @@ func routeKinds(routes []string) string {
 	return strings.Join(kinds, " ")
 }
 
+func usage(k api.AuthKey) string {
+	if k.Reusable {
+		return "Reusable"
+	}
+
+	return "Single Use"
+}
+
 func count(n int, noun string) string {
 	if n == 1 {
 		return "1 " + noun
@@ -212,7 +238,7 @@ func count(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
-func userChoices(users []accounts.Account) []choice {
+func userChoices(users []store.Account) []choice {
 	choices := make([]choice, len(users))
 	for i, u := range users {
 		choices[i] = choice{u.UserID, u.Name}
