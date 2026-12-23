@@ -51,6 +51,7 @@ templ page(title string, header templ.Component) {
 					if (title) document.getElementById('toaster').toast({ category: 'success', title })
 				})
 				document.addEventListener('htmx:response:error', e => e.target.closest('dialog')?.close())
+				document.addEventListener('pointerdown', e => e.target.closest('.toast section') && e.stopPropagation(), true)
 				document.addEventListener('input', e => {
 					const bar = e.target.closest('[data-filters]')
 					if (!bar) return

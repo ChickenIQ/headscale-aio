@@ -54,6 +54,7 @@ nav.tabs > a::after { @apply inset-x-3 bottom-0 rounded-full; }
 .badge[data-variant=destructive] { @apply border border-destructive/20 bg-destructive/5 text-destructive; }
 .badge[data-variant=warning] { @apply border border-warning/20 bg-warning/5 text-warning; }
 .badge[data-variant=info] { @apply border border-info/20 bg-info/5 text-info; }
+.toaster .toast section { @apply cursor-text select-text; }
 tbody tr:has(a) { cursor: pointer; }
 th[aria-sort=ascending] button::after { content: "↓"; }
 th[aria-sort=descending] button::after { content: "↑"; }
