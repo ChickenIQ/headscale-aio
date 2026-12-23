@@ -37,6 +37,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	mux.Handle("/", h.HTTPHandler())
 	mux.Handle("GET /{$}", http.RedirectHandler("/ui/nodes", http.StatusFound))
 	mux.Handle("GET /ui/", http.RedirectHandler("/ui/nodes", http.StatusFound))
+	mux.Handle("GET /admin", http.RedirectHandler("/ui/nodes", http.StatusFound))
 
 	mux.HandleFunc("GET /register/{id}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/ui/register/"+url.PathEscape(r.PathValue("id")), http.StatusFound)

@@ -24,6 +24,8 @@ import (
 var css []byte
 var cssPath = fmt.Sprintf("/ui/app.css?v=%x", sha256.Sum256(css))
 
+const gone = "target:body swap:innerHTML push:false replace:false"
+
 func ServeCSS(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")

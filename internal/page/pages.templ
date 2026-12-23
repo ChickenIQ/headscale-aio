@@ -49,7 +49,7 @@ templ Register(req *api.AuthRequest, users []store.Account, deviceApproval bool)
 	@layout("Add Device", "/ui/nodes") {
 		{{ a := store.FromContext(ctx) }}
 		@centered() {
-			@formCard("Add "+req.Hostname+"?", joinText(deviceApproval), toast("Device added")) {
+			@formCard("Add "+req.Hostname+"?", joinText(deviceApproval), templ.Attributes{"data-toast": "Device added", "hx-status:404": gone}) {
 				if a.IsAdmin() {
 					@userSelect(users, a.UserID)
 				}
@@ -59,7 +59,7 @@ templ Register(req *api.AuthRequest, users []store.Account, deviceApproval bool)
 				</div>
 			}
 		}
-		<form id="reject" method="post" action={ "/ui/register/" + req.Id + "/reject" } data-toast="Request rejected"></form>
+		<form id="reject" method="post" action={ "/ui/register/" + req.Id + "/reject" } data-toast="Request rejected" hx-status:404={ gone }></form>
 	}
 }
 
@@ -68,7 +68,7 @@ templ SSHCheck(req *api.AuthRequest) {
 	{{ dst, _ := req.Destination.Get() }}
 	@layout("Allow SSH", "/ui/nodes") {
 		@centered() {
-			@formCard("Allow SSH?", "From "+src.Name+" to "+dst.Name+". Enter your token to confirm it's you.", toast("SSH allowed")) {
+			@formCard("Allow SSH?", "From "+src.Name+" to "+dst.Name+". Enter your token to confirm it's you.", templ.Attributes{"data-toast": "SSH allowed", "hx-status:404": gone}) {
 				<div class="field">
 					<label for="token">Token</label>
 					<input id="token" class="input" type="password" name="token" autocomplete="current-password" spellcheck="false" required autofocus/>
@@ -79,7 +79,7 @@ templ SSHCheck(req *api.AuthRequest) {
 				</div>
 			}
 		}
-		<form id="reject" method="post" action={ "/ui/ssh-check/" + req.Id + "/reject" } data-toast="Request rejected"></form>
+		<form id="reject" method="post" action={ "/ui/ssh-check/" + req.Id + "/reject" } data-toast="Request rejected" hx-status:404={ gone }></form>
 	}
 }
 
