@@ -64,16 +64,16 @@ func (h *Headscale) SetNodeExpiry(ctx context.Context, id string, expires bool) 
 	return h.updateNode(ctx, id, api.UpdateNodeBody{Expiry: nullable.NewNullableWithValue(expiry)})
 }
 
-func (h *Headscale) SetNodeTags(ctx context.Context, id string, tags []string) error {
+func (h *Headscale) SetNodeTags(ctx context.Context, id, revision string, tags []string) error {
 	tags = append([]string{}, tags...)
 
-	return check(h.Client.SetNodeTagsWithResponse(ctx, id, nil, api.SetNodeTagsBody{Tags: tags}))
+	return check(h.Client.SetNodeTagsWithResponse(ctx, id, &api.SetNodeTagsParams{IfMatch: ifMatch(revision)}, api.SetNodeTagsBody{Tags: tags}))
 }
 
-func (h *Headscale) SetNodeRoutes(ctx context.Context, id string, routes []string) error {
+func (h *Headscale) SetNodeRoutes(ctx context.Context, id, revision string, routes []string) error {
 	routes = append([]string{}, routes...)
 
-	return check(h.Client.SetNodeRoutesWithResponse(ctx, id, nil, api.SetNodeRoutesBody{Routes: routes}))
+	return check(h.Client.SetNodeRoutesWithResponse(ctx, id, &api.SetNodeRoutesParams{IfMatch: ifMatch(revision)}, api.SetNodeRoutesBody{Routes: routes}))
 }
 
 func (h *Headscale) DeleteNode(ctx context.Context, id string) error {

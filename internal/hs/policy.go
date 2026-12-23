@@ -11,17 +11,18 @@ import (
 	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
 )
 
-func (h *Headscale) FetchPolicy(ctx context.Context) (string, error) {
-	p, err := value(h.Client.GetPolicyWithResponse(ctx))
+func (h *Headscale) FetchPolicy(ctx context.Context) (string, string, error) {
+	res, err := h.Client.GetPolicyWithResponse(ctx)
+	p, err := value(res, err)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
-	return cmp.Or(p.Policy, "{}"), nil
+	return cmp.Or(p.Policy, "{}"), res.Headers200.ETag, nil
 }
 
-func (h *Headscale) SavePolicy(ctx context.Context, policy string) error {
-	return check(h.Client.SetPolicyWithResponse(ctx, nil, api.SetPolicyBody{Policy: format(policy)}))
+func (h *Headscale) SavePolicy(ctx context.Context, policy, etag string) error {
+	return check(h.Client.SetPolicyWithResponse(ctx, &api.SetPolicyParams{IfMatch: orNil(etag)}, api.SetPolicyBody{Policy: format(policy)}))
 }
 
 func (h *Headscale) FetchOfflinePolicy(ctx context.Context) (string, error) {

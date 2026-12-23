@@ -13,6 +13,7 @@ import (
 const internalDescription = "__internal__"
 
 var (
+	errChanged  = errors.New("this page is out of date, reload it and try again")
 	errInvalid  = errors.New("invalid input")
 	errToken    = errors.New("invalid token")
 	errDenied   = errors.New("not allowed")

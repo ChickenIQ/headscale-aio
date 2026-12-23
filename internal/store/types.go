@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	ErrNotEmail    = errors.New("the name must be an email, like person@example.com")
+	ErrNotEmail    = errors.New("the name must be an email of letters, digits, '.', '-' and '_', like person@example.com")
 	ErrNameTaken   = errors.New("a user with this email already exists")
 	ErrLastAdmin   = errors.New("cannot remove the last admin")
 	errUnknownRole = errors.New("unknown role")

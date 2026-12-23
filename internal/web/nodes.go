@@ -194,7 +194,7 @@ func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if err := s.hs.SetNodeTags(r.Context(), r.PathValue("id"), tags); err != nil {
+	if err := s.hs.SetNodeTags(r.Context(), r.PathValue("id"), r.FormValue("revision"), tags); err != nil {
 		return err
 	}
 
@@ -207,7 +207,7 @@ func (s *server) setNodeRoutes(w http.ResponseWriter, r *http.Request) error {
 		routes = append(routes, hs.ExitRoutes...)
 	}
 
-	if err := s.hs.SetNodeRoutes(r.Context(), r.PathValue("id"), routes); err != nil {
+	if err := s.hs.SetNodeRoutes(r.Context(), r.PathValue("id"), r.FormValue("revision"), routes); err != nil {
 		return err
 	}
 

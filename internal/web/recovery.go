@@ -38,10 +38,19 @@ func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), 
 			return err
 		}
 
-		return render(w, r, page.Recovery(title, data, failure.Error()))
+		return render(w, r, page.Recovery(title, data, version(data), failure.Error()))
 	}
 
 	fix := func(w http.ResponseWriter, r *http.Request) error {
+		data, err := fetch(r.Context())
+		if err != nil {
+			return err
+		}
+
+		if version(data) != r.FormValue("version") {
+			return errChanged
+		}
+
 		if err := save(r.Context(), r.FormValue("data")); err != nil {
 			return err
 		}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/mail"
 
+	"github.com/juanfont/headscale/hscontrol/types"
 	"gorm.io/gorm"
 )
 
@@ -74,5 +75,5 @@ func (s *Store) DeleteAccount(ctx context.Context, userID string) error {
 
 func isEmail(s string) bool {
 	a, err := mail.ParseAddress(s)
-	return err == nil && a.Address == s
+	return err == nil && a.Address == s && types.ValidateUsername(s) == nil
 }

@@ -97,8 +97,8 @@ func main() {
 		"/ui/nodes":  page.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags, serverURL),
 		"/ui/keys":   page.Keys(keys, nil, users, tags, true),
 		"/ui/users":  page.Users(users, map[string]int{"1": 1, "2": 2, "3": 1}),
-		"/ui/policy": page.Policy(policy),
-		"/ui/config": page.Config(config, serverURL),
+		"/ui/policy": page.Policy(policy, ""),
+		"/ui/config": page.Config(config, "", serverURL),
 	}
 
 	for _, n := range nodes {

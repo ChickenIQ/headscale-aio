@@ -31,10 +31,10 @@ func statusCode(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, errNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, store.ErrNameTaken), errors.Is(err, store.ErrLastAdmin):
-		return http.StatusConflict
 	case errors.Is(err, errInvalid), errors.Is(err, store.ErrNotEmail):
 		return http.StatusBadRequest
+	case errors.Is(err, store.ErrNameTaken), errors.Is(err, store.ErrLastAdmin), errors.Is(err, errChanged):
+		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError
 	}
