@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/store"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -417,17 +417,17 @@ templ statusDot(s string) {
 	</span>
 }
 
-templ userSelect(users []store.Account, selected string) {
+templ userSelect(users []backend.Account, selected string) {
 	<div class="field">
 		<label for="user">User</label>
 		@combobox("user", "user", "Search users", false, userChoices(users), []string{selected})
 	</div>
 }
 
-templ roleSelect(selected store.Role) {
+templ roleSelect(selected backend.Role) {
 	<select id="role" name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
-		for _, r := range []store.Role{store.Admin, store.Manager, store.Member, store.Viewer} {
-			if store.FromContext(ctx).CanManageRole(r) {
+		for _, r := range []backend.Role{backend.Admin, backend.Manager, backend.Member, backend.Viewer} {
+			if backend.FromContext(ctx).CanManageRole(r) {
 				<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
 			}
 		}

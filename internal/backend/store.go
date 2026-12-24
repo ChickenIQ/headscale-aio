@@ -1,23 +1,18 @@
-package store
+package backend
 
 import (
 	"errors"
 
-	"github.com/chickeniq/headscale-aio/internal/backend"
 	"gorm.io/gorm"
 )
 
-func New(db *gorm.DB, h *backend.Backend) (*Store, error) {
-	return &Store{db: db, hs: h}, db.AutoMigrate(&Account{})
-}
-
-func (s *Store) FetchAccounts() ([]Account, error) {
+func (b *Backend) FetchAccounts() ([]Account, error) {
 	var accounts []Account
-	return accounts, s.db.Find(&accounts).Error
+	return accounts, b.db.Find(&accounts).Error
 }
 
-func (s *Store) FetchAccount(userID string) (Account, bool) {
-	return find(s.db, "user_id = ?", userID)
+func (b *Backend) FetchAccount(userID string) (Account, bool) {
+	return find(b.db, "user_id = ?", userID)
 }
 
 func find(db *gorm.DB, conds ...any) (Account, bool) {

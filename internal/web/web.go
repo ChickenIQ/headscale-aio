@@ -16,7 +16,6 @@ import (
 	"github.com/alexedwards/scs/v2"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
-	"github.com/chickeniq/headscale-aio/internal/store"
 	"gorm.io/gorm"
 )
 
@@ -43,16 +42,16 @@ func New(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (
 		http.Redirect(w, r, "/ui/ssh-check/"+url.PathEscape(r.PathValue("id")), http.StatusFound)
 	})
 
-	public := func(p string, fn handler) { mux.Handle(p, limit(s.wrap(store.None, fn))) }
-	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Viewer, fn)) }
-	member := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Member, fn)) }
-	manager := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Manager, fn)) }
-	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Admin, fn)) }
+	public := func(p string, fn handler) { mux.Handle(p, limit(s.wrap(backend.None, fn))) }
+	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(backend.Viewer, fn)) }
+	member := func(p string, fn handler) { mux.Handle(p, s.wrap(backend.Member, fn)) }
+	manager := func(p string, fn handler) { mux.Handle(p, s.wrap(backend.Manager, fn)) }
+	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(backend.Admin, fn)) }
 
 	public("POST /ui/login", s.login)
 	public("GET /ui/login", s.loginPage)
 
-	if !s.ac.HasAdmin() {
+	if !s.hs.HasAdmin() {
 		s.setupToken = rand.Text()
 		public("POST /ui/setup", s.setup)
 		public("GET /ui/setup", s.setupPage)
@@ -112,11 +111,6 @@ func New(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (
 }
 
 func newServer(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (*server, error) {
-	ac, err := store.New(db, h)
-	if err != nil {
-		return nil, err
-	}
-
 	sessions, err := gormstore.New(db)
 	if err != nil {
 		return nil, err
@@ -130,7 +124,7 @@ func newServer(ctx context.Context, h *backend.Backend, db *gorm.DB, restart fun
 	sm.Cookie.Path = "/ui"
 	sm.Store = sessions
 
-	return &server{sm: sm, ac: ac, hs: h, restart: restart}, nil
+	return &server{sm: sm, hs: h, restart: restart}, nil
 }
 
 func Serve(ctx context.Context, addr string, h http.Handler) error {
@@ -145,12 +139,12 @@ func Serve(ctx context.Context, addr string, h http.Handler) error {
 	return nil
 }
 
-func (s *server) fetchAccounts(r *http.Request) ([]store.Account, error) {
+func (s *server) fetchAccounts(r *http.Request) ([]backend.Account, error) {
 	if !currentAccount(r).IsAdmin() {
 		return nil, nil
 	}
 
-	return s.ac.FetchAccounts()
+	return s.hs.FetchAccounts()
 }
 
 func selectedUserID(r *http.Request) string {

@@ -7,30 +7,30 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
-	"github.com/chickeniq/headscale-aio/internal/store"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
-func (s *server) wrap(minRole store.Role, handle handler) http.Handler {
+func (s *server) wrap(minRole backend.Role, handle handler) http.Handler {
 	h := func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		defer cancel()
 
 		r = r.WithContext(ctx)
-		acc, ok := s.ac.FromHash(s.sm.GetString(r.Context(), "hash"))
-		if minRole != store.None && !ok {
+		acc, ok := s.hs.FromHash(s.sm.GetString(r.Context(), "hash"))
+		if minRole != backend.None && !ok {
 			http.Redirect(w, r, "/ui/login", http.StatusSeeOther)
 			return
 		}
 
-		if err := s.ac.UpdateLastSeen(acc); err != nil {
+		if err := s.hs.UpdateLastSeen(acc); err != nil {
 			handleError(w, r, err)
 			return
 		}
 
-		r = r.WithContext(store.WithAccount(r.Context(), acc))
-		if minRole != store.None && !acc.Role.AtLeast(minRole) {
+		r = r.WithContext(backend.WithAccount(r.Context(), acc))
+		if minRole != backend.None && !acc.Role.AtLeast(minRole) {
 			handleError(w, r, errDenied)
 			return
 		}
@@ -85,7 +85,7 @@ func (s *server) canApprove(r *http.Request, n *api.Node) bool {
 		return true
 	}
 
-	if a.Role != store.Manager {
+	if a.Role != backend.Manager {
 		return false
 	}
 
@@ -94,8 +94,8 @@ func (s *server) canApprove(r *http.Request, n *api.Node) bool {
 		return false
 	}
 
-	owner, ok := s.ac.FetchAccount(user.Id)
-	return ok && owner.Role != store.Admin
+	owner, ok := s.hs.FetchAccount(user.Id)
+	return ok && owner.Role != backend.Admin
 }
 
 func (s *server) requireKeyViewer(next handler) handler {
@@ -132,7 +132,7 @@ func (s *server) requireKeyManager(next handler) handler {
 
 func (s *server) requireUserManager(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
-		u, ok := s.ac.FetchAccount(r.PathValue("id"))
+		u, ok := s.hs.FetchAccount(r.PathValue("id"))
 		if !ok {
 			return errNotFound
 		}
@@ -209,7 +209,7 @@ func (s *server) loginPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) error {
-	a, ok := s.ac.Login(strings.TrimSpace(r.FormValue("token")))
+	a, ok := s.hs.Login(strings.TrimSpace(r.FormValue("token")))
 	if !ok {
 		return errToken
 	}
@@ -238,6 +238,6 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
 	return redirect(w, r, "/ui/login")
 }
 
-func currentAccount(r *http.Request) store.Account {
-	return store.FromContext(r.Context())
+func currentAccount(r *http.Request) backend.Account {
+	return backend.FromContext(r.Context())
 }

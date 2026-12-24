@@ -7,7 +7,6 @@ import (
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/chickeniq/headscale-aio/internal/backend"
-	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
 const internalDescription = "__internal__"
@@ -24,7 +23,6 @@ type handler func(http.ResponseWriter, *http.Request) error
 
 type server struct {
 	sm      *scs.SessionManager
-	ac      *store.Store
 	hs      *backend.Backend
 	restart func()
 

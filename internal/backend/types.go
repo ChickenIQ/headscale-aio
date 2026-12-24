@@ -1,10 +1,14 @@
-package store
+package backend
 
 import (
 	"errors"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	apiv2 "github.com/juanfont/headscale/gen/client/v2"
+	"github.com/juanfont/headscale/hscontrol"
+	"github.com/juanfont/headscale/hscontrol/types"
+
 	"gorm.io/gorm"
 )
 
@@ -15,9 +19,14 @@ var (
 	errUnknownRole = errors.New("unknown role")
 )
 
-type Store struct {
-	db *gorm.DB
-	hs *backend.Backend
+type Backend struct {
+	V2     *apiv2.ClientWithResponses
+	Client *api.ClientWithResponses
+	app    *hscontrol.Headscale
+	db     *gorm.DB
+
+	Config     *types.Config
+	ConfigPath string
 }
 
 type Account struct {

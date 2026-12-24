@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
-	"github.com/chickeniq/headscale-aio/internal/store"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -16,7 +16,7 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if s.hs.Config.Node.DeviceApproval && !currentAccount(r).Role.AtLeast(store.Manager) {
+	if s.hs.Config.Node.DeviceApproval && !currentAccount(r).Role.AtLeast(backend.Manager) {
 		return errDenied
 	}
 

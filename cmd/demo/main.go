@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
-	"github.com/chickeniq/headscale-aio/internal/store"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/oapi-codegen/nullable"
@@ -56,11 +56,11 @@ var (
 func main() {
 	flag.Parse()
 
-	admin := store.Account{UserID: "1", Name: "admin@example.com", Role: store.Admin, LastSeen: now}
-	users := []store.Account{
+	admin := backend.Account{UserID: "1", Name: "admin@example.com", Role: backend.Admin, LastSeen: now}
+	users := []backend.Account{
 		admin,
-		{UserID: "2", Name: "john@example.com", Role: store.Member, LastSeen: now.Add(-3 * time.Hour)},
-		{UserID: "3", Name: "jane@example.com", Role: store.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)},
+		{UserID: "2", Name: "john@example.com", Role: backend.Member, LastSeen: now.Add(-3 * time.Hour)},
+		{UserID: "3", Name: "jane@example.com", Role: backend.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)},
 	}
 
 	nodes := []api.Node{
@@ -113,7 +113,7 @@ func main() {
 		pages["/ui/users/"+u.UserID] = page.User(u, nil)
 	}
 
-	site, err := page.Demo(store.WithAccount(context.Background(), admin), pages)
+	site, err := page.Demo(backend.WithAccount(context.Background(), admin), pages)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func key(id int, prefix string, owner nullable.Nullable[api.Owner], state api.Au
 	}
 }
 
-func user(a store.Account) nullable.Nullable[api.Owner] {
+func user(a backend.Account) nullable.Nullable[api.Owner] {
 	u := api.OwnerUser{Id: a.UserID, Name: a.Name}
 	return nullable.NewNullableWithValue(api.Owner{Tags: []string{}, User: nullable.NewNullableWithValue(u)})
 }

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/store"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -48,9 +48,9 @@ templ Setup() {
 	}
 }
 
-templ Register(req *api.AuthRequest, users []store.Account, deviceApproval bool) {
+templ Register(req *api.AuthRequest, users []backend.Account, deviceApproval bool) {
 	@layout("Add Device", "/ui/nodes") {
-		{{ a := store.FromContext(ctx) }}
+		{{ a := backend.FromContext(ctx) }}
 		@centered() {
 			@formCard("Add "+req.Hostname+"?", joinText(deviceApproval), templ.Attributes{"data-toast": "Device added", "hx-status:404": gone}) {
 				if a.IsAdmin() {
@@ -89,7 +89,7 @@ templ SSHCheck(req *api.AuthRequest) {
 templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, serverURL string) {
 	@layout("Nodes", "/ui/nodes") {
 		@heading("Nodes", "") {
-			if store.FromContext(ctx).Role.AtLeast(store.Member) {
+			if backend.FromContext(ctx).Role.AtLeast(backend.Member) {
 				<button type="button" class="btn" commandfor="add-node" command="show-modal">Add Node</button>
 				<dialog id="add-node" class="dialog overscroll-contain" closedby="any">
 					<div>
@@ -184,14 +184,14 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 
 templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve bool) {
 	@layout(n.Name, "/ui/nodes") {
-		{{ a := store.FromContext(ctx) }}
+		{{ a := backend.FromContext(ctx) }}
 		{{ manage := a.CanManage(n.Owner) }}
 		{{ exit := hasExit(n.EnabledRoutes) }}
 		{{ routes := subnets(n.EnabledRoutes) }}
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/ui/nodes", "Nodes")
 		@heading(n.Name, n.Fqdn) {
-			if a.Role.AtLeast(store.Member) && (!deviceApproval || a.Role.AtLeast(store.Manager)) && d.SshEnabled != nil && *d.SshEnabled {
+			if a.Role.AtLeast(backend.Member) && (!deviceApproval || a.Role.AtLeast(backend.Manager)) && d.SshEnabled != nil && *d.SshEnabled {
 				<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="show-modal">SSH</button>
 				<dialog id="ssh" class="dialog overscroll-contain" closedby="any">
 					<form action={ templ.SafeURL("/ui/nodes/" + n.Id + "/ssh") } target="_blank" hx-boost="false">
@@ -443,11 +443,11 @@ templ approvalRow(n *api.Node, approve bool) {
 	}
 }
 
-templ Keys(keys []api.AuthKey, nodes map[string]int, users []store.Account, tags []api.Tag, deviceApproval bool) {
+templ Keys(keys []api.AuthKey, nodes map[string]int, users []backend.Account, tags []api.Tag, deviceApproval bool) {
 	@layout("Keys", "/ui/keys") {
-		{{ a := store.FromContext(ctx) }}
+		{{ a := backend.FromContext(ctx) }}
 		@heading("Keys", "") {
-			if a.Role.AtLeast(store.Member) {
+			if a.Role.AtLeast(backend.Member) {
 				@dialog("Create Key", "primary", "Create a Key", "/ui/keys", secretModal) {
 					@field("Description", "text", "description", "")
 					if a.IsAdmin() {
@@ -466,14 +466,14 @@ templ Keys(keys []api.AuthKey, nodes map[string]int, users []store.Account, tags
 					<div class="grid gap-2">
 						@toggle("reusable", "Reusable", "Can be used more than once.")
 						@toggle("ephemeral", "Ephemeral", "Devices are removed when they go offline.")
-						if deviceApproval && a.Role.AtLeast(store.Manager) {
+						if deviceApproval && a.Role.AtLeast(backend.Manager) {
 							@toggle("preapproved", "Pre-approved", "Devices join without waiting for approval.")
 						}
 					</div>
 				}
 			}
 		}
-		if len(keys) == 0 && a.Role.AtLeast(store.Member) {
+		if len(keys) == 0 && a.Role.AtLeast(backend.Member) {
 			@empty("No Keys Yet", "Create a key to add devices without logging in on them.")
 		} else if len(keys) == 0 {
 			@empty("No Keys Yet", "Keys for your account show up here.")
@@ -573,7 +573,7 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 					}
 				}
 			}
-			if store.FromContext(ctx).CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
+			if backend.FromContext(ctx).CanManage(k.Owner) && k.State == api.AuthKeyStateValid {
 				@danger("Revoke Key", "It can’t be used to join anymore. This cannot be undone.", "Revoke", "Revoke "+title+"?", "/ui/keys/"+k.Id+"/revoke", "Key revoked") {
 					Nodes that already joined with it are not affected.
 				}
@@ -591,16 +591,16 @@ templ keyBadges(k api.AuthKey) {
 	}
 }
 
-templ Users(users []store.Account, nodes map[string]int) {
+templ Users(users []backend.Account, nodes map[string]int) {
 	@layout("Users", "/ui/users") {
-		{{ a := store.FromContext(ctx) }}
+		{{ a := backend.FromContext(ctx) }}
 		@heading("Users", "") {
-			if a.Role.AtLeast(store.Manager) {
+			if a.Role.AtLeast(backend.Manager) {
 				@dialog("Add User", "primary", "Add a User", "/ui/users", secretModal) {
 					@field("Email", "email", "name", "user@example.com")
 					<div class="field">
 						<label for="role">Role</label>
-						@roleSelect(store.Member)
+						@roleSelect(backend.Member)
 					</div>
 				}
 			}
@@ -626,9 +626,9 @@ templ Users(users []store.Account, nodes map[string]int) {
 	}
 }
 
-templ User(u store.Account, apiKeys []api.APIKey) {
+templ User(u backend.Account, apiKeys []api.APIKey) {
 	@layout(u.Name, "/ui/users") {
-		{{ manage := store.FromContext(ctx).CanManageRole(u.Role) }}
+		{{ manage := backend.FromContext(ctx).CanManageRole(u.Role) }}
 		@back("/ui/users", "Users")
 		@heading(u.Name, "")
 		<div class="grid gap-4">
@@ -649,7 +649,7 @@ templ User(u store.Account, apiKeys []api.APIKey) {
 					}
 				}
 			}
-			if u.Role == store.Admin {
+			if u.Role == backend.Admin {
 				@rows("") {
 					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
 						@dialog("Create API Key", "outline", "Create an API Key", "/ui/users/"+u.UserID+"/api-keys", secretModal) {

@@ -1,4 +1,4 @@
-package store
+package backend
 
 import (
 	"context"
@@ -8,26 +8,26 @@ import (
 	"time"
 )
 
-func (s *Store) Login(token string) (Account, bool) {
-	return s.FromHash(hash(token))
+func (b *Backend) Login(token string) (Account, bool) {
+	return b.FromHash(hash(token))
 }
 
-func (s *Store) FromHash(hash string) (Account, bool) {
-	return find(s.db, "hash = ?", hash)
+func (b *Backend) FromHash(hash string) (Account, bool) {
+	return find(b.db, "hash = ?", hash)
 }
 
-func (s *Store) UpdateLastSeen(a Account) error {
+func (b *Backend) UpdateLastSeen(a Account) error {
 	if a.UserID == "" || time.Since(a.LastSeen) < time.Minute {
 		return nil
 	}
 
-	return update(s.db, a.UserID, "last_seen", time.Now())
+	return update(b.db, a.UserID, "last_seen", time.Now())
 }
 
-func (s *Store) NewToken(userID string) (string, string, error) {
+func (b *Backend) NewToken(userID string) (string, string, error) {
 	token := newToken()
 	h := hash(token)
-	return token, h, update(s.db, userID, "hash", h)
+	return token, h, update(b.db, userID, "hash", h)
 }
 
 func newToken() string {

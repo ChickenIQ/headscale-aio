@@ -7,22 +7,13 @@ import (
 	"os"
 
 	"github.com/juanfont/headscale/client"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"gorm.io/gorm"
 )
 
-type Backend struct {
-	V2         *apiv2.ClientWithResponses
-	Client     *api.ClientWithResponses
-	app        *hscontrol.Headscale
-	Config     *types.Config
-	ConfigPath string
-}
-
-func New(ctx context.Context, cfgPath string) (*Backend, error) {
+func New(ctx context.Context, cfgPath string, db *gorm.DB) (*Backend, error) {
 	cfg, err := config.Load(cfgPath, true, os.Environ())
 	if err != nil {
 		return nil, err
@@ -48,7 +39,12 @@ func New(ctx context.Context, cfgPath string) (*Backend, error) {
 		return nil, err
 	}
 
-	return &Backend{app: app, Config: cfg.Config, ConfigPath: cfg.File, Client: c, V2: v2}, nil
+	b := &Backend{app: app, Config: cfg.Config, ConfigPath: cfg.File, Client: c, V2: v2, db: db}
+	return b, db.AutoMigrate(&Account{})
+}
+
+func Offline(cfgPath string, db *gorm.DB) (*Backend, error) {
+	return &Backend{ConfigPath: cfgPath, db: db}, db.AutoMigrate(&Account{})
 }
 
 func (b *Backend) Serve(ctx context.Context) error {

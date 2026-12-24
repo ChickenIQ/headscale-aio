@@ -91,7 +91,7 @@ func serve(ctx context.Context, cfgPath string, db *gorm.DB, ui *atomic.Pointer[
 	ctx, restart := context.WithCancel(ctx)
 	defer restart()
 
-	hc, err := backend.New(ctx, cfgPath)
+	hc, err := backend.New(ctx, cfgPath, db)
 	if err != nil {
 		return err
 	}

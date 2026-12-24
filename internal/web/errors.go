@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/store"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -31,9 +31,9 @@ func statusCode(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, errNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, errInvalid), errors.Is(err, store.ErrNotEmail):
+	case errors.Is(err, errInvalid), errors.Is(err, backend.ErrNotEmail):
 		return http.StatusBadRequest
-	case errors.Is(err, store.ErrNameTaken), errors.Is(err, store.ErrLastAdmin), errors.Is(err, errChanged):
+	case errors.Is(err, backend.ErrNameTaken), errors.Is(err, backend.ErrLastAdmin), errors.Is(err, errChanged):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError

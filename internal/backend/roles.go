@@ -1,16 +1,16 @@
-package store
+package backend
 
 import (
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"gorm.io/gorm"
 )
 
-func (s *Store) SetRole(userID string, role Role) error {
+func (b *Backend) SetRole(userID string, role Role) error {
 	if !role.IsValid() {
 		return errUnknownRole
 	}
 
-	return s.db.Transaction(func(tx *gorm.DB) error {
+	return b.db.Transaction(func(tx *gorm.DB) error {
 		if role != Admin && isLastAdmin(tx, userID) {
 			return ErrLastAdmin
 		}
@@ -19,14 +19,9 @@ func (s *Store) SetRole(userID string, role Role) error {
 	})
 }
 
-func (s *Store) HasAdmin() bool {
-	_, ok := find(s.db, "role = ?", Admin)
+func (b *Backend) HasAdmin() bool {
+	_, ok := find(b.db, "role = ?", Admin)
 	return ok
-}
-
-func isLastAdmin(db *gorm.DB, userID string) bool {
-	_, other := find(db, "role = ? AND user_id <> ?", Admin, userID)
-	return !other
 }
 
 func (a Account) CanManage(owner api.UserOrTags) bool {
@@ -63,4 +58,9 @@ func (r Role) rank() int {
 	}
 
 	return 0
+}
+
+func isLastAdmin(db *gorm.DB, userID string) bool {
+	_, other := find(db, "role = ? AND user_id <> ?", Admin, userID)
+	return !other
 }

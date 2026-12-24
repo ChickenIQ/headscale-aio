@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
-	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
 func (s *server) setupPage(w http.ResponseWriter, r *http.Request) error {
@@ -22,7 +22,7 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
 	s.setupMu.Lock()
 	defer s.setupMu.Unlock()
 
-	if s.ac.HasAdmin() {
+	if s.hs.HasAdmin() {
 		return errNotFound
 	}
 
@@ -30,7 +30,7 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	a, token, err := s.ac.CreateAccount(r.Context(), strings.TrimSpace(r.FormValue("name")), store.Admin)
+	a, token, err := s.hs.CreateAccount(r.Context(), strings.TrimSpace(r.FormValue("name")), backend.Admin)
 	if err != nil {
 		return err
 	}

@@ -6,18 +6,21 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
-	"github.com/chickeniq/headscale-aio/internal/store"
 	"gorm.io/gorm"
 )
 
 func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), failure error) (*http.ServeMux, error) {
-	h := &backend.Backend{ConfigPath: cfgPath}
+	h, err := backend.Offline(cfgPath, db)
+	if err != nil {
+		return nil, err
+	}
+
 	s, err := newServer(ctx, h, db, restart)
 	if err != nil {
 		return nil, err
 	}
 
-	if !s.ac.HasAdmin() {
+	if !s.hs.HasAdmin() {
 		return nil, failure
 	}
 
@@ -64,12 +67,12 @@ func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), 
 
 	mux.Handle("GET /", http.RedirectHandler("/ui/recovery", http.StatusFound))
 
-	mux.Handle("POST /ui/login", s.wrap(store.None, s.login))
-	mux.Handle("GET /ui/login", s.wrap(store.None, s.loginPage))
-	mux.Handle("POST /ui/logout", s.wrap(store.Viewer, s.logout))
+	mux.Handle("POST /ui/login", s.wrap(backend.None, s.login))
+	mux.Handle("GET /ui/login", s.wrap(backend.None, s.loginPage))
+	mux.Handle("POST /ui/logout", s.wrap(backend.Viewer, s.logout))
 
-	mux.Handle("GET /ui/recovery", s.wrap(store.Viewer, recoveryPage))
-	mux.Handle("POST /ui/recovery", s.wrap(store.Admin, fix))
+	mux.Handle("GET /ui/recovery", s.wrap(backend.Viewer, recoveryPage))
+	mux.Handle("POST /ui/recovery", s.wrap(backend.Admin, fix))
 
 	return mux, nil
 }
