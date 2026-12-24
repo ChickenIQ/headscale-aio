@@ -14,13 +14,13 @@ import (
 
 	"github.com/alexedwards/scs/gormstore"
 	"github.com/alexedwards/scs/v2"
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	"github.com/chickeniq/headscale-aio/internal/store"
 	"gorm.io/gorm"
 )
 
-func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*http.ServeMux, error) {
+func New(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (*http.ServeMux, error) {
 	s, err := newServer(ctx, h, db, restart)
 	if err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	return mux, nil
 }
 
-func newServer(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*server, error) {
+func newServer(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (*server, error) {
 	ac, err := store.New(db, h)
 	if err != nil {
 		return nil, err

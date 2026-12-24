@@ -1,4 +1,4 @@
-package hs
+package backend
 
 import (
 	"cmp"
@@ -11,8 +11,8 @@ import (
 	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
 )
 
-func (h *Headscale) FetchPolicy(ctx context.Context) (string, string, error) {
-	res, err := h.Client.GetPolicyWithResponse(ctx)
+func (b *Backend) FetchPolicy(ctx context.Context) (string, string, error) {
+	res, err := b.Client.GetPolicyWithResponse(ctx)
 	p, err := value(res, err)
 	if err != nil {
 		return "", "", err
@@ -21,12 +21,12 @@ func (h *Headscale) FetchPolicy(ctx context.Context) (string, string, error) {
 	return cmp.Or(p.Policy, "{}"), res.Headers200.ETag, nil
 }
 
-func (h *Headscale) SavePolicy(ctx context.Context, policy, etag string) error {
-	return check(h.Client.SetPolicyWithResponse(ctx, &api.SetPolicyParams{IfMatch: orNil(etag)}, api.SetPolicyBody{Policy: format(policy)}))
+func (b *Backend) SavePolicy(ctx context.Context, policy, etag string) error {
+	return check(b.Client.SetPolicyWithResponse(ctx, &api.SetPolicyParams{IfMatch: orNil(etag)}, api.SetPolicyBody{Policy: format(policy)}))
 }
 
-func (h *Headscale) FetchOfflinePolicy(ctx context.Context) (string, error) {
-	db, err := h.openOffline(ctx, false)
+func (b *Backend) FetchOfflinePolicy(ctx context.Context) (string, error) {
+	db, err := b.openOffline(ctx, false)
 	if err != nil {
 		return "", err
 	}
@@ -36,8 +36,8 @@ func (h *Headscale) FetchOfflinePolicy(ctx context.Context) (string, error) {
 	return p.Data, err
 }
 
-func (h *Headscale) OfflinePolicyRefused(ctx context.Context) bool {
-	db, err := h.openOffline(ctx, false)
+func (b *Backend) OfflinePolicyRefused(ctx context.Context) bool {
+	db, err := b.openOffline(ctx, false)
 	if err != nil {
 		return false
 	}
@@ -55,8 +55,8 @@ func (h *Headscale) OfflinePolicyRefused(ctx context.Context) bool {
 	return refused && !testsOnly
 }
 
-func (h *Headscale) SaveOfflinePolicy(ctx context.Context, policy string) error {
-	db, err := h.openOffline(ctx, true)
+func (b *Backend) SaveOfflinePolicy(ctx context.Context, policy string) error {
+	db, err := b.openOffline(ctx, true)
 	if err != nil {
 		return err
 	}
@@ -66,6 +66,6 @@ func (h *Headscale) SaveOfflinePolicy(ctx context.Context, policy string) error 
 	return err
 }
 
-func (h *Headscale) openOffline(ctx context.Context, write bool) (*offline.DB, error) {
-	return offline.Open(ctx, h.ConfigPath, append(os.Environ(), "HEADSCALE_POLICY_MODE=database"), write)
+func (b *Backend) openOffline(ctx context.Context, write bool) (*offline.DB, error) {
+	return offline.Open(ctx, b.ConfigPath, append(os.Environ(), "HEADSCALE_POLICY_MODE=database"), write)
 }

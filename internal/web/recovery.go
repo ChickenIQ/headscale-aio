@@ -4,14 +4,14 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	"github.com/chickeniq/headscale-aio/internal/store"
 	"gorm.io/gorm"
 )
 
 func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), failure error) (*http.ServeMux, error) {
-	h := &hs.Headscale{ConfigPath: cfgPath}
+	h := &backend.Backend{ConfigPath: cfgPath}
 	s, err := newServer(ctx, h, db, restart)
 	if err != nil {
 		return nil, err

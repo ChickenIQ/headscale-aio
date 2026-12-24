@@ -1,4 +1,4 @@
-package hs
+package backend
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 )
 
-type Headscale struct {
+type Backend struct {
 	V2         *apiv2.ClientWithResponses
 	Client     *api.ClientWithResponses
 	app        *hscontrol.Headscale
@@ -22,7 +22,7 @@ type Headscale struct {
 	ConfigPath string
 }
 
-func New(ctx context.Context, cfgPath string) (*Headscale, error) {
+func New(ctx context.Context, cfgPath string) (*Backend, error) {
 	cfg, err := config.Load(cfgPath, true, os.Environ())
 	if err != nil {
 		return nil, err
@@ -48,13 +48,13 @@ func New(ctx context.Context, cfgPath string) (*Headscale, error) {
 		return nil, err
 	}
 
-	return &Headscale{app: app, Config: cfg.Config, ConfigPath: cfg.File, Client: c, V2: v2}, nil
+	return &Backend{app: app, Config: cfg.Config, ConfigPath: cfg.File, Client: c, V2: v2}, nil
 }
 
-func (h *Headscale) Serve(ctx context.Context) error {
-	return h.app.Serve(ctx)
+func (b *Backend) Serve(ctx context.Context) error {
+	return b.app.Serve(ctx)
 }
 
-func (h *Headscale) HTTPHandler() http.Handler {
-	return h.app.HTTPHandler()
+func (b *Backend) HTTPHandler() http.Handler {
+	return b.app.HTTPHandler()
 }

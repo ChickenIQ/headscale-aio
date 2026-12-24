@@ -1,4 +1,4 @@
-package hs
+package backend
 
 import (
 	"errors"

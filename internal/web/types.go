@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	"github.com/alexedwards/scs/v2"
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
@@ -25,7 +25,7 @@ type handler func(http.ResponseWriter, *http.Request) error
 type server struct {
 	sm      *scs.SessionManager
 	ac      *store.Store
-	hs      *hs.Headscale
+	hs      *backend.Backend
 	restart func()
 
 	setupToken string

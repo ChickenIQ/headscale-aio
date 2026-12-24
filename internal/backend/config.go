@@ -1,4 +1,4 @@
-package hs
+package backend
 
 import (
 	"cmp"
@@ -14,37 +14,37 @@ import (
 	"tailscale.com/atomicfile"
 )
 
-func (h *Headscale) FetchConfig() (string, error) {
-	data, err := os.ReadFile(h.ConfigPath)
+func (b *Backend) FetchConfig() (string, error) {
+	data, err := os.ReadFile(b.ConfigPath)
 	return string(data), err
 }
 
-func (h *Headscale) SaveConfig(data string) error {
+func (b *Backend) SaveConfig(data string) error {
 	data = format(data)
-	if err := h.checkConfig([]byte(data)); err != nil {
+	if err := b.checkConfig([]byte(data)); err != nil {
 		return err
 	}
 
-	return atomicfile.WriteFile(h.ConfigPath, []byte(data), 0o600)
+	return atomicfile.WriteFile(b.ConfigPath, []byte(data), 0o600)
 }
 
-func (h *Headscale) CheckConfig() error {
-	data, err := h.FetchConfig()
+func (b *Backend) CheckConfig() error {
+	data, err := b.FetchConfig()
 	if err != nil {
 		return err
 	}
 
-	return h.checkConfig([]byte(data))
+	return b.checkConfig([]byte(data))
 }
 
-func (h *Headscale) checkConfig(b []byte) error {
-	name := filepath.Base(h.ConfigPath)
-	loaded, err := config.CheckConfigData(name, filepath.Ext(name), b, os.Environ())
+func (b *Backend) checkConfig(data []byte) error {
+	name := filepath.Base(b.ConfigPath)
+	loaded, err := config.CheckConfigData(name, filepath.Ext(name), data, os.Environ())
 	if err != nil {
 		return err
 	}
 
-	loaded.Config.ConfigDir = filepath.Dir(h.ConfigPath)
+	loaded.Config.ConfigDir = filepath.Dir(b.ConfigPath)
 	overrideConfig(loaded.Config)
 
 	var report strings.Builder
@@ -55,8 +55,8 @@ func (h *Headscale) checkConfig(b []byte) error {
 	return nil
 }
 
-func (h *Headscale) SetServerURL(u string) error {
-	data, err := h.FetchConfig()
+func (b *Backend) SetServerURL(u string) error {
+	data, err := b.FetchConfig()
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func (h *Headscale) SetServerURL(u string) error {
 		return err
 	}
 
-	return h.SaveConfig(string(v.Pack()))
+	return b.SaveConfig(string(v.Pack()))
 }
 
 func overrideConfig(c *types.Config) {

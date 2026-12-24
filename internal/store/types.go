@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"gorm.io/gorm"
 )
 
@@ -17,7 +17,7 @@ var (
 
 type Store struct {
 	db *gorm.DB
-	hs *hs.Headscale
+	hs *backend.Backend
 }
 
 type Account struct {

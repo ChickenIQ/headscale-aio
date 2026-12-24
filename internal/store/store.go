@@ -3,11 +3,11 @@ package store
 import (
 	"errors"
 
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"gorm.io/gorm"
 )
 
-func New(db *gorm.DB, h *hs.Headscale) (*Store, error) {
+func New(db *gorm.DB, h *backend.Backend) (*Store, error) {
 	return &Store{db: db, hs: h}, db.AutoMigrate(&Account{})
 }
 

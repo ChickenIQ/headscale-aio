@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/web"
 	"github.com/glebarez/sqlite"
 	"github.com/juanfont/headscale/hscontrol/db/sqliteconfig"
@@ -91,7 +91,7 @@ func serve(ctx context.Context, cfgPath string, db *gorm.DB, ui *atomic.Pointer[
 	ctx, restart := context.WithCancel(ctx)
 	defer restart()
 
-	hc, err := hs.New(ctx, cfgPath)
+	hc, err := backend.New(ctx, cfgPath)
 	if err != nil {
 		return err
 	}
