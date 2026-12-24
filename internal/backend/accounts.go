@@ -3,19 +3,13 @@ package backend
 import (
 	"context"
 	"errors"
-	"net/mail"
 
-	"github.com/juanfont/headscale/hscontrol/types"
 	"gorm.io/gorm"
 )
 
 func (b *Backend) CreateAccount(ctx context.Context, name string, role Role) (Account, string, error) {
 	if !role.IsValid() {
 		return Account{}, "", errUnknownRole
-	}
-
-	if !isEmail(name) {
-		return Account{}, "", ErrNotEmail
 	}
 
 	if _, ok := find(b.db, "lower(name) = lower(?)", name); ok {
@@ -42,10 +36,6 @@ func (b *Backend) CreateAccount(ctx context.Context, name string, role Role) (Ac
 }
 
 func (b *Backend) RenameAccount(ctx context.Context, userID, name string) error {
-	if !isEmail(name) {
-		return ErrNotEmail
-	}
-
 	if _, ok := find(b.db, "lower(name) = lower(?) AND user_id != ?", name, userID); ok {
 		return ErrNameTaken
 	}
@@ -71,9 +61,4 @@ func (b *Backend) DeleteAccount(ctx context.Context, userID string) error {
 
 		return tx.Delete(&Account{UserID: userID}).Error
 	})
-}
-
-func isEmail(s string) bool {
-	a, err := mail.ParseAddress(s)
-	return err == nil && a.Address == s && types.ValidateUsername(s) == nil
 }

@@ -36,7 +36,7 @@ templ Setup() {
 					<label for="token">Setup Token</label>
 					<input id="token" class="input" type="password" name="token" autocomplete="off" spellcheck="false" autofocus/>
 				</div>
-				@field("Email", "email", "name", "admin@example.com")
+				@field("Username", "text", "name", "admin")
 				<div class="field">
 					<label for="server_url">Server URL</label>
 					<input id="server_url" class="input" type="url" name="server_url" placeholder="https://headscale.example.com" spellcheck="false"/>
@@ -597,7 +597,7 @@ templ Users(users []backend.Account, nodes map[string]int) {
 		@heading("Users", "") {
 			if a.Role.AtLeast(backend.Manager) {
 				@dialog("Add User", "primary", "Add a User", "/ui/users", secretModal) {
-					@field("Email", "email", "name", "user@example.com")
+					@field("Username", "text", "name", "alice")
 					<div class="field">
 						<label for="role">Role</label>
 						@roleSelect(backend.Member)
@@ -606,7 +606,7 @@ templ Users(users []backend.Account, nodes map[string]int) {
 			}
 		}
 		@filters("user", len(users), filter{"role", "Role", choices("admin", "manager", "member", "viewer"), false})
-		@table("Email", "Role", "Nodes", "Last Seen") {
+		@table("Username", "Role", "Nodes", "Last Seen") {
 			for _, u := range users {
 				<tr data-role={ string(u.Role) }>
 					<td class="w-1/3 whitespace-normal wrap-break-word" data-sort={ u.Name }>
@@ -634,8 +634,8 @@ templ User(u backend.Account, apiKeys []api.APIKey) {
 		<div class="grid gap-4">
 			if manage {
 				@rows("") {
-					@settingForm("Email", "Also their headscale username, used in the policy.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
-						@settingInput("Email", "email", "name", u.Name, "")
+					@settingForm("Username", "Used in the policy as <username>@.", "/ui/users/"+u.UserID+"/rename", "Save", "User renamed", "") {
+						@settingInput("Username", "text", "name", u.Name, "")
 					}
 					@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/ui/users/"+u.UserID+"/role", "Save", "Role updated", "") {
 						@roleSelect(u.Role)

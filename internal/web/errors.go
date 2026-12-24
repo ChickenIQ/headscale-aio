@@ -31,7 +31,7 @@ func statusCode(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, errNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, errInvalid), errors.Is(err, backend.ErrNotEmail):
+	case errors.Is(err, errInvalid):
 		return http.StatusBadRequest
 	case errors.Is(err, backend.ErrNameTaken), errors.Is(err, backend.ErrLastAdmin), errors.Is(err, errChanged):
 		return http.StatusConflict
