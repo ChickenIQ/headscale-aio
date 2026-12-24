@@ -22,8 +22,8 @@ import (
 )
 
 func main() {
-	cfgPath := flag.String("config", os.Getenv("HS_CONFIG"), "config file")
-	addr := flag.String("addr", cmp.Or(os.Getenv("HS_ADDR"), "127.0.0.1:8080"), "listen address")
+	cfgPath := flag.String("config", os.Getenv("AIO_CONFIG"), "config file")
+	addr := flag.String("addr", cmp.Or(os.Getenv("AIO_ADDR"), "127.0.0.1:8080"), "listen address")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -36,7 +36,7 @@ func main() {
 
 func run(ctx context.Context, cfgPath, addr string) error {
 	if cfgPath == "" {
-		return errors.New("a config file is required: set -config or HS_CONFIG")
+		return errors.New("a config file is required: set -config or AIO_CONFIG")
 	}
 
 	if ext := filepath.Ext(cfgPath); ext != ".hujson" && ext != ".json" {

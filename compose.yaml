@@ -16,8 +16,8 @@ services:
     volumes:
       - headscale:/var/lib/headscale
     environment:
-      # Overrides trusted_proxies in the config
       HEADSCALE_TRUSTED_PROXIES: 127.0.0.1/32
+      AIO_ADDR: 127.0.0.1:8080
 
 volumes:
   headscale:

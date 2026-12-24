@@ -124,6 +124,7 @@ func newServer(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()
 
 	sm := scs.New()
 	sm.Lifetime = 30 * 24 * time.Hour
+	sm.HashTokenInStore = true
 	sm.Cookie.Secure = true
 	sm.Cookie.Path = "/ui"
 	sm.Store = sessions
