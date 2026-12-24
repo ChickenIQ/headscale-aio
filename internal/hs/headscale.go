@@ -2,17 +2,25 @@ package hs
 
 import (
 	"context"
-	"log"
 	"net"
 	"net/http"
 	"os"
 
 	"github.com/juanfont/headscale/client"
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/config"
 	"github.com/juanfont/headscale/hscontrol/types"
 )
+
+type Headscale struct {
+	V2         *apiv2.ClientWithResponses
+	Client     *api.ClientWithResponses
+	app        *hscontrol.Headscale
+	Config     *types.Config
+	ConfigPath string
+}
 
 func New(ctx context.Context, cfgPath string) (*Headscale, error) {
 	cfg, err := config.Load(cfgPath, true, os.Environ())
@@ -20,14 +28,7 @@ func New(ctx context.Context, cfgPath string) (*Headscale, error) {
 		return nil, err
 	}
 
-	cfg.Config.Policy.Mode = types.PolicyModeDB
-	cfg.Config.Addr = "127.0.0.1:0"
-
-	if cfg.Config.ServerURL == "" {
-		log.Printf("server_url not set: using %s until setup sets it", PlaceholderURL)
-		cfg.Config.ServerURL = PlaceholderURL
-	}
-
+	overrideConfig(cfg.Config)
 	app, err := hscontrol.NewHeadscale(ctx, cfg.Config)
 	if err != nil {
 		return nil, err

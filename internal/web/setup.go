@@ -5,41 +5,24 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
-func (s *server) isSetupToken(token string) bool {
-	return subtle.ConstantTimeCompare([]byte(token), []byte(s.setupToken)) == 1 && !s.ac.HasAdmin()
-}
-
-func (s *server) startSetup(w http.ResponseWriter, r *http.Request) error {
-	if err := s.renewSession(r.Context(), "setup", true); err != nil {
-		return err
-	}
-
-	return redirect(w, r, "/ui/setup")
-}
-
 func (s *server) setupPage(w http.ResponseWriter, r *http.Request) error {
-	if !s.setupAllowed(r) {
-		return redirect(w, r, "/ui/")
-	}
-
-	serverURL := s.hs.Config.ServerURL
-	if serverURL == hs.PlaceholderURL {
-		serverURL = ""
-	}
-
-	return render(w, r, page.Setup(serverURL))
+	return render(w, r, page.Setup())
 }
 
 func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
+	given := strings.TrimSpace(r.FormValue("token"))
+	if subtle.ConstantTimeCompare([]byte(given), []byte(s.setupToken)) != 1 {
+		return errToken
+	}
+
 	s.setupMu.Lock()
 	defer s.setupMu.Unlock()
 
-	if !s.setupAllowed(r) {
+	if s.ac.HasAdmin() {
 		return errNotFound
 	}
 
@@ -58,8 +41,4 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) error {
 
 	defer s.restart()
 	return render(w, r, page.Secret(token))
-}
-
-func (s *server) setupAllowed(r *http.Request) bool {
-	return s.sm.GetBool(r.Context(), "setup") && !s.ac.HasAdmin()
 }

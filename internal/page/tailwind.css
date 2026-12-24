@@ -117,6 +117,7 @@ select.select option::checkmark { display: none; }
 	[data-copy]:hover::after { @apply opacity-100; }
 	.dialog { @apply text-start whitespace-normal; }
 	.dialog > * > header > h2 { @apply text-base wrap-anywhere; }
+	#secret > * { @apply transition-none; }
 	@media (max-height: 40rem) {
 		.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
 	}

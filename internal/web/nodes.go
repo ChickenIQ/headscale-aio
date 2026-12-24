@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -204,7 +203,7 @@ func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
 func (s *server) setNodeRoutes(w http.ResponseWriter, r *http.Request) error {
 	routes := r.PostForm["route"]
 	if r.FormValue("exit") == "on" {
-		routes = append(routes, hs.ExitRoutes...)
+		routes = append(routes, "0.0.0.0/0", "::/0")
 	}
 
 	if err := s.hs.SetNodeRoutes(r.Context(), r.PathValue("id"), r.FormValue("revision"), routes); err != nil {

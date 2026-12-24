@@ -201,16 +201,15 @@ func (s *server) requireSSHCheckOwner(next handler) handler {
 }
 
 func (s *server) loginPage(w http.ResponseWriter, r *http.Request) error {
+	if s.setupToken != "" {
+		return redirect(w, r, "/ui/setup")
+	}
+
 	return render(w, r, page.Login())
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) error {
-	token := strings.TrimSpace(r.FormValue("token"))
-	if s.isSetupToken(token) {
-		return s.startSetup(w, r)
-	}
-
-	a, ok := s.ac.Login(token)
+	a, ok := s.ac.Login(strings.TrimSpace(r.FormValue("token")))
 	if !ok {
 		return errToken
 	}

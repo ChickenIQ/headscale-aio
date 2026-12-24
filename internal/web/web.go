@@ -26,10 +26,6 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 		return nil, err
 	}
 
-	if !s.ac.HasAdmin() {
-		log.Printf("no admin yet, log in with setup token %s", s.setupToken)
-	}
-
 	limit := rateLimit(h.Config)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ui/app.css", page.ServeCSS)
@@ -54,9 +50,14 @@ func New(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()) (*ht
 	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(store.Admin, fn)) }
 
 	public("POST /ui/login", s.login)
-	public("POST /ui/setup", s.setup)
 	public("GET /ui/login", s.loginPage)
-	public("GET /ui/setup", s.setupPage)
+
+	if !s.ac.HasAdmin() {
+		s.setupToken = rand.Text()
+		public("POST /ui/setup", s.setup)
+		public("GET /ui/setup", s.setupPage)
+		log.Printf("no admin yet, set up with token %s", s.setupToken)
+	}
 
 	viewer("POST /ui/logout", s.logout)
 
@@ -129,7 +130,7 @@ func newServer(ctx context.Context, h *hs.Headscale, db *gorm.DB, restart func()
 	sm.Cookie.Path = "/ui"
 	sm.Store = sessions
 
-	return &server{sm: sm, ac: ac, hs: h, restart: restart, setupToken: rand.Text()}, nil
+	return &server{sm: sm, ac: ac, hs: h, restart: restart}, nil
 }
 
 func Serve(ctx context.Context, addr string, h http.Handler) error {

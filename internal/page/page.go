@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/store"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -33,9 +32,15 @@ func ServeCSS(w http.ResponseWriter, _ *http.Request) {
 }
 
 var secretModal = templ.Attributes{
-	"hx-swap":   "beforeend ignoreTitle:true",
+	"hx-swap":   "outerSync ignoreTitle:true",
+	"hx-target": "closest dialog",
 	"hx-select": "#secret",
-	"hx-target": "body",
+}
+
+var secretCard = templ.Attributes{
+	"hx-swap":   "outerHTML ignoreTitle:true",
+	"hx-select": "#secret",
+	"hx-target": "this",
 }
 
 var docs = map[string]string{
@@ -118,7 +123,7 @@ func since(t time.Time) string {
 }
 
 func hasExit(routes []string) bool {
-	return slices.Contains(routes, hs.ExitRoutes[0])
+	return slices.Contains(routes, "0.0.0.0/0")
 }
 
 func routesVariant(routes, enabled []string) string {
@@ -130,7 +135,7 @@ func routesVariant(routes, enabled []string) string {
 }
 
 func subnets(routes []string) []string {
-	return slices.DeleteFunc(slices.Clone(routes), func(r string) bool { return slices.Contains(hs.ExitRoutes, r) })
+	return slices.DeleteFunc(slices.Clone(routes), func(r string) bool { return r == "0.0.0.0/0" || r == "::/0" })
 }
 
 var problems = map[string][2]string{

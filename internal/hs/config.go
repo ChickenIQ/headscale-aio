@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/juanfont/headscale/hscontrol/config"
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/tailscale/hujson"
 	"tailscale.com/atomicfile"
 )
@@ -44,6 +45,7 @@ func (h *Headscale) checkConfig(b []byte) error {
 	}
 
 	loaded.Config.ConfigDir = filepath.Dir(h.ConfigPath)
+	overrideConfig(loaded.Config)
 
 	var report strings.Builder
 	if err := config.CheckAll(&report, loaded.Config, loaded.Source(), nil); err != nil {
@@ -70,6 +72,15 @@ func (h *Headscale) SetServerURL(u string) error {
 	}
 
 	return h.SaveConfig(string(v.Pack()))
+}
+
+func overrideConfig(c *types.Config) {
+	if c.ServerURL == "" {
+		c.ServerURL = "http://127.0.0.1"
+	}
+
+	c.Policy.Mode = types.PolicyModeDB
+	c.Addr = "127.0.0.1:0"
 }
 
 func format(data string) string {

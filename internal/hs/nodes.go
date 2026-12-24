@@ -60,7 +60,7 @@ func (h *Headscale) SetNodeExpiry(ctx context.Context, id string, expires bool) 
 		return h.updateNode(ctx, id, api.UpdateNodeBody{Expiry: nullable.NewNullNullable[string]()})
 	}
 
-	expiry := time.Now().Add(cmp.Or(h.Config.Node.Expiry, defaultNodeExpiry)).Format(time.RFC3339)
+	expiry := time.Now().Add(cmp.Or(h.Config.Node.Expiry, 180*24*time.Hour)).Format(time.RFC3339)
 	return h.updateNode(ctx, id, api.UpdateNodeBody{Expiry: nullable.NewNullableWithValue(expiry)})
 }
 

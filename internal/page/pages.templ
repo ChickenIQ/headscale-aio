@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/store"
-	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -28,18 +27,22 @@ templ Login() {
 	}
 }
 
-templ Setup(serverURL string) {
+templ Setup() {
 	@layout("Set Up", "") {
 		@centered() {
 			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
-			@formCard("Set Up headscale-aio", "Create the first admin.", secretModal) {
+			@formCard("Set Up headscale-aio", "Create the first admin.", secretCard) {
+				<div class="field">
+					<label for="token">Setup Token</label>
+					<input id="token" class="input" type="password" name="token" autocomplete="off" spellcheck="false" autofocus/>
+				</div>
 				@field("Email", "email", "name", "admin@example.com")
 				<div class="field">
 					<label for="server_url">Server URL</label>
-					<input id="server_url" class="input" type="url" name="server_url" value={ serverURL } placeholder="https://headscale.example.com" spellcheck="false"/>
+					<input id="server_url" class="input" type="url" name="server_url" placeholder="https://headscale.example.com" spellcheck="false"/>
 				</div>
-				<script>document.getElementById('server_url').value ||= location.origin</script>
-				<button class="btn">Create Admin</button>
+				<script>document.getElementById('server_url').value = location.origin</script>
+				<button class="btn">Setup</button>
 			}
 		}
 	}
@@ -125,7 +128,7 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 									<span class="me-1 text-xs text-muted-foreground">{ os }</span>
 								}
 								if hasExit(n.AdvertisedRoutes) {
-									@badge("Exit Node", routesVariant(hs.ExitRoutes, n.EnabledRoutes))
+									@badge("Exit Node", routesVariant([]string{"0.0.0.0/0", "::/0"}, n.EnabledRoutes))
 								}
 								if s := subnets(n.AdvertisedRoutes); len(s) > 0 {
 									@badge("Subnets", routesVariant(s, n.EnabledRoutes))
@@ -902,7 +905,7 @@ templ KeySecret(key, serverURL string) {
 
 templ secretDialog() {
 	@layout("Copy It Now", "") {
-		<dialog id="secret" class="dialog overscroll-contain" closedby="none" onclose="this.remove()">
+		<dialog id="secret" class="dialog overscroll-contain" closedby="none" open>
 			<div>
 				<header>
 					<h2>Copy It Now</h2>
@@ -914,10 +917,6 @@ templ secretDialog() {
 				<footer>
 					<a href="" class="btn">Done</a>
 				</footer>
-				<script>
-					document.querySelectorAll('dialog[open]').forEach(d => d.close())
-					document.getElementById('secret').showModal()
-				</script>
 			</div>
 		</dialog>
 	}
