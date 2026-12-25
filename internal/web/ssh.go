@@ -16,7 +16,7 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if s.hs.Config.Node.DeviceApproval && !currentAccount(r).Role.AtLeast(backend.Manager) {
+	if s.hs.Config.Node.DeviceApproval && !currentUser(r).Role.AtLeast(backend.Manager) {
 		return errDenied
 	}
 
@@ -25,13 +25,13 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return redirect(w, r, "/ui/nodes/"+n.Id)
 	}
 
-	if err := s.deleteOldConsoles(r.Context(), currentAccount(r).UserID); err != nil {
+	if err := s.deleteOldConsoles(r.Context(), currentUser(r).ID); err != nil {
 		return err
 	}
 
 	key, err := s.hs.CreateKey(r.Context(), api.CreateAuthKeyBody{
 		Expiry:      new(time.Now().Add(5 * time.Minute)),
-		UserId:      new(currentAccount(r).UserID),
+		UserId:      new(currentUser(r).ID),
 		Description: new(internalDescription),
 		Ephemeral:   new(true),
 		Preapproved: new(true),

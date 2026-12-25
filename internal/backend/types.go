@@ -28,8 +28,9 @@ type Backend struct {
 	ConfigPath string
 }
 
-type Account struct {
-	UserID   string `gorm:"primaryKey"`
+type User struct {
+	ID string `gorm:"primaryKey"`
+
 	LastSeen time.Time
 	Name     string
 	Hash     string

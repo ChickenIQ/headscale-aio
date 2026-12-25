@@ -7,36 +7,36 @@ import (
 	"gorm.io/gorm"
 )
 
-func (b *Backend) CreateAccount(ctx context.Context, name string, role Role) (Account, string, error) {
+func (b *Backend) CreateAccount(ctx context.Context, name string, role Role) (User, string, error) {
 	if !role.IsValid() {
-		return Account{}, "", errUnknownRole
+		return User{}, "", errUnknownRole
 	}
 
 	if _, ok := find(b.db, "lower(name) = lower(?)", name); ok {
-		return Account{}, "", ErrNameTaken
+		return User{}, "", ErrNameTaken
 	}
 
 	id, created, err := b.CreateUser(ctx, name)
 	if err != nil {
-		return Account{}, "", err
+		return User{}, "", err
 	}
 
 	token := newToken()
-	a := Account{UserID: id, Name: name, Role: role, Hash: hash(token)}
+	a := User{ID: id, Name: name, Role: role, Hash: hash(token)}
 
 	if err := b.db.Create(&a).Error; err != nil {
 		if !created {
-			return Account{}, "", ErrNameTaken
+			return User{}, "", ErrNameTaken
 		}
 
-		return Account{}, "", errors.Join(err, b.DeleteUser(ctx, id))
+		return User{}, "", errors.Join(err, b.DeleteUser(ctx, id))
 	}
 
 	return a, token, nil
 }
 
 func (b *Backend) RenameAccount(ctx context.Context, userID, name string) error {
-	if _, ok := find(b.db, "lower(name) = lower(?) AND user_id != ?", name, userID); ok {
+	if _, ok := find(b.db, "lower(name) = lower(?) AND id != ?", name, userID); ok {
 		return ErrNameTaken
 	}
 
@@ -59,6 +59,6 @@ func (b *Backend) DeleteAccount(ctx context.Context, userID string) error {
 			return err
 		}
 
-		return tx.Delete(&Account{UserID: userID}).Error
+		return tx.Delete(&User{ID: userID}).Error
 	})
 }

@@ -139,8 +139,8 @@ func Serve(ctx context.Context, addr string, h http.Handler) error {
 	return nil
 }
 
-func (s *server) fetchAccounts(r *http.Request) ([]backend.Account, error) {
-	if !currentAccount(r).IsAdmin() {
+func (s *server) fetchUsers(r *http.Request) ([]backend.User, error) {
+	if !currentUser(r).IsAdmin() {
 		return nil, nil
 	}
 
@@ -148,9 +148,9 @@ func (s *server) fetchAccounts(r *http.Request) ([]backend.Account, error) {
 }
 
 func selectedUserID(r *http.Request) string {
-	a := currentAccount(r)
+	a := currentUser(r)
 	if !a.IsAdmin() {
-		return a.UserID
+		return a.ID
 	}
 
 	return r.FormValue("user")

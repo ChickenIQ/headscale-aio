@@ -42,7 +42,7 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return render(w, r, page.User(u, nil))
 	}
 
-	apiKeys, err := s.hs.FetchAPIKeys(r.Context(), u.UserID)
+	apiKeys, err := s.hs.FetchAPIKeys(r.Context(), u.ID)
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 	name := strings.TrimSpace(r.FormValue("name"))
 	role := backend.Role(r.FormValue("role"))
-	if !currentAccount(r).CanManageRole(role) {
+	if !currentUser(r).CanManageRole(role) {
 		return errDenied
 	}
 
@@ -75,7 +75,7 @@ func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
 	id, role := r.PathValue("id"), backend.Role(r.FormValue("role"))
-	if !currentAccount(r).CanManageRole(role) {
+	if !currentUser(r).CanManageRole(role) {
 		return errDenied
 	}
 
@@ -108,7 +108,7 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if id == currentAccount(r).UserID {
+	if id == currentUser(r).ID {
 		if err := s.renewSession(r.Context(), "hash", hash); err != nil {
 			return err
 		}
@@ -135,7 +135,7 @@ func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	key, err := s.hs.CreateAPIKey(r.Context(), u.UserID, expiry)
+	key, err := s.hs.CreateAPIKey(r.Context(), u.ID, expiry)
 	if err != nil {
 		return err
 	}

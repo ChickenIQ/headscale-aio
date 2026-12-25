@@ -124,7 +124,7 @@ templ page(title string, header templ.Component) {
 
 templ nav(section string) {
 	{{ a := backend.FromContext(ctx) }}
-	if a.UserID != "" {
+	if a.ID != "" {
 		<header class="sticky -top-14 z-20 border-b bg-background sm:top-0">
 			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
 				<a href="/ui/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
@@ -132,7 +132,7 @@ templ nav(section string) {
 					@tabs(section)
 				</div>
 				<div class="ml-auto flex min-w-0 items-center gap-3">
-					<a href={ "/ui/users/" + a.UserID } class="truncate text-sm text-muted-foreground hover:text-foreground max-md:hidden">{ a.Name }</a>
+					<a href={ "/ui/users/" + a.ID } class="truncate text-sm text-muted-foreground hover:text-foreground max-md:hidden">{ a.Name }</a>
 					@logout()
 				</div>
 			</div>

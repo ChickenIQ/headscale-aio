@@ -255,10 +255,10 @@ func count(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
-func userChoices(users []backend.Account) []choice {
+func userChoices(users []backend.User) []choice {
 	choices := make([]choice, len(users))
 	for i, u := range users {
-		choices[i] = choice{u.UserID, u.Name}
+		choices[i] = choice{u.ID, u.Name}
 	}
 
 	return choices

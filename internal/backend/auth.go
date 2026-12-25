@@ -8,20 +8,20 @@ import (
 	"time"
 )
 
-func (b *Backend) Login(token string) (Account, bool) {
+func (b *Backend) Login(token string) (User, bool) {
 	return b.FromHash(hash(token))
 }
 
-func (b *Backend) FromHash(hash string) (Account, bool) {
+func (b *Backend) FromHash(hash string) (User, bool) {
 	return find(b.db, "hash = ?", hash)
 }
 
-func (b *Backend) UpdateLastSeen(a Account) error {
-	if a.UserID == "" || time.Since(a.LastSeen) < time.Minute {
+func (b *Backend) UpdateLastSeen(a User) error {
+	if a.ID == "" || time.Since(a.LastSeen) < time.Minute {
 		return nil
 	}
 
-	return update(b.db, a.UserID, "last_seen", time.Now())
+	return update(b.db, a.ID, "last_seen", time.Now())
 }
 
 func (b *Backend) NewToken(userID string) (string, string, error) {
@@ -41,11 +41,11 @@ func hash(token string) string {
 
 type ctxKey struct{}
 
-func WithAccount(ctx context.Context, a Account) context.Context {
+func WithUser(ctx context.Context, a User) context.Context {
 	return context.WithValue(ctx, ctxKey{}, a)
 }
 
-func FromContext(ctx context.Context) Account {
-	a, _ := ctx.Value(ctxKey{}).(Account)
+func FromContext(ctx context.Context) User {
+	a, _ := ctx.Value(ctxKey{}).(User)
 	return a
 }

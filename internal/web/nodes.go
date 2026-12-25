@@ -66,7 +66,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	var tags []api.Tag
-	if currentAccount(r).IsAdmin() {
+	if currentUser(r).IsAdmin() {
 		tags, err = s.hs.FetchTags(r.Context())
 		if err != nil {
 			return err
@@ -82,7 +82,7 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	users, err := s.fetchAccounts(r)
+	users, err := s.fetchUsers(r)
 	if err != nil {
 		return err
 	}
@@ -136,7 +136,7 @@ func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) approveCheck(w http.ResponseWriter, r *http.Request) error {
 	a, ok := s.hs.Login(strings.TrimSpace(r.FormValue("token")))
-	if !ok || a.UserID != currentAccount(r).UserID {
+	if !ok || a.ID != currentUser(r).ID {
 		return errToken
 	}
 

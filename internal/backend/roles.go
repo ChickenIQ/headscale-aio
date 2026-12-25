@@ -24,16 +24,16 @@ func (b *Backend) HasAdmin() bool {
 	return ok
 }
 
-func (a Account) CanManage(owner api.UserOrTags) bool {
+func (a User) CanManage(owner api.UserOrTags) bool {
 	user, err := owner.GetOrEmpty().User.Get()
-	return a.IsAdmin() || a.Role.AtLeast(Member) && err == nil && user.Id == a.UserID
+	return a.IsAdmin() || a.Role.AtLeast(Member) && err == nil && user.Id == a.ID
 }
 
-func (a Account) CanManageRole(r Role) bool {
+func (a User) CanManageRole(r Role) bool {
 	return r.IsValid() && (a.IsAdmin() || a.Role == Manager && !r.AtLeast(Manager))
 }
 
-func (a Account) IsAdmin() bool {
+func (a User) IsAdmin() bool {
 	return a.Role == Admin
 }
 
@@ -61,6 +61,6 @@ func (r Role) rank() int {
 }
 
 func isLastAdmin(db *gorm.DB, userID string) bool {
-	_, other := find(db, "role = ? AND user_id <> ?", Admin, userID)
+	_, other := find(db, "role = ? AND id <> ?", Admin, userID)
 	return !other
 }

@@ -56,11 +56,11 @@ var (
 func main() {
 	flag.Parse()
 
-	admin := backend.Account{UserID: "1", Name: "admin@example.com", Role: backend.Admin, LastSeen: now}
-	users := []backend.Account{
+	admin := backend.User{ID: "1", Name: "admin@example.com", Role: backend.Admin, LastSeen: now}
+	users := []backend.User{
 		admin,
-		{UserID: "2", Name: "john@example.com", Role: backend.Member, LastSeen: now.Add(-3 * time.Hour)},
-		{UserID: "3", Name: "jane@example.com", Role: backend.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)},
+		{ID: "2", Name: "john@example.com", Role: backend.Member, LastSeen: now.Add(-3 * time.Hour)},
+		{ID: "3", Name: "jane@example.com", Role: backend.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)},
 	}
 
 	nodes := []api.Node{
@@ -110,10 +110,10 @@ func main() {
 	}
 
 	for _, u := range users {
-		pages["/ui/users/"+u.UserID] = page.User(u, nil)
+		pages["/ui/users/"+u.ID] = page.User(u, nil)
 	}
 
-	site, err := page.Demo(backend.WithAccount(context.Background(), admin), pages)
+	site, err := page.Demo(backend.WithUser(context.Background(), admin), pages)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -158,8 +158,8 @@ func key(id int, prefix string, owner nullable.Nullable[api.Owner], state api.Au
 	}
 }
 
-func user(a backend.Account) nullable.Nullable[api.Owner] {
-	u := api.OwnerUser{Id: a.UserID, Name: a.Name}
+func user(a backend.User) nullable.Nullable[api.Owner] {
+	u := api.OwnerUser{Id: a.ID, Name: a.Name}
 	return nullable.NewNullableWithValue(api.Owner{Tags: []string{}, User: nullable.NewNullableWithValue(u)})
 }
 

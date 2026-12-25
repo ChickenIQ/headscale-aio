@@ -40,11 +40,11 @@ func New(ctx context.Context, cfgPath string, db *gorm.DB) (*Backend, error) {
 	}
 
 	b := &Backend{app: app, Config: cfg.Config, ConfigPath: cfg.File, Client: c, V2: v2, db: db}
-	return b, db.AutoMigrate(&Account{})
+	return b, db.AutoMigrate(&User{})
 }
 
 func Offline(cfgPath string, db *gorm.DB) (*Backend, error) {
-	return &Backend{ConfigPath: cfgPath, db: db}, db.AutoMigrate(&Account{})
+	return &Backend{ConfigPath: cfgPath, db: db}, db.AutoMigrate(&User{})
 }
 
 func (b *Backend) Serve(ctx context.Context) error {

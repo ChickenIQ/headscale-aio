@@ -32,7 +32,7 @@ func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), 
 	}
 
 	recoveryPage := func(w http.ResponseWriter, r *http.Request) error {
-		if !currentAccount(r).IsAdmin() {
+		if !currentUser(r).IsAdmin() {
 			return render(w, r, page.Unavailable())
 		}
 

@@ -11,8 +11,8 @@ import (
 )
 
 func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
-	a := currentAccount(r)
-	userID := a.UserID
+	a := currentUser(r)
+	userID := a.ID
 	if a.IsAdmin() {
 		userID = ""
 	}
@@ -48,7 +48,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	users, err := s.fetchAccounts(r)
+	users, err := s.fetchUsers(r)
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// Admin only until hs exposes tag owners
-	if len(tags) > 0 && !currentAccount(r).IsAdmin() {
+	if len(tags) > 0 && !currentUser(r).IsAdmin() {
 		return errDenied
 	}
 
@@ -106,7 +106,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	body := api.CreateAuthKeyBody{
-		Preapproved: new(r.FormValue("preapproved") != "" && currentAccount(r).Role.AtLeast(backend.Manager)),
+		Preapproved: new(r.FormValue("preapproved") != "" && currentUser(r).Role.AtLeast(backend.Manager)),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
 		UserId:      new(selectedUserID(r)),

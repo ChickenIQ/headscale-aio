@@ -29,7 +29,7 @@ func (s *server) wrap(minRole backend.Role, handle handler) http.Handler {
 			return
 		}
 
-		r = r.WithContext(backend.WithAccount(r.Context(), acc))
+		r = r.WithContext(backend.WithUser(r.Context(), acc))
 		if minRole != backend.None && !acc.Role.AtLeast(minRole) {
 			handleError(w, r, errDenied)
 			return
@@ -56,7 +56,7 @@ func (s *server) requireNodeManager(next handler) handler {
 			return err
 		}
 
-		if !currentAccount(r).CanManage(n.Owner) {
+		if !currentUser(r).CanManage(n.Owner) {
 			return errDenied
 		}
 
@@ -80,7 +80,7 @@ func (s *server) requireNodeApprover(next handler) handler {
 }
 
 func (s *server) canApprove(r *http.Request, n *api.Node) bool {
-	a := currentAccount(r)
+	a := currentUser(r)
 	if a.IsAdmin() {
 		return true
 	}
@@ -105,9 +105,9 @@ func (s *server) requireKeyViewer(next handler) handler {
 			return err
 		}
 
-		a := currentAccount(r)
+		a := currentUser(r)
 		owner, _ := k.Owner.GetOrEmpty().User.Get()
-		if k.Description == internalDescription || !a.IsAdmin() && owner.Id != a.UserID {
+		if k.Description == internalDescription || !a.IsAdmin() && owner.Id != a.ID {
 			return errDenied
 		}
 
@@ -122,7 +122,7 @@ func (s *server) requireKeyManager(next handler) handler {
 			return err
 		}
 
-		if !currentAccount(r).CanManage(k.Owner) {
+		if !currentUser(r).CanManage(k.Owner) {
 			return errDenied
 		}
 
@@ -137,7 +137,7 @@ func (s *server) requireUserManager(next handler) handler {
 			return errNotFound
 		}
 
-		if !currentAccount(r).CanManageRole(u.Role) {
+		if !currentUser(r).CanManageRole(u.Role) {
 			return errDenied
 		}
 
@@ -147,7 +147,7 @@ func (s *server) requireUserManager(next handler) handler {
 
 func (s *server) requireSelfOrManager(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
-		if r.PathValue("id") == currentAccount(r).UserID {
+		if r.PathValue("id") == currentUser(r).ID {
 			return next(w, r)
 		}
 
@@ -192,7 +192,7 @@ func (s *server) requireSSHCheckOwner(next handler) handler {
 		}
 
 		owner, err := n.Owner.GetOrEmpty().User.Get()
-		if err != nil || owner.Id != currentAccount(r).UserID {
+		if err != nil || owner.Id != currentUser(r).ID {
 			return fmt.Errorf("%w: only the owner of %s can allow this", errDenied, n.Name)
 		}
 
@@ -238,6 +238,6 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
 	return redirect(w, r, "/ui/login")
 }
 
-func currentAccount(r *http.Request) backend.Account {
+func currentUser(r *http.Request) backend.User {
 	return backend.FromContext(r.Context())
 }

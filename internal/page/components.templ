@@ -417,7 +417,7 @@ templ statusDot(s string) {
 	</span>
 }
 
-templ userSelect(users []backend.Account, selected string) {
+templ userSelect(users []backend.User, selected string) {
 	<div class="field">
 		<label for="user">User</label>
 		@combobox("user", "user", "Search users", false, userChoices(users), []string{selected})
