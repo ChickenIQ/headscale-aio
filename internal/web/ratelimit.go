@@ -12,7 +12,7 @@ import (
 	"github.com/realclientip/realclientip-go"
 )
 
-func rateLimit(cfg *types.Config) func(http.Handler) http.Handler {
+func rateLimit(cfg types.Config) func(http.Handler) http.Handler {
 	limit := cfg.API.RateLimit
 	if limit.Requests <= 0 {
 		return func(next http.Handler) http.Handler { return next }

@@ -2,77 +2,73 @@ package web
 
 import (
 	"context"
+	"log"
 	"net/http"
 
 	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/chickeniq/headscale-aio/internal/page"
-	"gorm.io/gorm"
 )
 
-func Recovery(ctx context.Context, cfgPath string, db *gorm.DB, restart func(), failure error) (*http.ServeMux, error) {
-	h, err := backend.Offline(cfgPath, db)
+func RunRecovery(ctx context.Context, addr string, h *backend.Backend, failure error) error {
+	if !h.HasAdmin() {
+		return failure
+	}
+
+	s, err := newServer(ctx, h)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	s, err := newServer(ctx, h, db, restart)
-	if err != nil {
-		return nil, err
+	recoveryPage := func(title string, read func() (string, error)) handler {
+		return func(w http.ResponseWriter, r *http.Request) error {
+			if !currentUser(r).IsAdmin() {
+				return render(w, r, page.Unavailable())
+			}
+
+			data, err := read()
+			if err != nil {
+				return err
+			}
+
+			return render(w, r, page.Recovery(title, data, common.Hash(data), failure.Error()))
+		}
 	}
 
-	if !s.hs.HasAdmin() {
-		return nil, failure
-	}
+	fix := func(read func() (string, error), write func(string) error) handler {
+		return func(w http.ResponseWriter, r *http.Request) error {
+			data, err := read()
+			if err != nil {
+				return err
+			}
 
-	title := "Config"
-	fetch := func(context.Context) (string, error) { return h.FetchConfig() }
-	save := func(_ context.Context, data string) error { return h.SaveConfig(data) }
-	if h.CheckConfig() == nil && h.OfflinePolicyRefused(ctx) {
-		title, fetch, save = "Policy", h.FetchOfflinePolicy, h.SaveOfflinePolicy
-	}
+			if common.Hash(data) != r.FormValue("version") {
+				return errChanged
+			}
 
-	recoveryPage := func(w http.ResponseWriter, r *http.Request) error {
-		if !currentUser(r).IsAdmin() {
-			return render(w, r, page.Unavailable())
+			if err := write(r.FormValue("data")); err != nil {
+				return err
+			}
+			defer restart()
+
+			return render(w, r, page.Restarting())
 		}
-
-		data, err := fetch(r.Context())
-		if err != nil {
-			return err
-		}
-
-		return render(w, r, page.Recovery(title, data, version(data), failure.Error()))
-	}
-
-	fix := func(w http.ResponseWriter, r *http.Request) error {
-		data, err := fetch(r.Context())
-		if err != nil {
-			return err
-		}
-
-		if version(data) != r.FormValue("version") {
-			return errChanged
-		}
-
-		if err := save(r.Context(), r.FormValue("data")); err != nil {
-			return err
-		}
-		defer s.restart()
-
-		return render(w, r, page.Restarting())
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ui/app.css", page.ServeCSS)
 
-	mux.Handle("GET /", http.RedirectHandler("/ui/recovery", http.StatusFound))
+	mux.Handle("GET /", http.RedirectHandler("/ui/recovery/config", http.StatusFound))
 
 	mux.Handle("POST /ui/login", s.wrap(backend.None, s.login))
 	mux.Handle("GET /ui/login", s.wrap(backend.None, s.loginPage))
 	mux.Handle("POST /ui/logout", s.wrap(backend.Viewer, s.logout))
 
-	mux.Handle("GET /ui/recovery", s.wrap(backend.Viewer, recoveryPage))
-	mux.Handle("POST /ui/recovery", s.wrap(backend.Admin, fix))
+	mux.Handle("GET /ui/recovery/config", s.wrap(backend.Viewer, recoveryPage("Config", h.ReadConfig)))
+	mux.Handle("POST /ui/recovery/config", s.wrap(backend.Admin, fix(h.ReadConfig, h.WriteConfig)))
+	mux.Handle("GET /ui/recovery/policy", s.wrap(backend.Viewer, recoveryPage("Policy", h.ReadPolicy)))
+	mux.Handle("POST /ui/recovery/policy", s.wrap(backend.Admin, fix(h.ReadPolicy, func(data string) error { return h.WritePolicy(ctx, data) })))
 
-	return mux, nil
+	log.Printf("recovery mode: %v", failure)
+	return serve(ctx, addr, mux)
 }

@@ -201,10 +201,6 @@ func (s *server) requireSSHCheckOwner(next handler) handler {
 }
 
 func (s *server) loginPage(w http.ResponseWriter, r *http.Request) error {
-	if s.setupToken != "" {
-		return redirect(w, r, "/ui/setup")
-	}
-
 	return render(w, r, page.Login())
 }
 

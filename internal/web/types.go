@@ -22,9 +22,8 @@ var (
 type handler func(http.ResponseWriter, *http.Request) error
 
 type server struct {
-	sm      *scs.SessionManager
-	hs      *backend.Backend
-	restart func()
+	sm *scs.SessionManager
+	hs *backend.Backend
 
 	setupToken string
 	setupMu    sync.Mutex

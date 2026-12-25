@@ -8,7 +8,6 @@ import (
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/types"
-
 	"gorm.io/gorm"
 )
 
@@ -19,13 +18,12 @@ var (
 )
 
 type Backend struct {
-	V2     *apiv2.ClientWithResponses
-	Client *api.ClientWithResponses
-	app    *hscontrol.Headscale
+	v2     *apiv2.ClientWithResponses
+	v0     *api.ClientWithResponses
+	hs     *hscontrol.Headscale
+	config *types.Config
 	db     *gorm.DB
-
-	Config     *types.Config
-	ConfigPath string
+	dir    string
 }
 
 type User struct {

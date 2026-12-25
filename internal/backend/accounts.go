@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/chickeniq/headscale-aio/internal/common"
 	"gorm.io/gorm"
 )
 
@@ -22,7 +23,7 @@ func (b *Backend) CreateAccount(ctx context.Context, name string, role Role) (Us
 	}
 
 	token := newToken()
-	a := User{ID: id, Name: name, Role: role, Hash: hash(token)}
+	a := User{ID: id, Name: name, Role: role, Hash: common.Hash(token)}
 
 	if err := b.db.Create(&a).Error; err != nil {
 		if !created {

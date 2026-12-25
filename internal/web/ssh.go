@@ -16,7 +16,7 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if s.hs.Config.Node.DeviceApproval && !currentUser(r).Role.AtLeast(backend.Manager) {
+	if s.hs.Config().Node.DeviceApproval && !currentUser(r).Role.AtLeast(backend.Manager) {
 		return errDenied
 	}
 

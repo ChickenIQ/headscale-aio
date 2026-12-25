@@ -34,7 +34,7 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Nodes(nodes, byID, tags, s.hs.Config.ServerURL))
+	return render(w, r, page.Nodes(nodes, byID, tags, s.hs.Config().ServerURL))
 }
 
 func byStatus(a, b api.Node) int {
@@ -73,7 +73,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, page.Node(n, d, tags, s.hs.Config.Node.DeviceApproval, s.canApprove(r, n)))
+	return render(w, r, page.Node(n, d, tags, s.hs.Config().Node.DeviceApproval, s.canApprove(r, n)))
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
@@ -87,7 +87,7 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Register(req, users, s.hs.Config.Node.DeviceApproval))
+	return render(w, r, page.Register(req, users, s.hs.Config().Node.DeviceApproval))
 }
 
 func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
@@ -108,7 +108,8 @@ func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	// Until hs adds a better way
-	if s.hs.Config.Node.DeviceApproval && !known {
+	// https://github.com/juanfont/headscale/issues/3953
+	if s.hs.Config().Node.DeviceApproval && !known {
 		if err := s.hs.SetNodeApproval(r.Context(), n.Id, false); err != nil {
 			return errors.Join(err, s.hs.DeleteNode(r.Context(), n.Id))
 		}

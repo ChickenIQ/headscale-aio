@@ -61,7 +61,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, page.Keys(keys, counts, users, tags, s.hs.Config.Node.DeviceApproval))
+	return render(w, r, page.Keys(keys, counts, users, tags, s.hs.Config().Node.DeviceApproval))
 }
 
 func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
@@ -123,7 +123,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.KeySecret(key, s.hs.Config.ServerURL))
+	return render(w, r, page.KeySecret(key, s.hs.Config().ServerURL))
 }
 
 func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {

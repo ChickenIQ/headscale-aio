@@ -2,30 +2,38 @@ package web
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
+	"syscall"
 	"time"
 
-	"github.com/alexedwards/scs/gormstore"
 	"github.com/alexedwards/scs/v2"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/page"
-	"gorm.io/gorm"
 )
 
-func New(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (*http.ServeMux, error) {
-	s, err := newServer(ctx, h, db, restart)
+func Run(ctx context.Context, addr string, h *backend.Backend) error {
+	mux, err := routes(ctx, h)
+	if err != nil {
+		return err
+	}
+
+	return serve(ctx, addr, mux)
+}
+
+func routes(ctx context.Context, h *backend.Backend) (*http.ServeMux, error) {
+	s, err := newServer(ctx, h)
 	if err != nil {
 		return nil, err
 	}
 
-	limit := rateLimit(h.Config)
+	limit := rateLimit(h.Config())
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ui/app.css", page.ServeCSS)
 
@@ -50,13 +58,6 @@ func New(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (
 
 	public("POST /ui/login", s.login)
 	public("GET /ui/login", s.loginPage)
-
-	if !s.hs.HasAdmin() {
-		s.setupToken = rand.Text()
-		public("POST /ui/setup", s.setup)
-		public("GET /ui/setup", s.setupPage)
-		log.Printf("no admin yet, set up with token %s", s.setupToken)
-	}
 
 	viewer("POST /ui/logout", s.logout)
 
@@ -110,12 +111,11 @@ func New(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (
 	return mux, nil
 }
 
-func newServer(ctx context.Context, h *backend.Backend, db *gorm.DB, restart func()) (*server, error) {
-	sessions, err := gormstore.New(db)
+func newServer(ctx context.Context, h *backend.Backend) (*server, error) {
+	sessions, err := h.Sessions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	context.AfterFunc(ctx, sessions.StopCleanup)
 
 	sm := scs.New()
 	sm.Lifetime = 30 * 24 * time.Hour
@@ -124,12 +124,21 @@ func newServer(ctx context.Context, h *backend.Backend, db *gorm.DB, restart fun
 	sm.Cookie.Path = "/ui"
 	sm.Store = sessions
 
-	return &server{sm: sm, hs: h, restart: restart}, nil
+	return &server{sm: sm, hs: h}, nil
 }
 
-func Serve(ctx context.Context, addr string, h http.Handler) error {
+func restart() {
+	syscall.Kill(os.Getpid(), syscall.SIGUSR1)
+}
+
+func serve(ctx context.Context, addr string, h http.Handler) error {
 	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
-	context.AfterFunc(ctx, func() { srv.Close() })
+	context.AfterFunc(ctx, func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		srv.Shutdown(ctx)
+	})
 
 	log.Printf("listening on http://%s", addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {

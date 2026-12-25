@@ -8,7 +8,7 @@ import (
 )
 
 func (b *Backend) CreateUser(ctx context.Context, name string) (string, bool, error) {
-	user, err := value(b.Client.CreateUserWithResponse(ctx, api.CreateUserBody{Name: name}))
+	user, err := value(b.v0.CreateUserWithResponse(ctx, api.CreateUserBody{Name: name}))
 	if err == nil {
 		return user.Id, true, nil
 	}
@@ -17,7 +17,7 @@ func (b *Backend) CreateUser(ctx context.Context, name string) (string, bool, er
 		return "", false, err
 	}
 
-	users, lerr := b.Client.ListUsersAll(ctx, &api.ListUsersParams{Name: &name})
+	users, lerr := b.v0.ListUsersAll(ctx, &api.ListUsersParams{Name: &name})
 	if lerr != nil || len(users) != 1 {
 		return "", false, err
 	}
@@ -26,11 +26,11 @@ func (b *Backend) CreateUser(ctx context.Context, name string) (string, bool, er
 }
 
 func (b *Backend) RenameUser(ctx context.Context, id, name string) error {
-	return check(b.Client.UpdateUserWithResponse(ctx, id, api.UpdateUserBody{Name: &name}))
+	return check(b.v0.UpdateUserWithResponse(ctx, id, api.UpdateUserBody{Name: &name}))
 }
 
 func (b *Backend) DeleteUser(ctx context.Context, id string) error {
-	err := check(b.Client.DeleteUserWithResponse(ctx, id, &api.DeleteUserParams{WithNodes: new(true)}))
+	err := check(b.v0.DeleteUserWithResponse(ctx, id, &api.DeleteUserParams{WithNodes: new(true)}))
 	if hasStatus(err, http.StatusNotFound) {
 		return nil
 	}
