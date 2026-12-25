@@ -2,45 +2,21 @@ package backend
 
 import (
 	"errors"
-	"time"
 
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/types"
-	"gorm.io/gorm"
 )
 
-var (
-	ErrNameTaken   = errors.New("a user with this username already exists")
-	ErrLastAdmin   = errors.New("cannot remove the last admin")
-	errUnknownRole = errors.New("unknown role")
-)
+var ErrNameTaken = errors.New("a user with this username already exists")
 
 type Backend struct {
 	v2     *apiv2.ClientWithResponses
 	v0     *api.ClientWithResponses
 	hs     *hscontrol.Headscale
 	config *types.Config
-	db     *gorm.DB
+	auth   *auth.Store
 	dir    string
 }
-
-type User struct {
-	ID string `gorm:"primaryKey"`
-
-	LastSeen time.Time
-	Name     string
-	Hash     string
-	Role     Role
-}
-
-type Role string
-
-const (
-	None    Role = "none"
-	Viewer  Role = "viewer"
-	Member  Role = "member"
-	Manager Role = "manager"
-	Admin   Role = "admin"
-)

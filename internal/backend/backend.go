@@ -8,18 +8,14 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/alexedwards/scs/gormstore"
-	"github.com/alexedwards/scs/v2"
-	"github.com/glebarez/sqlite"
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/juanfont/headscale/client"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
-	"github.com/juanfont/headscale/hscontrol/db/sqliteconfig"
 	"github.com/juanfont/headscale/hscontrol/types"
-	"gorm.io/gorm"
 )
 
-func New(dataDir string) (*Backend, error) {
+func New(dataDir string, a *auth.Store) (*Backend, error) {
 	dataDir, err := filepath.Abs(dataDir)
 	if err != nil {
 		return nil, err
@@ -43,17 +39,7 @@ func New(dataDir string) (*Backend, error) {
 		}
 	}
 
-	dsn, err := sqliteconfig.Default(filepath.Join(dataDir, "aio.db")).ToURL()
-	if err != nil {
-		return nil, err
-	}
-
-	db, err := gorm.Open(sqlite.Open(dsn))
-	if err != nil {
-		return nil, err
-	}
-
-	return &Backend{dir: dataDir, db: db}, db.AutoMigrate(&User{})
+	return &Backend{dir: dataDir, auth: a}, nil
 }
 
 func (b *Backend) Start(ctx context.Context) error {
@@ -82,16 +68,6 @@ func (b *Backend) Start(ctx context.Context) error {
 
 	b.v2, err = apiv2.NewClientWithResponses("http://headscale", apiv2.WithHTTPClient(httpClient))
 	return err
-}
-
-func (b *Backend) Sessions(ctx context.Context) (scs.Store, error) {
-	store, err := gormstore.New(b.db)
-	if err != nil {
-		return nil, err
-	}
-
-	context.AfterFunc(ctx, store.StopCleanup)
-	return store, nil
 }
 
 func (b *Backend) Serve(ctx context.Context) error {

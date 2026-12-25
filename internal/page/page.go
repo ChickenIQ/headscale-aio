@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -21,7 +21,7 @@ import (
 
 //go:embed app.css
 var css []byte
-var cssPath = fmt.Sprintf("/ui/app.css?v=%x", sha256.Sum256(css))
+var cssPath = fmt.Sprintf("/aio/app.css?v=%x", sha256.Sum256(css))
 
 const gone = "target:body swap:innerHTML push:false replace:false"
 
@@ -255,7 +255,7 @@ func count(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
-func userChoices(users []backend.User) []choice {
+func userChoices(users []auth.User) []choice {
 	choices := make([]choice, len(users))
 	for i, u := range users {
 		choices[i] = choice{u.ID, u.Name}

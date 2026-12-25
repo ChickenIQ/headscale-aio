@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -56,11 +56,11 @@ var (
 func main() {
 	flag.Parse()
 
-	admin := backend.User{ID: "1", Name: "admin@example.com", Role: backend.Admin, LastSeen: now}
-	users := []backend.User{
+	admin := auth.User{Account: auth.Account{ID: "1", Role: auth.Admin, LastSeen: now}, User: api.User{Id: "1", Name: "admin@example.com", NodeCount: 1}}
+	users := []auth.User{
 		admin,
-		{ID: "2", Name: "john@example.com", Role: backend.Member, LastSeen: now.Add(-3 * time.Hour)},
-		{ID: "3", Name: "jane@example.com", Role: backend.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)},
+		{Account: auth.Account{ID: "2", Role: auth.Member, LastSeen: now.Add(-3 * time.Hour)}, User: api.User{Id: "2", Name: "john@example.com", NodeCount: 2}},
+		{Account: auth.Account{ID: "3", Role: auth.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)}, User: api.User{Id: "3", Name: "jane@example.com", NodeCount: 1}},
 	}
 
 	nodes := []api.Node{
@@ -94,26 +94,26 @@ func main() {
 	tags := []api.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}}
 
 	pages := map[string]templ.Component{
-		"/ui/nodes":  page.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags, serverURL),
-		"/ui/keys":   page.Keys(keys, nil, users, tags, true),
-		"/ui/users":  page.Users(users, map[string]int{"1": 1, "2": 2, "3": 1}),
-		"/ui/policy": page.Policy(policy, ""),
-		"/ui/config": page.Config(config, "", serverURL),
+		"/aio/nodes":  page.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags, serverURL),
+		"/aio/keys":   page.Keys(keys, nil, users, tags, true),
+		"/aio/users":  page.Users(users),
+		"/aio/policy": page.Policy(policy, ""),
+		"/aio/config": page.Config(config, "", serverURL),
 	}
 
 	for _, n := range nodes {
-		pages["/ui/nodes/"+n.Id] = page.Node(&n, device, tags, true, true)
+		pages["/aio/nodes/"+n.Id] = page.Node(&n, device, tags, true, true)
 	}
 
 	for _, k := range keys {
-		pages["/ui/keys/"+k.Id] = page.Key(&k, nil)
+		pages["/aio/keys/"+k.Id] = page.Key(&k, nil)
 	}
 
 	for _, u := range users {
-		pages["/ui/users/"+u.ID] = page.User(u, nil)
+		pages["/aio/users/"+u.ID] = page.User(u, nil)
 	}
 
-	site, err := page.Demo(backend.WithUser(context.Background(), admin), pages)
+	site, err := page.Demo(auth.WithUser(context.Background(), admin), pages)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func key(id int, prefix string, owner nullable.Nullable[api.Owner], state api.Au
 	}
 }
 
-func user(a backend.User) nullable.Nullable[api.Owner] {
+func user(a auth.User) nullable.Nullable[api.Owner] {
 	u := api.OwnerUser{Id: a.ID, Name: a.Name}
 	return nullable.NewNullableWithValue(api.Owner{Tags: []string{}, User: nullable.NewNullableWithValue(u)})
 }

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
@@ -106,7 +106,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	body := api.CreateAuthKeyBody{
-		Preapproved: new(r.FormValue("preapproved") != "" && currentUser(r).Role.AtLeast(backend.Manager)),
+		Preapproved: new(r.FormValue("preapproved") != "" && currentUser(r).Role.AtLeast(auth.Manager)),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
 		UserId:      new(selectedUserID(r)),

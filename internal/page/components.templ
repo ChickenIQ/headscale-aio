@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -389,7 +389,7 @@ templ copyField(value string) {
 }
 
 templ logout() {
-	<form method="post" action="/ui/logout">
+	<form method="post" action="/aio/logout">
 		<button class="btn" data-variant="outline" data-size="sm">Log Out</button>
 	</form>
 }
@@ -417,17 +417,17 @@ templ statusDot(s string) {
 	</span>
 }
 
-templ userSelect(users []backend.User, selected string) {
+templ userSelect(users []auth.User, selected string) {
 	<div class="field">
 		<label for="user">User</label>
 		@combobox("user", "user", "Search users", false, userChoices(users), []string{selected})
 	</div>
 }
 
-templ roleSelect(selected backend.Role) {
+templ roleSelect(selected auth.Role) {
 	<select id="role" name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
-		for _, r := range []backend.Role{backend.Admin, backend.Manager, backend.Member, backend.Viewer} {
-			if backend.FromContext(ctx).CanManageRole(r) {
+		for _, r := range []auth.Role{auth.Admin, auth.Manager, auth.Member, auth.Viewer} {
+			if auth.CurrentUser(ctx).CanManageRole(r) {
 				<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
 			}
 		}

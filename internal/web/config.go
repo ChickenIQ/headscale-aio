@@ -17,13 +17,8 @@ func (s *server) configPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) saveConfig(w http.ResponseWriter, r *http.Request) error {
-	data, err := s.hs.ReadConfig()
-	if err != nil {
+	if err := checkVersion(r, s.hs.ReadConfig); err != nil {
 		return err
-	}
-
-	if common.Hash(data) != r.FormValue("version") {
-		return errChanged
 	}
 
 	if err := s.hs.WriteConfig(r.FormValue("data")); err != nil {

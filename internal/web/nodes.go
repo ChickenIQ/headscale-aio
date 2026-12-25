@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -103,8 +105,7 @@ func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	known := slices.ContainsFunc(nodes, func(m api.Node) bool {
-		u, _ := m.Owner.GetOrEmpty().User.Get()
-		return m.MachineKey == n.MachineKey && m.Approved && u.Id == userID
+		return m.MachineKey == n.MachineKey && m.Approved && common.OwnerID(m.Owner) == userID
 	})
 
 	// Until hs adds a better way
@@ -115,7 +116,7 @@ func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return redirect(w, r, "/ui/nodes/"+n.Id)
+	return redirect(w, r, "/aio/nodes/"+n.Id)
 }
 
 func (s *server) setNodeApproval(w http.ResponseWriter, r *http.Request) error {
@@ -136,8 +137,12 @@ func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) approveCheck(w http.ResponseWriter, r *http.Request) error {
-	a, ok := s.hs.Login(strings.TrimSpace(r.FormValue("token")))
-	if !ok || a.ID != currentUser(r).ID {
+	a, err := s.auth.FromHash(common.Hash(strings.TrimSpace(r.FormValue("token"))))
+	if err != nil && !errors.Is(err, auth.ErrNoUser) {
+		return err
+	}
+
+	if err != nil || a.ID != currentUser(r).ID {
 		return errToken
 	}
 
@@ -145,7 +150,7 @@ func (s *server) approveCheck(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return redirect(w, r, "/ui/nodes")
+	return redirect(w, r, "/aio/nodes")
 }
 
 func (s *server) rejectRequest(w http.ResponseWriter, r *http.Request) error {
@@ -153,7 +158,7 @@ func (s *server) rejectRequest(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return redirect(w, r, "/ui/nodes")
+	return redirect(w, r, "/aio/nodes")
 }
 
 func (s *server) renameNode(w http.ResponseWriter, r *http.Request) error {
@@ -219,5 +224,5 @@ func (s *server) deleteNode(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return redirect(w, r, "/ui/nodes")
+	return redirect(w, r, "/aio/nodes")
 }

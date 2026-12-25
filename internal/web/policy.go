@@ -17,13 +17,8 @@ func (s *server) policyPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) savePolicy(w http.ResponseWriter, r *http.Request) error {
-	data, err := s.hs.ReadPolicy()
-	if err != nil {
+	if err := checkVersion(r, s.hs.ReadPolicy); err != nil {
 		return err
-	}
-
-	if common.Hash(data) != r.FormValue("version") {
-		return errChanged
 	}
 
 	if err := s.hs.WritePolicy(r.Context(), r.FormValue("data")); err != nil {

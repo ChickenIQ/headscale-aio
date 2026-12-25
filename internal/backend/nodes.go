@@ -3,7 +3,6 @@ package backend
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"time"
 
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -65,15 +64,11 @@ func (b *Backend) SetNodeExpiry(ctx context.Context, id string, expires bool) er
 }
 
 func (b *Backend) SetNodeTags(ctx context.Context, id, revision string, tags []string) error {
-	tags = append([]string{}, tags...)
-
-	return check(b.v0.SetNodeTagsWithResponse(ctx, id, &api.SetNodeTagsParams{IfMatch: ifMatch(revision)}, api.SetNodeTagsBody{Tags: tags}))
+	return check(b.v0.SetNodeTagsWithResponse(ctx, id, &api.SetNodeTagsParams{IfMatch: ifMatch(revision)}, api.SetNodeTagsBody{Tags: append([]string{}, tags...)}))
 }
 
 func (b *Backend) SetNodeRoutes(ctx context.Context, id, revision string, routes []string) error {
-	routes = append([]string{}, routes...)
-
-	return check(b.v0.SetNodeRoutesWithResponse(ctx, id, &api.SetNodeRoutesParams{IfMatch: ifMatch(revision)}, api.SetNodeRoutesBody{Routes: routes}))
+	return check(b.v0.SetNodeRoutesWithResponse(ctx, id, &api.SetNodeRoutesParams{IfMatch: ifMatch(revision)}, api.SetNodeRoutesBody{Routes: append([]string{}, routes...)}))
 }
 
 func (b *Backend) DeleteNode(ctx context.Context, id string) error {
@@ -85,27 +80,14 @@ func (b *Backend) updateNode(ctx context.Context, id string, body api.UpdateNode
 }
 
 func (b *Backend) FetchDevice(ctx context.Context, id string) (*apiv2.Device, error) {
-	res, err := b.v2.GetDeviceWithResponse(ctx, id, &apiv2.GetDeviceParams{Fields: new("all")})
-	if err != nil {
-		return nil, err
-	}
-
-	if res.JSON200 == nil {
-		return nil, fmt.Errorf("fetch device %s: %s", id, res.Status())
-	}
-
-	return res.JSON200, nil
+	return json200(b.v2.GetDeviceWithResponse(ctx, id, &apiv2.GetDeviceParams{Fields: new("all")}))
 }
 
 func (b *Backend) FetchDevices(ctx context.Context) ([]apiv2.Device, error) {
-	res, err := b.v2.ListDevicesWithResponse(ctx, "-", &apiv2.ListDevicesParams{Fields: new("all")})
+	res, err := json200(b.v2.ListDevicesWithResponse(ctx, "-", &apiv2.ListDevicesParams{Fields: new("all")}))
 	if err != nil {
 		return nil, err
 	}
 
-	if res.JSON200 == nil {
-		return nil, fmt.Errorf("fetch devices: %s", res.Status())
-	}
-
-	return res.JSON200.Devices, nil
+	return res.Devices, nil
 }

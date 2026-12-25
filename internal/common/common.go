@@ -5,8 +5,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 
+	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/tailscale/hujson"
 )
+
+func OwnerID(o api.UserOrTags) string {
+	u, _ := o.GetOrEmpty().User.Get()
+	return u.Id
+}
 
 func Hash(s string) string {
 	sum := sha256.Sum256([]byte(s))

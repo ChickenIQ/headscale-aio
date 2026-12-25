@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/web"
 	"golang.org/x/sync/errgroup"
@@ -33,7 +34,12 @@ func run(ctx context.Context, dataDir, addr string) error {
 		return errors.New("a data directory is required: set -data or AIO_DATA")
 	}
 
-	b, err := backend.New(dataDir)
+	a, err := auth.New(dataDir)
+	if err != nil {
+		return err
+	}
+
+	b, err := backend.New(dataDir, a)
 	if err != nil {
 		return err
 	}
@@ -41,8 +47,8 @@ func run(ctx context.Context, dataDir, addr string) error {
 	runCtx, stop := signal.NotifyContext(ctx, syscall.SIGUSR1)
 	defer stop()
 
-	if err := serve(runCtx, addr, b); err != nil && runCtx.Err() == nil {
-		if err := web.RunRecovery(runCtx, addr, b, err); err != nil {
+	if err := serve(runCtx, addr, b, a); err != nil && runCtx.Err() == nil {
+		if err := web.RunRecovery(runCtx, addr, b, a, err); err != nil {
 			return err
 		}
 	}
@@ -59,7 +65,7 @@ func run(ctx context.Context, dataDir, addr string) error {
 	return syscall.Exec(exe, os.Args, os.Environ())
 }
 
-func serve(ctx context.Context, addr string, b *backend.Backend) error {
+func serve(ctx context.Context, addr string, b *backend.Backend, a *auth.Store) error {
 	if err := b.Start(ctx); err != nil {
 		return err
 	}
@@ -67,11 +73,11 @@ func serve(ctx context.Context, addr string, b *backend.Backend) error {
 	g, ctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return b.Serve(ctx) })
 	g.Go(func() error {
-		if !b.HasAdmin() {
-			return web.RunSetup(ctx, addr, b)
+		if !a.HasAdmin() {
+			return web.RunSetup(ctx, addr, b, a)
 		}
 
-		return web.Run(ctx, addr, b)
+		return web.Run(ctx, addr, b, a)
 	})
 
 	return g.Wait()

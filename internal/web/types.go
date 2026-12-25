@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/alexedwards/scs/v2"
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 )
 
@@ -22,8 +22,10 @@ var (
 type handler func(http.ResponseWriter, *http.Request) error
 
 type server struct {
-	sm *scs.SessionManager
-	hs *backend.Backend
+	auth *auth.Store
+	hs   *backend.Backend
+
+	recovery bool
 
 	setupToken string
 	setupMu    sync.Mutex

@@ -3,7 +3,7 @@ package page
 import (
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/auth"
 )
 
 templ layout(title, section string) {
@@ -42,7 +42,7 @@ templ page(title string, header templ.Component) {
 				})
 				document.addEventListener('htmx:after:request', e => {
 					const { raw, status } = e.detail.ctx.response
-					if (raw.redirected && new URL(raw.url).pathname === '/ui/login') return location.assign('/ui/login')
+					if (raw.redirected && new URL(raw.url).pathname === '/aio/login') return location.assign('/aio/login')
 					if (status < 400) e.detail.ctx.toast = e.target.dataset?.toast
 					if (e.target.tagName === 'FORM' && !raw.redirected) e.detail.ctx.swap += ' show:none'
 				})
@@ -123,16 +123,16 @@ templ page(title string, header templ.Component) {
 }
 
 templ nav(section string) {
-	{{ a := backend.FromContext(ctx) }}
+	{{ a := auth.CurrentUser(ctx) }}
 	if a.ID != "" {
 		<header class="sticky -top-14 z-20 border-b bg-background sm:top-0">
 			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
-				<a href="/ui/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
+				<a href="/aio/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
 				<div class="max-sm:hidden">
 					@tabs(section)
 				</div>
 				<div class="ml-auto flex min-w-0 items-center gap-3">
-					<a href={ "/ui/users/" + a.ID } class="truncate text-sm text-muted-foreground hover:text-foreground max-md:hidden">{ a.Name }</a>
+					<a href={ "/aio/users/" + a.ID } class="truncate text-sm text-muted-foreground hover:text-foreground max-md:hidden">{ a.Name }</a>
 					@logout()
 				</div>
 			</div>
@@ -145,12 +145,12 @@ templ nav(section string) {
 
 templ tabs(section string) {
 	<nav aria-label="Main" class="tabs" data-variant="line">
-		@navLink(section, "/ui/nodes", "Nodes")
-		@navLink(section, "/ui/keys", "Keys")
-		@navLink(section, "/ui/users", "Users")
-		if backend.FromContext(ctx).IsAdmin() {
-			@navLink(section, "/ui/policy", "Policy")
-			@navLink(section, "/ui/config", "Config")
+		@navLink(section, "/aio/nodes", "Nodes")
+		@navLink(section, "/aio/keys", "Keys")
+		@navLink(section, "/aio/users", "Users")
+		if auth.CurrentUser(ctx).IsAdmin() {
+			@navLink(section, "/aio/policy", "Policy")
+			@navLink(section, "/aio/config", "Config")
 		}
 	</nav>
 }

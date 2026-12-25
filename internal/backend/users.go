@@ -3,37 +3,74 @@ package backend
 import (
 	"context"
 	"net/http"
+	"slices"
 
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
-func (b *Backend) CreateUser(ctx context.Context, name string) (string, bool, error) {
-	user, err := value(b.v0.CreateUserWithResponse(ctx, api.CreateUserBody{Name: name}))
-	if err == nil {
-		return user.Id, true, nil
+func (b *Backend) FetchUsers(ctx context.Context) ([]auth.User, error) {
+	accounts, err := b.auth.List()
+	if err != nil {
+		return nil, err
 	}
 
-	if !hasStatus(err, http.StatusConflict) {
-		return "", false, err
+	hsUsers, err := b.v0.ListUsersAll(ctx, nil)
+	if err != nil {
+		return nil, err
 	}
 
-	users, lerr := b.v0.ListUsersAll(ctx, &api.ListUsersParams{Name: &name})
-	if lerr != nil || len(users) != 1 {
-		return "", false, err
+	var users []auth.User
+	for _, hu := range hsUsers {
+		i := slices.IndexFunc(accounts, func(a auth.Account) bool { return a.ID == hu.Id })
+		if i >= 0 {
+			users = append(users, auth.User{Account: accounts[i], User: hu})
+		}
 	}
 
-	return users[0].Id, false, nil
+	return users, nil
+}
+
+func (b *Backend) FetchUser(ctx context.Context, id string) (auth.User, error) {
+	a, err := b.auth.Find(id)
+	if err != nil {
+		return auth.User{}, err
+	}
+
+	hu, err := value(b.v0.GetUserWithResponse(ctx, id))
+	if err != nil {
+		return auth.User{}, err
+	}
+
+	return auth.User{Account: a, User: *hu}, nil
+}
+
+func (b *Backend) CreateUser(ctx context.Context, name string, role auth.Role) (auth.Account, string, error) {
+	hu, err := value(b.v0.CreateUserWithResponse(ctx, api.CreateUserBody{Name: name}))
+	if hasStatus(err, http.StatusConflict) {
+		return auth.Account{}, "", ErrNameTaken
+	}
+
+	if err != nil {
+		return auth.Account{}, "", err
+	}
+
+	return b.auth.Create(hu.Id, role)
 }
 
 func (b *Backend) RenameUser(ctx context.Context, id, name string) error {
-	return check(b.v0.UpdateUserWithResponse(ctx, id, api.UpdateUserBody{Name: &name}))
-}
-
-func (b *Backend) DeleteUser(ctx context.Context, id string) error {
-	err := check(b.v0.DeleteUserWithResponse(ctx, id, &api.DeleteUserParams{WithNodes: new(true)}))
-	if hasStatus(err, http.StatusNotFound) {
-		return nil
+	err := check(b.v0.UpdateUserWithResponse(ctx, id, api.UpdateUserBody{Name: &name}))
+	if hasStatus(err, http.StatusConflict) {
+		return ErrNameTaken
 	}
 
 	return err
+}
+
+func (b *Backend) DeleteUser(ctx context.Context, id string) error {
+	if err := b.auth.Delete(id); err != nil {
+		return err
+	}
+
+	return check(b.v0.DeleteUserWithResponse(ctx, id, &api.DeleteUserParams{WithNodes: new(true)}))
 }

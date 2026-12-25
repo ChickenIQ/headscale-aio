@@ -31,14 +31,14 @@ func Demo(ctx context.Context, pages map[string]templ.Component) ([]byte, error)
 		return nil, err
 	}
 
-	site := strings.Replace(html["/ui/nodes"], "</head>", "<style>"+string(css)+"</style></head>", 1)
+	site := strings.Replace(html["/aio/nodes"], "</head>", "<style>"+string(css)+"</style></head>", 1)
 	site = strings.Replace(site, "</body>", "<script>const pages = "+string(data)+"</script>"+demoScript+"</body>", 1)
 	return []byte(site), nil
 }
 
 const demoScript = `<script>
 	const show = () => {
-		const doc = new DOMParser().parseFromString(pages[location.hash.slice(1)] ?? pages['/ui/nodes'], 'text/html')
+		const doc = new DOMParser().parseFromString(pages[location.hash.slice(1)] ?? pages['/aio/nodes'], 'text/html')
 		document.title = doc.title
 		document.body.replaceWith(doc.body)
 		document.body.querySelectorAll('script').forEach(old => {
@@ -47,7 +47,7 @@ const demoScript = `<script>
 			old.replaceWith(s)
 		})
 
-		const title = document.querySelector('header a[href="/ui/"]')
+		const title = document.querySelector('header a[href="/aio/"]')
 		if (title) {
 			title.style.cssText = 'display: flex; align-items: baseline; gap: 0.5rem'
 			title.insertAdjacentHTML('beforeend', '<span class="badge" data-variant="secondary">DEMO</span>')
@@ -56,11 +56,11 @@ const demoScript = `<script>
 	}
 
 	document.addEventListener('click', e => {
-		const a = e.target.closest('a[href^="/ui/"]')
+		const a = e.target.closest('a[href^="/aio/"]')
 		if (!a) return
 
 		e.preventDefault()
-		location.hash = a.getAttribute('href') === '/ui/' ? '/ui/nodes' : a.getAttribute('href')
+		location.hash = a.getAttribute('href') === '/aio/' ? '/aio/nodes' : a.getAttribute('href')
 	}, true)
 
 	let last = 0

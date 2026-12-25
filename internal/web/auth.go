@@ -2,35 +2,42 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
-func (s *server) wrap(minRole backend.Role, handle handler) http.Handler {
+func (s *server) wrap(minRole auth.Role, handle handler) http.Handler {
 	h := func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		defer cancel()
 
 		r = r.WithContext(ctx)
-		acc, ok := s.hs.FromHash(s.sm.GetString(r.Context(), "hash"))
-		if minRole != backend.None && !ok {
-			http.Redirect(w, r, "/ui/login", http.StatusSeeOther)
-			return
+		a, err := s.auth.FromSession(r.Context())
+		u := auth.User{Account: a}
+		if err == nil && !s.recovery {
+			u, err = s.hs.FetchUser(r.Context(), a.ID)
 		}
 
-		if err := s.hs.UpdateLastSeen(acc); err != nil {
+		if err != nil && !errors.Is(err, auth.ErrNoUser) {
 			handleError(w, r, err)
 			return
 		}
 
-		r = r.WithContext(backend.WithUser(r.Context(), acc))
-		if minRole != backend.None && !acc.Role.AtLeast(minRole) {
+		if minRole != auth.None && err != nil {
+			http.Redirect(w, r, "/aio/login", http.StatusSeeOther)
+			return
+		}
+
+		r = r.WithContext(auth.WithUser(r.Context(), u))
+		if minRole != auth.None && !u.Role.AtLeast(minRole) {
 			handleError(w, r, errDenied)
 			return
 		}
@@ -46,7 +53,7 @@ func (s *server) wrap(minRole backend.Role, handle handler) http.Handler {
 		}
 	}
 
-	return http.NewCrossOriginProtection().Handler(s.sm.LoadAndSave(http.HandlerFunc(h)))
+	return http.NewCrossOriginProtection().Handler(s.auth.LoadAndSave(http.HandlerFunc(h)))
 }
 
 func (s *server) requireNodeManager(next handler) handler {
@@ -56,7 +63,7 @@ func (s *server) requireNodeManager(next handler) handler {
 			return err
 		}
 
-		if !currentUser(r).CanManage(n.Owner) {
+		if !currentUser(r).CanManage(common.OwnerID(n.Owner)) {
 			return errDenied
 		}
 
@@ -85,17 +92,12 @@ func (s *server) canApprove(r *http.Request, n *api.Node) bool {
 		return true
 	}
 
-	if a.Role != backend.Manager {
+	if a.Role != auth.Manager {
 		return false
 	}
 
-	user, err := n.Owner.GetOrEmpty().User.Get()
-	if err != nil {
-		return false
-	}
-
-	owner, ok := s.hs.FetchAccount(user.Id)
-	return ok && owner.Role != backend.Admin
+	owner, err := s.auth.Find(common.OwnerID(n.Owner))
+	return err == nil && owner.Role != auth.Admin
 }
 
 func (s *server) requireKeyViewer(next handler) handler {
@@ -106,8 +108,7 @@ func (s *server) requireKeyViewer(next handler) handler {
 		}
 
 		a := currentUser(r)
-		owner, _ := k.Owner.GetOrEmpty().User.Get()
-		if k.Description == internalDescription || !a.IsAdmin() && owner.Id != a.ID {
+		if k.Description == internalDescription || !a.IsAdmin() && common.OwnerID(k.Owner) != a.ID {
 			return errDenied
 		}
 
@@ -122,7 +123,7 @@ func (s *server) requireKeyManager(next handler) handler {
 			return err
 		}
 
-		if !currentUser(r).CanManage(k.Owner) {
+		if !currentUser(r).CanManage(common.OwnerID(k.Owner)) {
 			return errDenied
 		}
 
@@ -132,9 +133,9 @@ func (s *server) requireKeyManager(next handler) handler {
 
 func (s *server) requireUserManager(next handler) handler {
 	return func(w http.ResponseWriter, r *http.Request) error {
-		u, ok := s.hs.FetchAccount(r.PathValue("id"))
-		if !ok {
-			return errNotFound
+		u, err := s.auth.Find(r.PathValue("id"))
+		if err != nil {
+			return err
 		}
 
 		if !currentUser(r).CanManageRole(u.Role) {
@@ -191,8 +192,7 @@ func (s *server) requireSSHCheckOwner(next handler) handler {
 			return err
 		}
 
-		owner, err := n.Owner.GetOrEmpty().User.Get()
-		if err != nil || owner.Id != currentUser(r).ID {
+		if common.OwnerID(n.Owner) != currentUser(r).ID {
 			return fmt.Errorf("%w: only the owner of %s can allow this", errDenied, n.Name)
 		}
 
@@ -205,35 +205,30 @@ func (s *server) loginPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) error {
-	a, ok := s.hs.Login(strings.TrimSpace(r.FormValue("token")))
-	if !ok {
+	a, err := s.auth.FromHash(common.Hash(strings.TrimSpace(r.FormValue("token"))))
+	if errors.Is(err, auth.ErrNoUser) {
 		return errToken
 	}
 
-	if err := s.renewSession(r.Context(), "hash", a.Hash); err != nil {
+	if err != nil {
 		return err
 	}
 
-	return redirect(w, r, "/ui/nodes")
-}
-
-func (s *server) renewSession(ctx context.Context, key string, value any) error {
-	if err := s.sm.RenewToken(ctx); err != nil {
+	if err := s.auth.Renew(r.Context(), a.Hash); err != nil {
 		return err
 	}
 
-	s.sm.Put(ctx, key, value)
-	return nil
+	return redirect(w, r, "/aio/nodes")
 }
 
 func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
-	if err := s.sm.Destroy(r.Context()); err != nil {
+	if err := s.auth.Destroy(r.Context()); err != nil {
 		return err
 	}
 
-	return redirect(w, r, "/ui/login")
+	return redirect(w, r, "/aio/login")
 }
 
-func currentUser(r *http.Request) backend.User {
-	return backend.FromContext(r.Context())
+func currentUser(r *http.Request) auth.User {
+	return auth.CurrentUser(r.Context())
 }

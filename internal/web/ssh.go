@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
@@ -16,13 +16,13 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if s.hs.Config().Node.DeviceApproval && !currentUser(r).Role.AtLeast(backend.Manager) {
+	if s.hs.Config().Node.DeviceApproval && !currentUser(r).Role.AtLeast(auth.Manager) {
 		return errDenied
 	}
 
 	user := r.FormValue("user")
 	if user == "" || len(n.Addresses) == 0 {
-		return redirect(w, r, "/ui/nodes/"+n.Id)
+		return redirect(w, r, "/aio/nodes/"+n.Id)
 	}
 
 	if err := s.deleteOldConsoles(r.Context(), currentUser(r).ID); err != nil {
@@ -40,7 +40,6 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	w.Header().Set("Cache-Control", "no-store")
 	return render(w, r, page.SSH(n, user, key))
 }
 
