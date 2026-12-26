@@ -44,14 +44,6 @@ func empty(res interface{ Err() error }, err error) error {
 	return res.Err()
 }
 
-func orNil(s string) *string {
-	if s == "" {
-		return nil
-	}
-
-	return &s
-}
-
 func hasStatus(err error, code int) bool {
 	re, ok := errors.AsType[*api.ResponseError](err)
 	return ok && re.Response != nil && re.Response.StatusCode == code

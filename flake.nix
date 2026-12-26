@@ -26,26 +26,17 @@
             pkg:
             pkgs.buildGoModule {
               vendorHash = "sha256-agK4ljcf3+a4wMMFuv/Dd8NMmdD7cFOQQqQryas4qBo=";
+              nativeBuildInputs = [ pkgs.templ ];
               subPackages = [ "cmd/${pkg}" ];
+              preBuild = "templ generate";
               name = "headscale-aio";
               env.CGO_ENABLED = 0;
               proxyVendor = true;
               src = ./.;
-
-              nativeBuildInputs = with pkgs; [
-                tailwindcss_4
-                templ
-              ];
-
               ldflags = [
                 "-s"
                 "-w"
               ];
-
-              preBuild = ''
-                templ generate
-                tailwindcss --minify -i internal/page/tailwind.css -o internal/page/app.css
-              '';
             };
         in
         {

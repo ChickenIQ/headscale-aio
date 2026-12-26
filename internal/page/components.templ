@@ -76,8 +76,8 @@ templ card(title, desc string) {
 	</div>
 }
 
-templ formCard(title, desc string, attrs templ.Attributes) {
-	<form method="post" class="w-full" { attrs... }>
+templ formCard(title, desc, toast string) {
+	<form method="post" class="w-full" data-toast={ toast }>
 		@card(title, desc) {
 			{ children... }
 		}
@@ -219,7 +219,7 @@ templ badge(label, variant string) {
 templ danger(title, desc, submit, confirm, action, msg string) {
 	@rows("danger") {
 		@actionRow(title, desc) {
-			@dialog(submit, "destructive", confirm, "delete", action, toast(msg)) {
+			@dialog(submit, "destructive", confirm, "delete", action, msg) {
 				{ children... }
 			}
 		}
@@ -288,10 +288,10 @@ templ table(headers ...string) {
 	</div>
 }
 
-templ dialog(label, variant, title, method, action string, attrs templ.Attributes) {
+templ dialog(label, variant, title, method, action, toast string) {
 	<button type="button" class="btn" data-variant={ variant } commandfor={ action } command="show-modal">{ label }</button>
 	<dialog id={ action } class="dialog overscroll-contain" closedby="any">
-		<form method={ method } action={ action } { attrs... }>
+		<form method={ method } action={ action } data-toast={ toast }>
 			<header>
 				<h2>{ title }</h2>
 			</header>
@@ -424,10 +424,10 @@ templ userSelect(users []auth.User, selected string) {
 	</div>
 }
 
-templ roleSelect(selected auth.Role) {
+templ roleSelect(selected auth.Role, withService bool) {
 	<select id="role" name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
-		for _, r := range []auth.Role{auth.Admin, auth.Manager, auth.Member, auth.Viewer} {
-			if auth.CurrentUser(ctx).CanManageRole(r) {
+		for _, r := range []auth.Role{auth.Admin, auth.Manager, auth.Member, auth.Viewer, auth.Service} {
+			if (withService || r != auth.Service) && auth.CurrentUser(ctx).CanFor(auth.ManageUsers, auth.Account{Role: r}) {
 				<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
 			}
 		}

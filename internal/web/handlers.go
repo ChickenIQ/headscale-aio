@@ -57,48 +57,36 @@ func sessionLoader(fetch func(context.Context) (auth.User, error)) func(http.Han
 	}
 }
 
-func roleChecker(role auth.Role) func(http.Handler) http.Handler {
+func require(p auth.Permission) func(http.Handler) http.Handler {
+	return requireFor(p, nil)
+}
+
+func requireFor(p auth.Permission, owner func(*http.Request) (auth.Account, error)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			u := currentUser(r)
-			if u.ID == "" {
+			u := caller(r)
+			if !u.IsValid() {
 				http.Redirect(w, r, "/aio/login", http.StatusSeeOther)
 				return
 			}
 
-			if !u.Role.AtLeast(role) {
+			allowed := u.Can(p)
+			if owner != nil {
+				o, err := owner(r)
+				if err != nil {
+					renderError(w, r, err)
+					return
+				}
+
+				allowed = u.CanFor(p, o)
+			}
+
+			if !allowed {
 				renderError(w, r, errDenied)
 				return
 			}
 
 			next.ServeHTTP(w, r)
-		})
-	}
-}
-
-func accessChecker(fn func(*http.Request) error) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if err := fn(r); err != nil {
-				renderError(w, r, err)
-				return
-			}
-
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
-func resourceLoader[T any](fetch func(context.Context, string) (T, error)) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			v, err := fetch(r.Context(), r.PathValue("id"))
-			if err != nil {
-				renderError(w, r, err)
-				return
-			}
-
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey[T]{}, v)))
 		})
 	}
 }
@@ -124,7 +112,7 @@ func rateLimiter(cfg types.Config) func(http.Handler) http.Handler {
 
 		ip, _, _ = strings.Cut(ip, "%")
 		return httprate.CanonicalizeIP(ip), nil
-	})
+	}, httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) { renderError(w, r, errLimited) }))
 }
 
 func redirectTo(url string) http.HandlerFunc {

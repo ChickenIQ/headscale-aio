@@ -45,19 +45,6 @@ func (b *Backend) FetchUser(ctx context.Context, id string) (auth.User, error) {
 	return auth.User{Account: a, User: *hu}, nil
 }
 
-func (b *Backend) FetchSessionUser(ctx context.Context) (auth.User, error) {
-	a, err := b.auth.FromSession(ctx)
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	return b.FetchUser(ctx, a.ID)
-}
-
-func (b *Backend) FetchAccount(_ context.Context, id string) (auth.Account, error) {
-	return b.auth.Find(id)
-}
-
 func (b *Backend) CreateUser(ctx context.Context, name string, role auth.Role) (auth.Account, string, error) {
 	hu, err := value(b.v0.CreateUserWithResponse(ctx, api.CreateUserBody{Name: name}))
 	if hasStatus(err, http.StatusConflict) {

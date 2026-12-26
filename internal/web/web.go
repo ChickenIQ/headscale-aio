@@ -18,7 +18,14 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 	s := &server{auth: a, hs: h}
 
 	r := newRouter(a)
-	r.Use(sessionLoader(h.FetchSessionUser))
+	r.Use(sessionLoader(func(ctx context.Context) (auth.User, error) {
+		acc, err := a.FromSession(ctx)
+		if err != nil {
+			return auth.User{}, err
+		}
+
+		return h.FetchUser(ctx, acc.ID)
+	}))
 
 	r.Route("/aio", func(r chi.Router) {
 		r.Get("/*", redirectTo("/aio/nodes"))
@@ -30,52 +37,43 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 		})
 
 		r.Group(func(r chi.Router) {
-			r.Use(roleChecker(auth.Viewer))
+			r.Use(require(auth.View))
 			r.Post("/logout", handle(s.logout))
 
 			r.Route("/nodes", func(r chi.Router) {
 				r.Get("/", handle(s.nodesPage))
 
 				r.Route("/{id}", func(r chi.Router) {
-					r.Use(resourceLoader(h.FetchNodeOwner))
-					r.Use(resourceLoader(h.FetchNode))
-
 					r.Get("/", handle(s.nodePage))
-					r.With(roleChecker(auth.Member)).Get("/ssh", handle(s.sshPage))
-					r.With(roleChecker(auth.Manager), accessChecker(canApproveNode)).Put("/approval", handle(s.setNodeApproval))
 
 					r.Group(func(r chi.Router) {
-						r.Use(roleChecker(auth.Member))
-						r.Use(accessChecker(canManageNode))
+						r.Use(requireFor(auth.ManageNodes, s.nodeOwner))
+
 						r.Put("/name", handle(s.renameNode))
 						r.Post("/expire", handle(s.expireNode))
 						r.Post("/update", handle(s.updateNodeClient))
 						r.Delete("/", handle(s.deleteNode))
 					})
 
-					r.Group(func(r chi.Router) {
-						r.Use(roleChecker(auth.Admin))
-						r.Put("/tags", handle(s.setNodeTags))
-						r.Put("/routes", handle(s.setNodeRoutes))
-						r.Put("/expiry", handle(s.setNodeExpiry))
-					})
+					r.With(require(auth.ManageTags)).Put("/tags", handle(s.setNodeTags))
+					r.With(require(auth.ManageRoutes)).Put("/routes", handle(s.setNodeRoutes))
+					r.With(require(auth.ManageExpiry)).Put("/expiry", handle(s.setNodeExpiry))
+
+					r.With(require(auth.UseSSH)).Get("/ssh", handle(s.sshPage))
+					r.With(requireFor(auth.ApproveDevices, s.nodeOwner)).Put("/approval", handle(s.setNodeApproval))
 				})
 			})
 
 			r.Route("/register/{id}", func(r chi.Router) {
-				r.Use(roleChecker(auth.Member))
-				r.Use(resourceLoader(h.FetchAuthRequest))
-				r.Use(accessChecker(isRegistration))
+				r.Use(requireFor(auth.RegisterDevices, s.registrationOwner))
 
 				r.Get("/", handle(s.registerPage))
-				r.Post("/", handle(s.registerNode))
+				r.With(requireFor(auth.RegisterDevices, s.formOwner)).Post("/", handle(s.registerNode))
 				r.Delete("/", handle(s.rejectRequest))
 			})
 
 			r.Route("/ssh-check/{id}", func(r chi.Router) {
-				r.Use(resourceLoader(h.FetchSSHCheckSource))
-				r.Use(resourceLoader(h.FetchAuthRequest))
-				r.Use(accessChecker(isOwnSSHCheck))
+				r.Use(requireFor(auth.ApproveSSH, s.sshCheckOwner))
 
 				r.Get("/", handle(s.sshCheckPage))
 				r.Post("/", handle(s.approveSSHCheck))
@@ -84,38 +82,37 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 
 			r.Route("/keys", func(r chi.Router) {
 				r.Get("/", handle(s.keysPage))
-				r.With(roleChecker(auth.Member)).Post("/", handle(s.createKey))
+				r.With(requireFor(auth.CreateKeys, s.formOwner)).Post("/", handle(s.createKey))
 
 				r.Route("/{id}", func(r chi.Router) {
-					r.Use(resourceLoader(h.FetchKey))
-					r.With(accessChecker(canViewKey)).Get("/", handle(s.keyPage))
-					r.With(roleChecker(auth.Member), accessChecker(canManageKey)).Delete("/", handle(s.revokeKey))
+					r.With(requireFor(auth.ViewKeys, s.keyOwner)).Get("/", handle(s.keyPage))
+					r.With(requireFor(auth.RevokeKeys, s.keyOwner)).Delete("/", handle(s.revokeKey))
 				})
 			})
 
 			r.Route("/users", func(r chi.Router) {
 				r.Get("/", handle(s.usersPage))
-				r.With(roleChecker(auth.Manager)).Post("/", handle(s.createUser))
+				r.With(require(auth.ManageUsers)).Post("/", handle(s.createUser))
 
 				r.Route("/{id}", func(r chi.Router) {
-					r.Use(resourceLoader(h.FetchAccount))
-
 					r.Group(func(r chi.Router) {
-						r.Use(accessChecker(canViewUser))
+						r.Use(requireFor(auth.ViewUsers, s.pathAccount))
+
 						r.Get("/", handle(s.userPage))
 						r.Post("/token", handle(s.resetToken))
 					})
 
 					r.Group(func(r chi.Router) {
-						r.Use(roleChecker(auth.Manager))
-						r.Use(accessChecker(canManageUser))
+						r.Use(requireFor(auth.ManageUsers, s.pathAccount))
+
 						r.Put("/role", handle(s.setUserRole))
 						r.Put("/name", handle(s.renameUser))
 						r.Delete("/", handle(s.deleteUser))
 					})
 
 					r.Group(func(r chi.Router) {
-						r.Use(roleChecker(auth.Admin))
+						r.Use(require(auth.ManageAPIKeys))
+
 						r.Post("/api-keys", handle(s.createAPIKey))
 						r.Delete("/api-keys/{key}", handle(s.revokeAPIKey))
 					})
@@ -123,7 +120,8 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 			})
 
 			r.Group(func(r chi.Router) {
-				r.Use(roleChecker(auth.Admin))
+				r.Use(require(auth.EditSettings))
+
 				r.Get("/policy", handle(s.policyPage))
 				r.Put("/policy", handle(s.savePolicy))
 				r.Get("/config", handle(s.configPage))
@@ -167,7 +165,6 @@ func serve(ctx context.Context, addr string, h http.Handler) error {
 
 func newMux(aio http.Handler) *http.ServeMux {
 	m := http.NewServeMux()
-	m.HandleFunc("GET /aio/app.css", page.ServeCSS)
 	m.Handle("/aio/", aio)
 	return m
 }

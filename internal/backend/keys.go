@@ -34,8 +34,8 @@ func (b *Backend) CreateKey(ctx context.Context, body api.CreateAuthKeyBody) (st
 	return key.Key, nil
 }
 
-func (b *Backend) FetchKeys(ctx context.Context, userID string) ([]api.AuthKey, error) {
-	keys, err := b.v0.ListAuthKeysAll(ctx, &api.ListAuthKeysParams{User: orNil(userID)})
+func (b *Backend) FetchKeys(ctx context.Context) ([]api.AuthKey, error) {
+	keys, err := b.v0.ListAuthKeysAll(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

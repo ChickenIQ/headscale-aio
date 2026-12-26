@@ -13,7 +13,6 @@ templ layout(title, section string) {
 }
 
 templ page(title string, header templ.Component) {
-	{{ onError := "select:#error>li target:#toaster swap:'beforeend show:none ignoreTitle:true' push:false replace:false" }}
 	<!DOCTYPE html>
 	<html lang="en" class="dark">
 		<head>
@@ -22,35 +21,167 @@ templ page(title string, header templ.Component) {
 			<meta name="color-scheme" content="dark"/>
 			<meta name="darkreader-lock"/>
 			<meta name="theme-color" content="#000000"/>
+			<meta name="turbo-prefetch" content="false"/>
+			<meta name="turbo-refresh-scroll" content="preserve"/>
 			<title>{ title } - headscale-aio</title>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/basecoat.cdn.min.css" integrity="sha384-Xmc/bN9Q+O4kd7ZXS49ETwK7qlq1vc8609YvNvio5YzTxWxa/CGXnS4jPgHN3L3J" crossorigin="anonymous"/>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.1/index.css" integrity="sha384-if8MdL2mPpInuz+gfwSqWsp0oVymAAWrxIgU35SlqXZzzjvGAQmx91Y+mMGGibpp" crossorigin="anonymous"/>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.3.1/index.css" integrity="sha384-NST9F93++1eck4FnDE0yqyWiwNNfBoWDI9qHmFymatO15xmb9YIy6A3BP1wUJs2A" crossorigin="anonymous"/>
-			if !isDemo(ctx) {
-				<link rel="stylesheet" href={ cssPath }/>
-			}
+			<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js" integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
+			<style type="text/tailwindcss">
+				@theme {
+					--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+					--font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+				}
+				@theme inline {
+					--color-card: var(--card);
+					--color-muted: var(--muted);
+					--color-muted-foreground: var(--muted-foreground);
+					--color-accent: var(--accent);
+					--color-popover: var(--popover);
+					--color-background: var(--background);
+					--color-foreground: var(--foreground);
+					--color-destructive: var(--destructive);
+					--color-warning: var(--warning);
+					--color-success: var(--success);
+					--color-info: var(--info);
+				}
+				:root.dark {
+					--background: #000000;
+					--foreground: #ededed;
+					--card: #0a0a0a;
+					--card-foreground: #ededed;
+					--popover: #111111;
+					--popover-foreground: #ededed;
+					--primary: #ededed;
+					--primary-foreground: #0a0a0a;
+					--secondary: #1a1a1a;
+					--secondary-foreground: #ededed;
+					--muted: #1a1a1a;
+					--muted-foreground: #a1a1a1;
+					--accent: #1f1f1f;
+					--accent-foreground: #ededed;
+					--destructive: #e5484d;
+					--warning: #ffc53d;
+					--success: #30a46c;
+					--info: #0090ff;
+					--border: rgb(255 255 255 / 0.1);
+					--input: rgb(255 255 255 / 0.14);
+					--radius: 0.5rem;
+				}
+				[data-tone] { @apply border-2; }
+				[data-tone=warning] { @apply border-warning/30 bg-warning/10; }
+				[data-tone=error] { @apply border-destructive/30 bg-destructive/10; }
+				[data-tone=danger] { @apply border-destructive/40; }
+				[data-tooltip]::before { @apply border bg-popover font-sans font-normal text-foreground shadow-lg; }
+				.combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
+				nav.tabs { @apply h-11 p-0 sm:h-14; }
+				nav.tabs > a { @apply h-full px-3 font-normal; }
+				nav.tabs > a::after { @apply inset-x-3 bottom-0 rounded-full; }
+				.badge { @apply h-auto rounded-md; }
+				.badge[data-variant=destructive] { @apply border border-destructive/20 bg-destructive/5 text-destructive; }
+				.badge[data-variant=warning] { @apply border border-warning/20 bg-warning/5 text-warning; }
+				.badge[data-variant=info] { @apply border border-info/20 bg-info/5 text-info; }
+				.toaster .toast section { @apply cursor-text select-text; }
+				tbody tr:has(a) { cursor: pointer; }
+				th[aria-sort=ascending] button::after { content: "↓"; }
+				th[aria-sort=descending] button::after { content: "↑"; }
+				select.select, select.select::picker(select) { appearance: base-select; }
+				select.select { align-items: center; }
+				select.select::picker-icon { display: none; }
+				select.select::picker(select) { @apply mt-1 rounded-md border bg-popover p-1 shadow-lg; width: anchor-size(width); position-try-order: normal; border-color: var(--border); }
+				select.select option { @apply rounded-sm px-1.5 py-1.5 text-sm whitespace-normal wrap-anywhere; }
+				select.select option:is(:hover, :focus-visible, :checked) { @apply bg-accent; }
+				select.select option::checkmark { display: none; }
+				.ace_editor.ace-basecoat {
+					background: var(--card);
+					color: var(--foreground);
+					line-height: 1.6;
+
+					& .ace_gutter { background: var(--card); color: var(--muted-foreground); }
+					& .ace_gutter-active-line { background: none; }
+					&.ace_focus .ace_gutter-selected { color: var(--foreground); }
+					& .ace_selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
+					& .ace_cursor { color: var(--foreground); }
+					& .ace_hidden-cursors .ace_cursor { opacity: 0; }
+					& .ace_bracket { border: 1px solid var(--border); }
+					& .ace_fold { background: var(--accent); border: none; border-radius: 4px; color: var(--muted-foreground); height: auto; margin: 0; vertical-align: baseline; line-height: inherit; pointer-events: none; }
+					& .ace_indent-guide { background: none; box-shadow: inset -1px 0 var(--border); }
+					& .ace_comment { color: #6f6f6f; font-style: italic; }
+					& :is(.ace_paren, .ace_punctuation) { color: var(--foreground); }
+					& :is(.ace_variable, .ace_meta.ace_tag) { color: var(--info); }
+					& .ace_string { color: var(--success); }
+					& .ace_constant { color: #78a9ff; }
+					& :is(.ace_boolean, .ace_constant.ace_language) { color: var(--warning); }
+
+					& :is(.ace_mobile-menu, .ace_search) { background: var(--popover); border: 1px solid var(--border); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.5); font: 0.875rem/1.25rem var(--font-sans); }
+					& .ace_mobile-menu { color: var(--foreground); border-radius: 0.375rem; padding: 0.25rem; }
+					& .ace_mobile-button { padding: 0.375rem 0.5rem; border-radius: 0.25rem; }
+					& .ace_mobile-button:active { background: var(--accent); }
+
+					& .ace_search { top: 0.5rem; right: 0.5rem; display: grid; gap: 0.375rem; width: min(22rem, calc(100% - 1rem)); padding: 0.375rem; border-radius: 0.5rem; color: var(--muted-foreground); }
+					& :is(.ace_search_form, .ace_replace_form, .ace_search_options) { display: flex; align-items: center; gap: 0.25rem; margin: 0; line-height: inherit; }
+					& .ace_search_form { margin-right: 2rem; }
+					& .ace_search_field { flex: 1; min-width: 0; height: 2rem; padding: 0 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--card); color: var(--foreground); box-sizing: border-box; }
+					& :is(.ace_searchbtn, .ace_button) { display: inline-flex; align-items: center; justify-content: center; height: 2rem; min-width: 2rem; margin: 0; padding: 0 0.5rem; border: 0; border-radius: 0.375rem; background: none; color: var(--foreground); opacity: 1; }
+					& :is(.ace_searchbtn, .ace_button):hover, & .ace_button.checked { background: var(--accent); }
+					& :is(.ace_searchbtn.prev, .ace_searchbtn.next)::after { border-color: var(--muted-foreground); }
+					& .ace_search_counter { float: none; margin-right: auto; padding: 0 0.25rem; font: inherit; }
+					& .ace_search_form.ace_nomatch { outline: 0; }
+					& .ace_search_form.ace_nomatch .ace_search_field { border-color: var(--destructive); }
+					& .ace_searchbtn_close { top: 0.875rem; right: 0.75rem; filter: invert(1); }
+				}
+				@layer base {
+					*, ::before, ::after { border-color: var(--border); }
+					::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
+					a, button, input, select, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+					@media (max-width: 639px) {
+						.input, .select { font-size: 16px; }
+					}
+				}
+				@layer components {
+					[data-copy] { @apply -mx-1 cursor-pointer rounded px-1 hover:bg-muted; }
+					[data-copy]::after { content: ""; @apply ms-1 inline-block size-3 align-[-1px] bg-current opacity-0; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='14' height='14' x='8' y='8' rx='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/></svg>") center / contain no-repeat; }
+					[data-copy]:hover::after { @apply opacity-100; }
+					.dialog { @apply text-start whitespace-normal; }
+					.dialog > * > header > h2 { @apply text-base wrap-anywhere; }
+					#secret > * { @apply transition-none; }
+					@media (max-height: 40rem) {
+						.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
+					}
+					form[aria-busy=true] button:not([type=button], [form]) { @apply pointer-events-none; }
+					form[aria-busy=true] button:not([type=button], [form])::before {
+						content: "";
+						@apply size-0 shrink-0 rounded-full border-0 border-current border-r-transparent -me-2 opacity-0;
+						animation: appear 0s 200ms forwards;
+					}
+					@media (prefers-reduced-motion: no-preference) {
+						form[aria-busy=true] button:not([type=button], [form])::before { animation: spin 0.6s linear infinite, appear 0s 200ms forwards; }
+					}
+					@keyframes spin { to { rotate: 360deg; } }
+					@keyframes appear { to { width: 0.875rem; height: 0.875rem; border-width: 2px; margin-inline-end: 0; opacity: 1; } }
+				}
+			</style>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/basecoat.min.js" integrity="sha384-gYT2Gfpo9wLoQs5e4qLNg4hlne5rfcfgGxGyDet15u/S1pqbDkikEs4EW0PGizEv" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/combobox.min.js" integrity="sha384-ROMC+YlRqm5vkeD7jJMrG9w+8xQV9DLWY/Wr/xFpSSO4dZ1tRkkq4gJ49fpBDTqp" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
 			if !isDemo(ctx) {
-				<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous" defer></script>
+				<script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.23/dist/turbo.es2017-umd.js" integrity="sha384-2ePXINFSJiSCWUJkjFJGYdr2kyM132s7uBi9k+JISp4P+AjN9DXn4H/1enWEHu36" crossorigin="anonymous" defer></script>
 			}
 			<script>
-				document.addEventListener('htmx:before:history:update', e => {
-					const { history, sourceElement, response } = e.detail
-					if (history.path === location.pathname + location.search || sourceElement.tagName === 'FORM' && !response.raw.redirected) e.preventDefault()
+				let success
+				document.addEventListener('turbo:submit-end', e => {
+					success = e.detail.success ? e.target.dataset.toast : undefined
+					if (e.detail.success) e.target.closest('dialog')?.close()
 				})
-				document.addEventListener('htmx:after:request', e => {
-					const { raw, status } = e.detail.ctx.response
-					if (raw.redirected && new URL(raw.url).pathname === '/aio/login') return location.assign('/aio/login')
-					if (status < 400) e.detail.ctx.toast = e.target.dataset?.toast
-					if (e.target.tagName === 'FORM' && !raw.redirected) e.detail.ctx.swap += ' show:none'
+				document.addEventListener('turbo:load', () => {
+					if (success) document.getElementById('toaster').toast({ category: 'success', title: success })
+					success = undefined
 				})
-				document.addEventListener('htmx:after:swap', e => {
-					const title = e.detail.ctx.toast
-					if (title) document.getElementById('toaster').toast({ category: 'success', title })
+				document.addEventListener('turbo:before-cache', () => {
+					document.getElementById('secret')?.remove()
+					document.getElementById('toaster').replaceChildren()
 				})
-				document.addEventListener('htmx:response:error', e => e.target.closest('dialog')?.close())
 				document.addEventListener('pointerdown', e => e.target.closest('.toast section') && e.stopPropagation(), true)
 				document.addEventListener('input', e => {
 					const bar = e.target.closest('[data-filters]')
@@ -106,13 +237,7 @@ templ page(title string, header templ.Component) {
 			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js" integrity="sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs" crossorigin="anonymous"></script>
 			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js" integrity="sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o" crossorigin="anonymous"></script>
 		</head>
-		<body
-			class="flex min-h-dvh flex-col"
-			hx-boost:inherited="true"
-			hx-sync:inherited="drop"
-			hx-status:4xx:inherited={ onError }
-			hx-status:5xx:inherited={ onError }
-		>
+		<body class="flex min-h-dvh flex-col">
 			@header
 			<main class="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6">
 				{ children... }
@@ -124,10 +249,15 @@ templ page(title string, header templ.Component) {
 
 templ nav(section string) {
 	{{ a := auth.CurrentUser(ctx) }}
-	if a.ID != "" {
+	if a.IsValid() {
 		<header class="sticky -top-14 z-20 border-b bg-background sm:top-0">
 			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
-				<a href="/aio/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
+				<a href="/aio/" class="flex shrink-0 items-baseline gap-2 font-semibold tracking-tight">
+					headscale-aio
+					if isDemo(ctx) {
+						<span class="badge" data-variant="secondary">DEMO</span>
+					}
+				</a>
 				<div class="max-sm:hidden">
 					@tabs(section)
 				</div>
@@ -148,7 +278,7 @@ templ tabs(section string) {
 		@navLink(section, "/aio/nodes", "Nodes")
 		@navLink(section, "/aio/keys", "Keys")
 		@navLink(section, "/aio/users", "Users")
-		if auth.CurrentUser(ctx).IsAdmin() {
+		if auth.CurrentUser(ctx).Can(auth.EditSettings) {
 			@navLink(section, "/aio/policy", "Policy")
 			@navLink(section, "/aio/config", "Config")
 		}
@@ -164,18 +294,22 @@ templ navLink(section, href, label string) {
 	>{ label }</a>
 }
 
-templ errorToast(msg string) {
-	<li class="toast" data-category="error" role="alert" data-duration="10000">
-		<div class="toast-content">
-			<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
-			<section>
-				<h2 class="whitespace-pre-line first-letter:uppercase">{ msg }</h2>
-			</section>
-			<footer>
-				<button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Close">
-					<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
-				</button>
-			</footer>
-		</div>
-	</li>
+templ ErrorToast(msg string) {
+	<turbo-stream action="append" target="toaster">
+		<template>
+			<li class="toast" data-category="error" role="alert" data-duration="10000">
+				<div class="toast-content">
+					<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg>
+					<section>
+						<h2 class="whitespace-pre-line first-letter:uppercase">{ msg }</h2>
+					</section>
+					<footer>
+						<button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Close">
+							<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+						</button>
+					</footer>
+				</div>
+			</li>
+		</template>
+	</turbo-stream>
 }

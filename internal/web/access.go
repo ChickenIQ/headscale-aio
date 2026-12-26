@@ -1,82 +1,92 @@
 package web
 
 import (
-	"fmt"
+	"errors"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/common"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
-func isOwnSSHCheck(r *http.Request) error {
-	n := resource[*api.Node](r)
-	if common.OwnerID(n.Owner) != currentUser(r).ID {
-		return fmt.Errorf("%w: only the owner of %s can allow this", errDenied, n.Name)
+func (s *server) findOwner(id string) (auth.Account, error) {
+	a, err := s.auth.Find(id)
+	if errors.Is(err, auth.ErrNoUser) {
+		return auth.Account{}, nil
 	}
 
-	return nil
+	return a, err
 }
 
-func canApproveNode(r *http.Request) error {
-	a, owner := currentUser(r), resource[auth.Account](r)
-	if a.IsAdmin() {
-		return nil
-	}
-
-	if a.Role != auth.Manager || owner.ID == "" || owner.Role == auth.Admin {
-		return errDenied
-	}
-
-	return nil
+func (s *server) formOwner(r *http.Request) (auth.Account, error) {
+	return s.findOwner(formUserID(r))
 }
 
-func canManageNode(r *http.Request) error {
-	if !currentUser(r).CanManage(common.OwnerID(resource[*api.Node](r).Owner)) {
-		return errDenied
-	}
-
-	return nil
+func (s *server) pathAccount(r *http.Request) (auth.Account, error) {
+	return s.auth.Find(pathID(r))
 }
 
-func isRegistration(r *http.Request) error {
-	if resource[*api.AuthRequest](r).Kind != api.AuthRequestKindRegistration {
-		return backend.ErrNotFound
+func (s *server) nodeOwner(r *http.Request) (auth.Account, error) {
+	n, err := s.hs.FetchNode(r.Context(), pathID(r))
+	if err != nil {
+		return auth.Account{}, err
 	}
 
-	return nil
+	return s.findOwner(common.OwnerID(n.Owner))
 }
 
-func canViewKey(r *http.Request) error {
-	k, a := resource[*api.AuthKey](r), currentUser(r)
-	if !a.IsAdmin() && common.OwnerID(k.Owner) != a.ID {
-		return errDenied
+func (s *server) keyOwner(r *http.Request) (auth.Account, error) {
+	k, err := s.hs.FetchKey(r.Context(), pathID(r))
+	if err != nil {
+		return auth.Account{}, err
 	}
 
-	return nil
+	return s.findOwner(common.OwnerID(k.Owner))
 }
 
-func canManageKey(r *http.Request) error {
-	if !currentUser(r).CanManage(common.OwnerID(resource[*api.AuthKey](r).Owner)) {
-		return errDenied
+func (s *server) registrationOwner(r *http.Request) (auth.Account, error) {
+	if _, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), api.AuthRequestKindRegistration); err != nil {
+		return auth.Account{}, err
 	}
 
-	return nil
+	return caller(r).Account, nil
 }
 
-func canViewUser(r *http.Request) error {
-	if resource[auth.Account](r).ID == currentUser(r).ID {
-		return nil
+func (s *server) sshCheckOwner(r *http.Request) (auth.Account, error) {
+	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), api.AuthRequestKindSshCheck)
+	if err != nil {
+		return auth.Account{}, err
 	}
 
-	return canManageUser(r)
+	src, err := req.Source.Get()
+	if err != nil {
+		return auth.Account{}, err
+	}
+
+	n, err := s.hs.FetchNode(r.Context(), src.Id)
+	if err != nil {
+		return auth.Account{}, err
+	}
+
+	return s.findOwner(common.OwnerID(n.Owner))
 }
 
-func canManageUser(r *http.Request) error {
-	if !currentUser(r).CanManageRole(resource[auth.Account](r).Role) {
-		return errDenied
+func (s *server) formAccount(r *http.Request) (auth.Account, error) {
+	acc, err := s.auth.FromHash(common.Hash(strings.TrimSpace(r.FormValue("token"))))
+	if errors.Is(err, auth.ErrNoUser) {
+		return auth.Account{}, errToken
 	}
 
-	return nil
+	return acc, err
+}
+
+func (s *server) allowedUsers(r *http.Request, p auth.Permission) ([]auth.User, error) {
+	users, err := s.hs.FetchUsers(r.Context())
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(users, func(u auth.User) bool { return !caller(r).CanFor(p, u.Account) }), nil
 }

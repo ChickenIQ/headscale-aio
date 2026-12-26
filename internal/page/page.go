@@ -2,10 +2,6 @@ package page
 
 import (
 	"cmp"
-	"crypto/sha256"
-	_ "embed"
-	"fmt"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,43 +9,16 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/oapi-codegen/nullable"
 )
 
-//go:embed app.css
-var css []byte
-var cssPath = fmt.Sprintf("/aio/app.css?v=%x", sha256.Sum256(css))
-
-const gone = "target:body swap:innerHTML push:false replace:false"
-
-func ServeCSS(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	w.Write(css)
-}
-
-var secretModal = templ.Attributes{
-	"hx-swap":   "outerSync ignoreTitle:true",
-	"hx-target": "closest dialog",
-	"hx-select": "#secret",
-}
-
-var secretCard = templ.Attributes{
-	"hx-swap":   "outerHTML ignoreTitle:true",
-	"hx-select": "#secret",
-	"hx-target": "this",
-}
-
 var docs = map[string]string{
 	"Config": "https://headscale.net/stable/ref/configuration/",
 	"Policy": "https://headscale.net/stable/ref/acls/",
-}
-
-func toast(msg string) templ.Attributes {
-	return templ.Attributes{"data-toast": msg}
 }
 
 func joinText(deviceApproval bool) string {
@@ -215,6 +184,10 @@ func ownerAttrs(o api.UserOrTags) templ.Attributes {
 	}
 
 	return templ.Attributes{"data-owner": u.Id}
+}
+
+func ownerAccount(o api.UserOrTags) auth.Account {
+	return auth.Account{ID: common.OwnerID(o)}
 }
 
 func ownerSort(o api.UserOrTags) string {

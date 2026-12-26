@@ -11,12 +11,20 @@ func (s *Store) Create(id string, role Role) (Account, string, error) {
 		return Account{}, "", errUnknownRole
 	}
 
-	token, hash := newToken()
-	a := Account{ID: id, Role: role, Hash: hash}
+	a := Account{ID: id, Role: role}
+	var token string
+	if a.Can(LogIn) {
+		token, a.Hash = newToken()
+	}
+
 	return a, token, s.db.Create(&a).Error
 }
 
 func (s *Store) FromHash(hash string) (Account, error) {
+	if hash == "" {
+		return Account{}, ErrNoUser
+	}
+
 	a, err := find(s.db, "hash = ?", hash)
 	if err != nil {
 		return Account{}, err
@@ -50,6 +58,15 @@ func (s *Store) SetRole(id string, role Role) error {
 	}
 
 	return s.db.Transaction(func(tx *gorm.DB) error {
+		a, err := find(tx, "id = ?", id)
+		if err != nil {
+			return err
+		}
+
+		if a.Role == Service || role == Service {
+			return ErrFixedRole
+		}
+
 		if role != Admin && isLastAdmin(tx, id) {
 			return ErrLastAdmin
 		}

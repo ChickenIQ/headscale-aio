@@ -31,8 +31,7 @@ func Demo(ctx context.Context, pages map[string]templ.Component) ([]byte, error)
 		return nil, err
 	}
 
-	site := strings.Replace(html["/aio/nodes"], "</head>", "<style>"+string(css)+"</style></head>", 1)
-	site = strings.Replace(site, "</body>", "<script>const pages = "+string(data)+"</script>"+demoScript+"</body>", 1)
+	site := strings.Replace(html["/aio/nodes"], "</body>", "<script>const pages = "+string(data)+"</script>"+demoScript+"</body>", 1)
 	return []byte(site), nil
 }
 
@@ -46,12 +45,6 @@ const demoScript = `<script>
 			s.textContent = old.textContent
 			old.replaceWith(s)
 		})
-
-		const title = document.querySelector('header a[href="/aio/"]')
-		if (title) {
-			title.style.cssText = 'display: flex; align-items: baseline; gap: 0.5rem'
-			title.insertAdjacentHTML('beforeend', '<span class="badge" data-variant="secondary">DEMO</span>')
-		}
 		scrollTo(0, 0)
 	}
 

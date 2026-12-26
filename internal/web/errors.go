@@ -16,7 +16,13 @@ import (
 )
 
 func renderError(w http.ResponseWriter, r *http.Request, err error) {
-	render(w, r, page.Error(errorMessage(err)), templ.WithStatus(errorStatus(err)))
+	msg, status := errorMessage(err), templ.WithStatus(errorStatus(err))
+	if wantsStream(r) {
+		render(w, r, page.ErrorToast(msg), status)
+		return
+	}
+
+	render(w, r, page.Error(msg), status)
 }
 
 func errorStatus(err error) int {
@@ -31,9 +37,11 @@ func errorStatus(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, errInvalid):
 		return http.StatusBadRequest
+	case errors.Is(err, errLimited):
+		return http.StatusTooManyRequests
 	case errors.Is(err, backend.ErrNotFound), errors.Is(err, auth.ErrNoUser):
 		return http.StatusNotFound
-	case errors.Is(err, backend.ErrNameTaken), errors.Is(err, auth.ErrLastAdmin):
+	case errors.Is(err, backend.ErrNameTaken), errors.Is(err, auth.ErrLastAdmin), errors.Is(err, auth.ErrFixedRole):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError

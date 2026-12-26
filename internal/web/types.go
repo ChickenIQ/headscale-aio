@@ -3,13 +3,15 @@ package web
 import (
 	"errors"
 	"net/http"
-	"sync"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 )
 
+const streamType = "text/vnd.turbo-stream.html"
+
 var (
+	errLimited = errors.New("too many requests, try again later")
 	errInvalid = errors.New("invalid input")
 	errToken   = errors.New("invalid token")
 	errDenied  = errors.New("not allowed")
@@ -24,10 +26,7 @@ var updateRefusedReasons = map[string]string{
 
 type handler func(http.ResponseWriter, *http.Request) error
 
-type ctxKey[T any] struct{}
-
 type server struct {
-	hs       *backend.Backend
-	auth     *auth.Store
-	apiKeyMu sync.Mutex
+	hs   *backend.Backend
+	auth *auth.Store
 }

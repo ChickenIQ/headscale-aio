@@ -1,10 +1,7 @@
 package web
 
 import (
-	"errors"
-	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
@@ -15,11 +12,7 @@ import (
 )
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) error {
-	a, err := s.auth.FromHash(common.Hash(strings.TrimSpace(r.FormValue("token"))))
-	if errors.Is(err, auth.ErrNoUser) {
-		return errToken
-	}
-
+	a, err := s.formAccount(r)
 	if err != nil {
 		return err
 	}
@@ -40,43 +33,43 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setNodeApproval(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.SetNodeApproval(r.Context(), r.PathValue("id"), r.FormValue("approved") == "on"); err != nil {
+	if err := s.hs.SetNodeApproval(r.Context(), pathID(r), r.FormValue("approved") == "on"); err != nil {
 		return err
 	}
 
-	return s.nodePage(w, r)
+	return back(w, r)
 }
 
 func (s *server) renameNode(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.RenameNode(r.Context(), r.PathValue("id"), strings.TrimSpace(r.FormValue("name"))); err != nil {
+	if err := s.hs.RenameNode(r.Context(), pathID(r), strings.TrimSpace(r.FormValue("name"))); err != nil {
 		return err
 	}
 
-	return s.nodePage(w, r)
+	return back(w, r)
 }
 
 func (s *server) expireNode(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.ExpireNode(r.Context(), r.PathValue("id")); err != nil {
+	if err := s.hs.ExpireNode(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
-	return s.nodePage(w, r)
+	return back(w, r)
 }
 
 func (s *server) updateNodeClient(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.UpdateNodeClient(r.Context(), r.PathValue("id")); err != nil {
+	if err := s.hs.UpdateNodeClient(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
-	return s.nodePage(w, r)
+	return back(w, r)
 }
 
 func (s *server) deleteNode(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.DeleteNode(r.Context(), r.PathValue("id")); err != nil {
+	if err := s.hs.DeleteNode(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
-	return redirect(w, r, "/aio/nodes")
+	return back(w, r)
 }
 
 func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
@@ -85,11 +78,11 @@ func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if err := s.hs.SetNodeTags(r.Context(), r.PathValue("id"), tags); err != nil {
+	if err := s.hs.SetNodeTags(r.Context(), pathID(r), tags); err != nil {
 		return err
 	}
 
-	return s.nodePage(w, r)
+	return back(w, r)
 }
 
 func (s *server) setNodeRoutes(w http.ResponseWriter, r *http.Request) error {
@@ -98,63 +91,41 @@ func (s *server) setNodeRoutes(w http.ResponseWriter, r *http.Request) error {
 		routes = append(routes, "0.0.0.0/0", "::/0")
 	}
 
-	if err := s.hs.SetNodeRoutes(r.Context(), r.PathValue("id"), routes); err != nil {
+	if err := s.hs.SetNodeRoutes(r.Context(), pathID(r), routes); err != nil {
 		return err
 	}
 
-	return s.nodePage(w, r)
+	return back(w, r)
 }
 
 func (s *server) setNodeExpiry(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.SetNodeExpiry(r.Context(), r.PathValue("id"), r.FormValue("expiry") == "on"); err != nil {
+	if err := s.hs.SetNodeExpiry(r.Context(), pathID(r), r.FormValue("expiry") == "on"); err != nil {
 		return err
 	}
 
-	return s.nodePage(w, r)
+	return back(w, r)
 }
 
 func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
-	nodes, err := s.hs.FetchNodes(r.Context())
+	n, err := s.hs.RegisterNode(r.Context(), pathID(r), formUserID(r))
 	if err != nil {
 		return err
-	}
-
-	userID := formUserID(r)
-	n, err := s.hs.RegisterNode(r.Context(), r.PathValue("id"), userID)
-	if err != nil {
-		return err
-	}
-
-	known := slices.ContainsFunc(nodes, func(m api.Node) bool {
-		return m.MachineKey == n.MachineKey && m.Approved && common.OwnerID(m.Owner) == userID
-	})
-
-	// Until hs adds a better way
-	// https://github.com/juanfont/headscale/issues/3953
-	if s.hs.Config().Node.DeviceApproval && !known {
-		if err := s.hs.SetNodeApproval(r.Context(), n.Id, false); err != nil {
-			return errors.Join(err, s.hs.DeleteNode(r.Context(), n.Id))
-		}
 	}
 
 	return redirect(w, r, "/aio/nodes/"+n.Id)
 }
 
 func (s *server) approveSSHCheck(w http.ResponseWriter, r *http.Request) error {
-	a, err := s.auth.FromHash(common.Hash(strings.TrimSpace(r.FormValue("token"))))
-	if errors.Is(err, auth.ErrNoUser) {
-		return errToken
-	}
-
+	a, err := s.formAccount(r)
 	if err != nil {
 		return err
 	}
 
-	if a.ID != currentUser(r).ID {
+	if a.ID != caller(r).ID {
 		return errToken
 	}
 
-	if err := s.hs.ApproveSSHCheck(r.Context(), r.PathValue("id")); err != nil {
+	if err := s.hs.ApproveSSHCheck(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
@@ -162,7 +133,7 @@ func (s *server) approveSSHCheck(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) rejectRequest(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.RejectRequest(r.Context(), r.PathValue("id")); err != nil {
+	if err := s.hs.RejectRequest(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
@@ -170,14 +141,14 @@ func (s *server) rejectRequest(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
-	a := currentUser(r)
+	a := caller(r)
 	tags, err := formTags(r)
 	if err != nil {
 		return err
 	}
 
 	// Admin only until hs exposes tag owners
-	if len(tags) > 0 && !a.IsAdmin() {
+	if len(tags) > 0 && !a.Can(auth.ManageTags) {
 		return errDenied
 	}
 
@@ -191,11 +162,16 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	owner, err := s.formOwner(r)
+	if err != nil {
+		return err
+	}
+
 	body := api.CreateAuthKeyBody{
-		Preapproved: new(r.FormValue("preapproved") != "" && a.Role.AtLeast(auth.Manager)),
+		Preapproved: new(r.FormValue("preapproved") != "" && a.CanFor(auth.ApproveDevices, owner)),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
-		UserId:      new(formUserID(r)),
+		UserId:      new(owner.ID),
 		Description: new(description),
 		Expiry:      expiry,
 	}
@@ -213,36 +189,49 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.DeleteKey(r.Context(), r.PathValue("id")); err != nil {
+	if err := s.hs.DeleteKey(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
-	return s.keyPage(w, r)
+	return stay(w, r)
 }
 
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 	name := strings.TrimSpace(r.FormValue("name"))
 	role := auth.Role(r.FormValue("role"))
-	if !currentUser(r).CanManageRole(role) {
+	if !role.IsValid() || !caller(r).CanFor(auth.ManageUsers, auth.Account{Role: role}) {
 		return errDenied
 	}
 
-	_, token, err := s.hs.CreateUser(r.Context(), name, role)
+	a, token, err := s.hs.CreateUser(r.Context(), name, role)
 	if err != nil {
 		return err
+	}
+
+	if !a.Can(auth.LogIn) {
+		return redirect(w, r, "/aio/users/"+a.ID)
 	}
 
 	return render(w, r, page.Secret(token))
 }
 
 func (s *server) resetToken(w http.ResponseWriter, r *http.Request) error {
-	id := r.PathValue("id")
+	id := pathID(r)
+	a, err := s.auth.Find(id)
+	if err != nil {
+		return err
+	}
+
+	if !a.Can(auth.LogIn) {
+		return errDenied
+	}
+
 	token, err := s.auth.NewToken(id)
 	if err != nil {
 		return err
 	}
 
-	if id == currentUser(r).ID {
+	if id == caller(r).ID {
 		if err := s.auth.Renew(r.Context(), common.Hash(token)); err != nil {
 			return err
 		}
@@ -252,60 +241,42 @@ func (s *server) resetToken(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
-	id, role := r.PathValue("id"), auth.Role(r.FormValue("role"))
-	if !currentUser(r).CanManageRole(role) {
+	role := auth.Role(r.FormValue("role"))
+	if !role.IsValid() || !caller(r).CanFor(auth.ManageUsers, auth.Account{Role: role}) {
 		return errDenied
 	}
 
-	s.apiKeyMu.Lock()
-	defer s.apiKeyMu.Unlock()
-
-	// API keys have full access, so only admins may have them
-	if role != auth.Admin {
-		keys, err := s.hs.FetchAPIKeys(r.Context(), id)
-		if err != nil {
-			return err
-		}
-
-		if slices.ContainsFunc(keys, func(k api.APIKey) bool { return k.State == api.APIKeyStateValid }) {
-			return fmt.Errorf("%w: revoke their API keys first", errDenied)
-		}
-	}
-
-	if err := s.auth.SetRole(id, role); err != nil {
+	if err := s.auth.SetRole(pathID(r), role); err != nil {
 		return err
 	}
 
-	return s.userPage(w, r)
+	return back(w, r)
 }
 
 func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.RenameUser(r.Context(), r.PathValue("id"), strings.TrimSpace(r.FormValue("name"))); err != nil {
+	if err := s.hs.RenameUser(r.Context(), pathID(r), strings.TrimSpace(r.FormValue("name"))); err != nil {
 		return err
 	}
 
-	return s.userPage(w, r)
+	return back(w, r)
 }
 
 func (s *server) deleteUser(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.DeleteUser(r.Context(), r.PathValue("id")); err != nil {
+	if err := s.hs.DeleteUser(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
-	return redirect(w, r, "/aio/users")
+	return back(w, r)
 }
 
 func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
-	s.apiKeyMu.Lock()
-	defer s.apiKeyMu.Unlock()
-
-	id := r.PathValue("id")
+	id := pathID(r)
 	a, err := s.auth.Find(id)
 	if err != nil {
 		return err
 	}
 
-	if a.Role != auth.Admin {
+	if !a.Can(auth.HoldAPIKeys) {
 		return errDenied
 	}
 
@@ -327,7 +298,7 @@ func (s *server) revokeAPIKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.userPage(w, r)
+	return redirect(w, r, "/aio/users/"+pathID(r))
 }
 
 func (s *server) savePolicy(w http.ResponseWriter, r *http.Request) error {
@@ -335,14 +306,13 @@ func (s *server) savePolicy(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return s.policyPage(w, r)
+	return stay(w, r)
 }
 
 func (s *server) saveConfig(w http.ResponseWriter, r *http.Request) error {
 	if err := s.hs.WriteConfig(r.FormValue("data")); err != nil {
 		return err
 	}
-	defer common.Restart()
 
-	return render(w, r, page.Restarting())
+	return restart(w, r)
 }

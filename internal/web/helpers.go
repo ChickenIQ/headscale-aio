@@ -4,11 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/common"
+	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -18,8 +22,17 @@ func render(w http.ResponseWriter, r *http.Request, component templ.Component, o
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
+
+	if wantsStream(r) {
+		opts = append(opts, templ.WithContentType(streamType))
+	}
+
 	templ.Handler(component, opts...).ServeHTTP(w, r)
 	return nil
+}
+
+func wantsStream(r *http.Request) bool {
+	return r.Method != http.MethodGet && strings.Contains(r.Header.Get("Accept"), streamType)
 }
 
 func redirect(w http.ResponseWriter, r *http.Request, url string) error {
@@ -27,22 +40,33 @@ func redirect(w http.ResponseWriter, r *http.Request, url string) error {
 	return nil
 }
 
-func currentUser(r *http.Request) auth.User {
+func restart(w http.ResponseWriter, r *http.Request) error {
+	defer common.Restart()
+	return render(w, r, page.Restarting())
+}
+
+func back(w http.ResponseWriter, r *http.Request) error {
+	return redirect(w, r, path.Dir(r.URL.Path))
+}
+
+func stay(w http.ResponseWriter, r *http.Request) error {
+	return redirect(w, r, r.URL.Path)
+}
+
+func caller(r *http.Request) auth.User {
 	return auth.CurrentUser(r.Context())
 }
 
-func resource[T any](r *http.Request) T {
-	v, _ := r.Context().Value(ctxKey[T]{}).(T)
-	return v
+func pathID(r *http.Request) string {
+	return r.PathValue("id")
 }
 
 func formUserID(r *http.Request) string {
-	a := currentUser(r)
-	if !a.IsAdmin() {
-		return a.ID
+	if id := r.FormValue("user"); id != "" {
+		return id
 	}
 
-	return r.FormValue("user")
+	return caller(r).ID
 }
 
 func formExpiry(r *http.Request) (*time.Time, error) {

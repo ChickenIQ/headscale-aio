@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
@@ -17,7 +16,7 @@ templ Login() {
 	@layout("Log In", "") {
 		@centered() {
 			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
-			@formCard("Log In", "Use the token you were given.", nil) {
+			@formCard("Log In", "Use the token you were given.", "") {
 				<div class="field">
 					<label for="token">Token</label>
 					<input id="token" class="input" type="password" name="token" autocomplete="current-password" spellcheck="false" autofocus/>
@@ -32,7 +31,7 @@ templ Setup() {
 	@layout("Set Up", "") {
 		@centered() {
 			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
-			@formCard("Set Up headscale-aio", "Create the first admin.", secretCard) {
+			@formCard("Set Up headscale-aio", "Create the first admin.", "") {
 				<div class="field">
 					<label for="token">Setup Token</label>
 					<input id="token" class="input" type="password" name="token" autocomplete="off" spellcheck="false" autofocus/>
@@ -53,8 +52,8 @@ templ Register(req *api.AuthRequest, users []auth.User, deviceApproval bool) {
 	@layout("Add Device", "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@centered() {
-			@formCard("Add "+req.Hostname+"?", joinText(deviceApproval), templ.Attributes{"data-toast": "Device added", "hx-status:404": gone}) {
-				if a.IsAdmin() {
+			@formCard("Add "+req.Hostname+"?", joinText(deviceApproval), "Device added") {
+				if len(users) > 1 {
 					@userSelect(users, a.ID)
 				}
 				<div class="grid grid-cols-2 gap-2">
@@ -63,7 +62,7 @@ templ Register(req *api.AuthRequest, users []auth.User, deviceApproval bool) {
 				</div>
 			}
 		}
-		<form id="reject" method="delete" action={ "/aio/register/" + req.Id } data-toast="Request rejected" hx-status:404={ gone }></form>
+		<form id="reject" method="delete" action={ "/aio/register/" + req.Id } data-toast="Request rejected"></form>
 	}
 }
 
@@ -72,7 +71,7 @@ templ SSHCheck(req *api.AuthRequest) {
 	{{ dst, _ := req.Destination.Get() }}
 	@layout("Allow SSH", "/aio/nodes") {
 		@centered() {
-			@formCard("Allow SSH? ("+src.Name+" → "+dst.Name+")", "Enter your token to confirm it's you.", templ.Attributes{"data-toast": "SSH allowed", "hx-status:404": gone}) {
+			@formCard("Allow SSH? ("+src.Name+" → "+dst.Name+")", "Enter your token to confirm it's you.", "SSH allowed") {
 				<div class="field">
 					<label for="token">Token</label>
 					<input id="token" class="input" type="password" name="token" autocomplete="current-password" spellcheck="false" required autofocus/>
@@ -83,14 +82,14 @@ templ SSHCheck(req *api.AuthRequest) {
 				</div>
 			}
 		}
-		<form id="reject" method="delete" action={ "/aio/ssh-check/" + req.Id } data-toast="Request rejected" hx-status:404={ gone }></form>
+		<form id="reject" method="delete" action={ "/aio/ssh-check/" + req.Id } data-toast="Request rejected"></form>
 	}
 }
 
 templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, serverURL string) {
 	@layout("Nodes", "/aio/nodes") {
 		@heading("Nodes", "") {
-			if auth.CurrentUser(ctx).Role.AtLeast(auth.Member) {
+			if auth.CurrentUser(ctx).Can(auth.CreateKeys) {
 				<button type="button" class="btn" commandfor="add-node" command="show-modal">Add Node</button>
 				<dialog id="add-node" class="dialog overscroll-contain" closedby="any">
 					<div>
@@ -186,16 +185,16 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve bool) {
 	@layout(n.Name, "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
-		{{ manage := a.CanManage(common.OwnerID(n.Owner)) }}
+		{{ manage := a.CanFor(auth.ManageNodes, ownerAccount(n.Owner)) }}
 		{{ exit := hasExit(n.EnabledRoutes) }}
 		{{ routes := subnets(n.EnabledRoutes) }}
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
 		@back("/aio/nodes", "Nodes")
 		@heading(n.Name, n.Fqdn) {
-			if a.Role.AtLeast(auth.Member) && (!deviceApproval || a.Role.AtLeast(auth.Manager)) && d.SshEnabled != nil && *d.SshEnabled {
+			if a.Can(auth.UseSSH) && d.SshEnabled != nil && *d.SshEnabled {
 				<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="show-modal">SSH</button>
 				<dialog id="ssh" class="dialog overscroll-contain" closedby="any">
-					<form action={ templ.SafeURL("/aio/nodes/" + n.Id + "/ssh") } target="_blank" hx-boost="false">
+					<form action={ templ.SafeURL("/aio/nodes/" + n.Id + "/ssh") } target="_blank" data-turbo="false">
 						<header>
 							<h2>SSH to { n.Name }</h2>
 						</header>
@@ -320,7 +319,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 					@settingForm("Name", "Used for MagicDNS.", "/aio/nodes/"+n.Id+"/name", "Save", "Node renamed", "") {
 						@settingInput("Name", "text", "name", n.Name, "")
 					}
-					if a.IsAdmin() {
+					if a.Can(auth.ManageTags) {
 						{{ current := n.Owner.GetOrEmpty().Tags }}
 						{{ choices := tagChoices(tags, current) }}
 						{{ confirm := "" }}
@@ -361,16 +360,16 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 					}
 				}
 				@rows("") {
-					if a.IsAdmin() && exit {
+					if a.Can(auth.ManageRoutes) && exit {
 						@actionRow("Exit Node", "Other nodes can send all their traffic through this node.") {
-							@dialog("Revoke", "outline", "Revoke "+n.Name+" as Exit Node?", "put", "/aio/nodes/"+n.Id+"/routes", toast("Exit node revoked")) {
+							@dialog("Revoke", "outline", "Revoke "+n.Name+" as Exit Node?", "put", "/aio/nodes/"+n.Id+"/routes", "Exit node revoked") {
 								for _, r := range routes {
 									<input type="hidden" name="route" value={ r }/>
 								}
 								Other nodes can’t use it as an exit node until it is approved again.
 							}
 						}
-					} else if a.IsAdmin() && hasExit(n.AdvertisedRoutes) {
+					} else if a.Can(auth.ManageRoutes) && hasExit(n.AdvertisedRoutes) {
 						@actionRow("Exit Node", "This node offers to route all traffic for other nodes.") {
 							<form method="put" action={ "/aio/nodes/" + n.Id + "/routes" } data-toast="Exit node approved">
 								for _, r := range routes {
@@ -380,7 +379,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 							</form>
 						}
 					}
-					if a.IsAdmin() {
+					if a.Can(auth.ManageExpiry) {
 						@actionRow("Key Expiry", "Make the node log in again when its key expires.") {
 							<form method="put" action={ "/aio/nodes/" + n.Id + "/expiry" } data-toast="Key expiry updated">
 								if n.Expiry.IsNull() {
@@ -393,7 +392,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 					}
 					if n.Expired {
 						@actionRow("Node Key", "This node has to log in again before it can reach the tailnet.", badge("Expired", "destructive")) {
-							if a.IsAdmin() {
+							if a.Can(auth.ManageExpiry) {
 								<form method="put" action={ "/aio/nodes/" + n.Id + "/expiry" } data-toast="Node renewed">
 									<button class="btn" name="expiry" value="on">Renew</button>
 								</form>
@@ -401,7 +400,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 						}
 					} else if !n.Expiry.IsNull() {
 						@actionRow("Expire Key", "The node has to log in again right away.") {
-							@dialog("Expire", "outline", "Expire "+n.Name+"?", "post", "/aio/nodes/"+n.Id+"/expire", toast("Node expired")) {
+							@dialog("Expire", "outline", "Expire "+n.Name+"?", "post", "/aio/nodes/"+n.Id+"/expire", "Node expired") {
 								It will have to log in again.
 							}
 						}
@@ -433,28 +432,28 @@ templ approvalRow(n *api.Node, approve bool) {
 		}
 	} else {
 		@actionRow("Approval", "Unapproved nodes can’t reach the tailnet.") {
-			@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "put", "/aio/nodes/"+n.Id+"/approval", toast("Node unapproved")) {
+			@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "put", "/aio/nodes/"+n.Id+"/approval", "Node unapproved") {
 				It will lose access until it is approved again.
 			}
 		}
 	}
 }
 
-templ Keys(keys []api.AuthKey, nodes map[string]int, users []auth.User, tags []api.Tag, deviceApproval bool) {
+templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag, deviceApproval bool) {
 	@layout("Keys", "/aio/keys") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@heading("Keys", "") {
-			if a.Role.AtLeast(auth.Member) {
-				@dialog("Create Key", "primary", "Create a Key", "post", "/aio/keys", secretModal) {
+			if a.Can(auth.CreateKeys) {
+				@dialog("Create Key", "primary", "Create a Key", "post", "/aio/keys", "") {
 					@field("Description", "text", "description", "")
-					if a.IsAdmin() {
+					if len(users) > 1 {
 						@userSelect(users, a.ID)
-						if choices := tagChoices(tags, nil); len(choices) > 0 {
-							<div class="field">
-								<label for="tags">Tags (overrides user)</label>
-								@combobox("tags", "tags", "none", true, choices, nil)
-							</div>
-						}
+					}
+					if choices := tagChoices(tags, nil); a.Can(auth.ManageTags) && len(choices) > 0 {
+						<div class="field">
+							<label for="tags">Tags (overrides user)</label>
+							@combobox("tags", "tags", "none", true, choices, nil)
+						</div>
 					}
 					<div class="field">
 						<label for="days">Expires in days (0 = never)</label>
@@ -463,35 +462,32 @@ templ Keys(keys []api.AuthKey, nodes map[string]int, users []auth.User, tags []a
 					<div class="grid gap-2">
 						@toggle("reusable", "Reusable", "Can be used more than once.")
 						@toggle("ephemeral", "Ephemeral", "Devices are removed when they go offline.")
-						if deviceApproval && a.Role.AtLeast(auth.Manager) {
+						if deviceApproval && a.Can(auth.ApproveDevices) {
 							@toggle("preapproved", "Pre-approved", "Devices join without waiting for approval.")
 						}
 					</div>
 				}
 			}
 		}
-		if len(keys) == 0 && a.Role.AtLeast(auth.Member) {
+		if len(keys) == 0 && a.Can(auth.CreateKeys) {
 			@empty("No Keys Yet", "Create a key to add devices without logging in on them.")
 		} else if len(keys) == 0 {
 			@empty("No Keys Yet", "Keys for your account show up here.")
 		} else {
 			@filters("key", len(keys), ownerFilter(keys, func(k api.AuthKey) api.UserOrTags { return k.Owner }),
 				filter{"status", "Status", choices("valid", "used", "expired", "revoked"), false})
-			@table("Key", "Nodes", "Owner", "Expires") {
+			@table("Key", "Description", "Owner", "Expires") {
 				for _, k := range keys {
 					<tr { ownerAttrs(k.Owner)... } data-status={ string(k.State) }>
-						<td class="whitespace-normal wrap-anywhere" data-sort={ cmp.Or(k.Description, k.Prefix) }>
+						<td class="whitespace-normal wrap-anywhere" data-sort={ k.Prefix }>
 							<a href={ "/aio/keys/" + k.Id } class="sr-only">{ cmp.Or(k.Description, k.Prefix) }</a>
-							<div class="flex flex-wrap items-baseline gap-x-1">
-								<span class="font-mono" data-copy>{ k.Prefix }</span>
-								<span class="text-muted-foreground">{ k.Description }</span>
-							</div>
+							<span class="font-mono" data-copy>{ k.Prefix }</span>
 							<div class="mt-1 flex flex-wrap items-center gap-1">
 								<span class="me-1 text-xs text-muted-foreground">{ usage(k) }</span>
 								@keyBadges(k)
 							</div>
 						</td>
-						<td>{ strconv.Itoa(nodes[k.Id]) }</td>
+						<td class="whitespace-normal wrap-break-word text-muted-foreground" data-sort={ k.Description }>{ k.Description }</td>
 						<td class="whitespace-normal wrap-break-word" data-sort={ ownerSort(k.Owner) }>
 							@ownerLabel(k.Owner)
 						</td>
@@ -570,7 +566,7 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 					}
 				}
 			}
-			if auth.CurrentUser(ctx).CanManage(common.OwnerID(k.Owner)) && k.State == api.AuthKeyStateValid {
+			if auth.CurrentUser(ctx).CanFor(auth.RevokeKeys, ownerAccount(k.Owner)) && k.State == api.AuthKeyStateValid {
 				@danger("Revoke Key", "It can’t be used to join anymore. This cannot be undone.", "Revoke", "Revoke "+title+"?", "/aio/keys/"+k.Id, "Key revoked") {
 					Nodes that already joined with it are not affected.
 				}
@@ -592,12 +588,12 @@ templ Users(users []auth.User) {
 	@layout("Users", "/aio/users") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@heading("Users", "") {
-			if a.Role.AtLeast(auth.Manager) {
-				@dialog("Add User", "primary", "Add a User", "post", "/aio/users", secretModal) {
+			if a.Can(auth.ManageUsers) {
+				@dialog("Add User", "primary", "Add a User", "post", "/aio/users", "") {
 					@field("Username", "text", "name", "alice")
 					<div class="field">
 						<label for="role">Role</label>
-						@roleSelect(auth.Member)
+						@roleSelect(auth.Member, true)
 					</div>
 				}
 			}
@@ -607,7 +603,7 @@ templ Users(users []auth.User) {
 			for _, u := range users {
 				<tr data-role={ string(u.Role) }>
 					<td class="w-1/3 whitespace-normal wrap-break-word" data-sort={ u.Name }>
-						if a.CanManageRole(u.Role) || u.ID == a.ID {
+						if a.CanFor(auth.ViewUsers, u.Account) {
 							<a href={ "/aio/users/" + u.ID } class="sr-only">{ u.Name }</a>
 						}
 						<span class="font-medium" data-copy>
@@ -625,7 +621,7 @@ templ Users(users []auth.User) {
 
 templ User(u auth.User, apiKeys []api.APIKey) {
 	@layout(u.Name, "/aio/users") {
-		{{ manage := auth.CurrentUser(ctx).CanManageRole(u.Role) }}
+		{{ manage := auth.CurrentUser(ctx).CanFor(auth.ManageUsers, u.Account) }}
 		@back("/aio/users", "Users")
 		@heading(u.Name, "")
 		<div class="grid gap-4">
@@ -634,22 +630,26 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 					@settingForm("Username", "Used in the policy as <username>@.", "/aio/users/"+u.ID+"/name", "Save", "User renamed", "") {
 						@settingInput("Username", "text", "name", u.Name, "")
 					}
-					@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/aio/users/"+u.ID+"/role", "Save", "Role updated", "") {
-						@roleSelect(u.Role)
+					if u.Role != auth.Service {
+						@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/aio/users/"+u.ID+"/role", "Save", "Role updated", "") {
+							@roleSelect(u.Role, false)
+						}
 					}
 				}
 			}
-			@rows("") {
-				@actionRow("Login Token", "Create a new token to log in with. Their current token stops working.") {
-					@dialog("New Token", "outline", "Create a New Token for "+u.Name+"?", "post", "/aio/users/"+u.ID+"/token", secretModal) {
-						Their current token stops working.
+			if u.Can(auth.LogIn) {
+				@rows("") {
+					@actionRow("Login Token", "Create a new token to log in with. Their current token stops working.") {
+						@dialog("New Token", "outline", "Create a New Token for "+u.Name+"?", "post", "/aio/users/"+u.ID+"/token", "") {
+							Their current token stops working.
+						}
 					}
 				}
 			}
-			if u.Role == auth.Admin {
+			if u.Can(auth.HoldAPIKeys) {
 				@rows("") {
 					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
-						@dialog("Create API Key", "outline", "Create an API Key", "post", "/aio/users/"+u.ID+"/api-keys", secretModal) {
+						@dialog("Create API Key", "outline", "Create an API Key", "post", "/aio/users/"+u.ID+"/api-keys", "") {
 							<div class="field">
 								<label for="api-days">Expires in days (0 = never)</label>
 								<input id="api-days" class="input" type="number" name="days" value="90" min="0" required/>
@@ -666,7 +666,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 								</span>
 							</div>
 							if k.State == api.APIKeyStateValid {
-								@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "delete", "/aio/users/"+u.ID+"/api-keys/"+k.Id, toast("API key revoked")) {
+								@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "delete", "/aio/users/"+u.ID+"/api-keys/"+k.Id, "API key revoked") {
 									Anything using it stops working.
 								}
 							}
@@ -799,7 +799,7 @@ templ SSH(n *api.Node, user, key string) {
 		<script src="https://cdn.jsdelivr.net/npm/headscale-aio-ssh@0.0.1/wasm_exec.js" integrity="sha384-PWCs+V4BDf9yY1yjkD/p+9xNEs4iEbuvq+HezAOJiY3XL5GI6VyJXMsvnjiwNbce" crossorigin="anonymous"></script>
 		<div class="terminal fixed inset-0 p-3" data-key={ key } data-host={ n.Addresses[0] } data-user={ user }></div>
 		<dialog id="check" class="dialog overscroll-contain" closedby="none">
-			<form hx-boost="false">
+			<form data-turbo="false">
 				<header>
 					<h2>Allow SSH?</h2>
 					<p>Enter your token to confirm it's you.</p>
@@ -886,51 +886,54 @@ templ SSH(n *api.Node, user, key string) {
 }
 
 templ Restarting() {
-	@page("Restarting", templ.NopComponent) {
-		<div id="restarting" role="status" class="my-auto flex flex-col items-center text-center">
-			<span class="mb-4 size-6 rounded-full border-2 border-foreground/15 border-t-foreground motion-safe:animate-spin" aria-hidden="true"></span>
-			<h1 class="font-medium">Restarting headscale…</h1>
-			<p class="mt-1 text-sm text-muted-foreground">Saved. This page reloads when it is back.</p>
-		</div>
-		<script>
-			{
-				const poll = () => document.getElementById('restarting') && fetch('/aio/login').then(() => location.assign('/aio/config'), () => setTimeout(poll, 1000));
-				setTimeout(poll, 2000);
-			}
-		</script>
-	}
+	<turbo-stream action="update" targets="body">
+		<template>
+			<div id="restarting" role="status" class="my-auto flex flex-col items-center text-center">
+				<span class="mb-4 size-6 rounded-full border-2 border-foreground/15 border-t-foreground motion-safe:animate-spin" aria-hidden="true"></span>
+				<h1 class="font-medium">Restarting headscale…</h1>
+				<p class="mt-1 text-sm text-muted-foreground">Saved. This page reloads when it is back.</p>
+			</div>
+			<script>
+				{
+					const poll = () => document.getElementById('restarting') && fetch('/aio/login').then(() => location.assign('/aio/config'), () => setTimeout(poll, 1000));
+					setTimeout(poll, 2000);
+				}
+			</script>
+		</template>
+	</turbo-stream>
 }
 
 templ Secret(secret string) {
-	@secretDialog() {
-		@copyField(secret)
-	}
+	@secretDialog(secret, "")
 }
 
 templ KeySecret(key, serverURL string) {
-	@secretDialog() {
-		@copyField(key)
-		@joinCommand(serverURL, key, nil)
-	}
+	@secretDialog(key, serverURL)
 }
 
-templ secretDialog() {
-	@layout("Copy It Now", "") {
-		<dialog id="secret" class="dialog overscroll-contain" closedby="none" open>
-			<div>
-				<header>
-					<h2>Copy It Now</h2>
-					<p>You won’t be able to see it again.</p>
-				</header>
-				<section class="grid gap-4">
-					{ children... }
-				</section>
-				<footer>
-					<a href="" class="btn">Done</a>
-				</footer>
-			</div>
-		</dialog>
-	}
+templ secretDialog(secret, serverURL string) {
+	<turbo-stream action="append" targets="body">
+		<template>
+			<dialog id="secret" class="dialog overscroll-contain" closedby="none">
+				<div>
+					<header>
+						<h2>Copy It Now</h2>
+						<p>You won’t be able to see it again.</p>
+					</header>
+					<section class="grid gap-4">
+						@copyField(secret)
+						if serverURL != "" {
+							@joinCommand(serverURL, secret, nil)
+						}
+					</section>
+					<footer>
+						<a href="" class="btn">Done</a>
+					</footer>
+					<script>document.getElementById('secret').showModal()</script>
+				</div>
+			</dialog>
+		</template>
+	</turbo-stream>
 }
 
 templ Error(msg string) {
@@ -940,8 +943,5 @@ templ Error(msg string) {
 				<a href="/aio/nodes" class="btn">Back to Nodes</a>
 			}
 		}
-		<div id="error" hidden>
-			@errorToast(msg)
-		</div>
 	}
 }

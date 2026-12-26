@@ -7,7 +7,6 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
-	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/chickeniq/headscale-aio/internal/page"
 	"github.com/go-chi/chi/v5"
 )
@@ -21,7 +20,7 @@ func RunRecovery(ctx context.Context, addr string, h *backend.Backend, a *auth.S
 
 	recoveryPage := func(title string, read func() (string, error)) handler {
 		return func(w http.ResponseWriter, r *http.Request) error {
-			if !currentUser(r).IsAdmin() {
+			if !caller(r).Can(auth.EditSettings) {
 				return render(w, r, page.Unavailable())
 			}
 
@@ -39,14 +38,12 @@ func RunRecovery(ctx context.Context, addr string, h *backend.Backend, a *auth.S
 			if err := write(r.FormValue("data")); err != nil {
 				return err
 			}
-			defer common.Restart()
 
-			return render(w, r, page.Restarting())
+			return restart(w, r)
 		}
 	}
 
 	r := newRouter(a)
-
 	r.Use(sessionLoader(func(ctx context.Context) (auth.User, error) {
 		acc, err := a.FromSession(ctx)
 		return auth.User{Account: acc}, err
@@ -58,7 +55,7 @@ func RunRecovery(ctx context.Context, addr string, h *backend.Backend, a *auth.S
 		r.Post("/login", handle(s.login))
 
 		r.Group(func(r chi.Router) {
-			r.Use(roleChecker(auth.Viewer))
+			r.Use(require(auth.View))
 			r.Post("/logout", handle(s.logout))
 
 			r.Route("/recovery", func(r chi.Router) {
@@ -66,7 +63,7 @@ func RunRecovery(ctx context.Context, addr string, h *backend.Backend, a *auth.S
 				r.Get("/policy", handle(recoveryPage("Policy", h.ReadPolicy)))
 
 				r.Group(func(r chi.Router) {
-					r.Use(roleChecker(auth.Admin))
+					r.Use(require(auth.EditSettings))
 					r.Put("/config", handle(fix(h.WriteConfig)))
 					r.Put("/policy", handle(fix(func(data string) error { return h.WritePolicy(ctx, data) })))
 				})
