@@ -21,6 +21,10 @@ func (b *Backend) FetchAPIKeys(ctx context.Context, userID string) ([]api.APIKey
 	return b.v0.ListAPIKeysAll(ctx, &api.ListAPIKeysParams{User: &userID})
 }
 
+func (b *Backend) FetchAllAPIKeys(ctx context.Context) ([]api.APIKey, error) {
+	return b.v0.ListAPIKeysAll(ctx, nil)
+}
+
 func (b *Backend) DeleteAPIKey(ctx context.Context, id string) error {
 	return empty(b.v0.DeleteAPIKeyWithResponse(ctx, id))
 }

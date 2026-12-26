@@ -40,7 +40,7 @@ func run(ctx context.Context, dataDir, addr string) error {
 		return err
 	}
 
-	b, err := backend.New(dataDir, a)
+	b, err := backend.New(dataDir)
 	if err != nil {
 		return err
 	}

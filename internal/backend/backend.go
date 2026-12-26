@@ -8,14 +8,13 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/juanfont/headscale/client"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/types"
 )
 
-func New(dataDir string, a *auth.Store) (*Backend, error) {
+func New(dataDir string) (*Backend, error) {
 	dataDir, err := filepath.Abs(dataDir)
 	if err != nil {
 		return nil, err
@@ -39,7 +38,7 @@ func New(dataDir string, a *auth.Store) (*Backend, error) {
 		}
 	}
 
-	return &Backend{dir: dataDir, auth: a}, nil
+	return &Backend{dir: dataDir}, nil
 }
 
 func (b *Backend) Start(ctx context.Context) error {

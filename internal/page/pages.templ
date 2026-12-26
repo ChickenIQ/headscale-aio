@@ -590,10 +590,10 @@ templ Users(users []auth.User) {
 		@heading("Users", "") {
 			if a.Can(auth.ManageUsers) {
 				@dialog("Add User", "primary", "Add a User", "post", "/aio/users", "") {
-					@field("Username", "text", "name", "alice")
+					@field("Username", "text", "name", "")
 					<div class="field">
 						<label for="role">Role</label>
-						@roleSelect(auth.Member, true)
+						@roleSelect("role", auth.Member, true)
 					</div>
 				}
 			}
@@ -632,7 +632,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 					}
 					if u.Role != auth.Service {
 						@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/aio/users/"+u.ID+"/role", "Save", "Role updated", "") {
-							@roleSelect(u.Role, false)
+							@roleSelect("role", u.Role, false)
 						}
 					}
 				}
@@ -646,7 +646,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 					}
 				}
 			}
-			if u.Can(auth.HoldAPIKeys) {
+			if u.Can(auth.HaveAPIKeys) {
 				@rows("") {
 					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
 						@dialog("Create API Key", "outline", "Create an API Key", "post", "/aio/users/"+u.ID+"/api-keys", "") {
@@ -941,6 +941,75 @@ templ Error(msg string) {
 		@centered() {
 			@card("Something Went Wrong", msg) {
 				<a href="/aio/nodes" class="btn">Back to Nodes</a>
+			}
+		}
+	}
+}
+
+templ Pending(users []api.User, accounts []auth.Account, apiKeys []api.APIKey, roles map[string]auth.Role) {
+	@layout("Pending", "/aio/pending") {
+		@heading("Pending", "")
+		{{ total := len(users) + len(accounts) + len(apiKeys) }}
+		if total == 0 {
+			@empty("Nothing Pending", "Every user has a role and every API key belongs to a service account.")
+		} else {
+			@filters("item", total, filter{"type", "Type", []choice{{"user", "User"}, {"account", "Account"}, {"key", "API Key"}}, false})
+			@table("Name", "Type", "Problem", "") {
+				for _, u := range users {
+					<tr data-type="user">
+						<td class="whitespace-normal wrap-break-word font-medium" data-sort={ u.Name }>{ u.Name }</td>
+						<td>User</td>
+						<td class="whitespace-normal text-muted-foreground">Headscale user without a role. { count(int(u.NodeCount), "node") }.</td>
+						<td>
+							<div class="flex justify-end gap-2">
+								@dialog("Remediate", "outline", "Give "+u.Name+" Access?", "post", "/aio/pending/users/"+u.Id+"/account", "") {
+									<div class="field">
+										<label for={ "role-" + u.Id }>Role</label>
+										@roleSelect("role-"+u.Id, auth.Member, true)
+									</div>
+								}
+								@dialog("Delete", "destructive", "Delete "+u.Name+"?", "delete", "/aio/pending/users/"+u.Id, "User deleted") {
+									Their nodes will be deleted too. This cannot be undone.
+								}
+							</div>
+						</td>
+					</tr>
+				}
+				for _, a := range accounts {
+					<tr data-type="account">
+						<td class="font-medium" data-sort={ "Deleted User " + a.ID }>Deleted User { a.ID }</td>
+						<td>Account</td>
+						<td class="whitespace-normal text-muted-foreground">{ capitalize(string(a.Role)) } account without a headscale user.</td>
+						<td>
+							<div class="flex justify-end gap-2">
+								@dialog("Remediate", "outline", "Recreate the Headscale User?", "post", "/aio/pending/accounts/"+a.ID+"/user", "User recreated") {
+									<p class="text-sm text-muted-foreground">The account keeps its role and token. Their old nodes are gone.</p>
+									@field("Username", "text", "name", "")
+								}
+								@dialog("Delete", "destructive", "Delete This Account?", "delete", "/aio/pending/accounts/"+a.ID, "Account deleted") {
+									Its token stops working.
+								}
+							</div>
+						</td>
+					</tr>
+				}
+				for _, k := range apiKeys {
+					{{ owner, _ := k.Owner.GetOrEmpty().User.Get() }}
+					<tr data-type="key">
+						<td data-sort={ k.Prefix }>
+							<span class="font-mono" data-copy>{ k.Prefix }</span>
+						</td>
+						<td>API Key</td>
+						<td class="whitespace-normal text-muted-foreground">Owned by { owner.Name } ({ capitalize(cmp.Or(string(roles[owner.Id]), "no role")) }). Only service accounts can have API keys.</td>
+						<td>
+							<div class="flex justify-end">
+								@dialog("Revoke", "destructive", "Revoke "+k.Prefix+"?", "delete", "/aio/pending/api-keys/"+k.Id, "API key revoked") {
+									Anything using it stops working.
+								}
+							</div>
+						</td>
+					</tr>
+				}
 			}
 		}
 	}

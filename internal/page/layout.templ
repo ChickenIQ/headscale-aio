@@ -282,6 +282,9 @@ templ tabs(section string) {
 			@navLink(section, "/aio/policy", "Policy")
 			@navLink(section, "/aio/config", "Config")
 		}
+		if auth.CurrentUser(ctx).Can(auth.RemediatePending) {
+			@navLink(section, "/aio/pending", "Pending")
+		}
 	</nav>
 }
 

@@ -3,7 +3,6 @@ package web
 import (
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
@@ -22,6 +21,15 @@ func (s *server) findOwner(id string) (auth.Account, error) {
 
 func (s *server) formOwner(r *http.Request) (auth.Account, error) {
 	return s.findOwner(formUserID(r))
+}
+
+func (s *server) formRole(r *http.Request) (auth.Account, error) {
+	role := auth.Role(r.FormValue("role"))
+	if !role.IsValid() {
+		return auth.Account{}, errDenied
+	}
+
+	return auth.Account{Role: role}, nil
 }
 
 func (s *server) pathAccount(r *http.Request) (auth.Account, error) {
@@ -80,13 +88,4 @@ func (s *server) formAccount(r *http.Request) (auth.Account, error) {
 	}
 
 	return acc, err
-}
-
-func (s *server) allowedUsers(r *http.Request, p auth.Permission) ([]auth.User, error) {
-	users, err := s.hs.FetchUsers(r.Context())
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.DeleteFunc(users, func(u auth.User) bool { return !caller(r).CanFor(p, u.Account) }), nil
 }

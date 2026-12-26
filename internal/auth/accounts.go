@@ -75,6 +75,10 @@ func (s *Store) SetRole(id string, role Role) error {
 	})
 }
 
+func (s *Store) Move(id, newID string) error {
+	return update(s.db, id, "id", newID)
+}
+
 func (s *Store) Find(id string) (Account, error) {
 	return find(s.db, "id = ?", id)
 }

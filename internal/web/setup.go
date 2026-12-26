@@ -16,6 +16,7 @@ import (
 )
 
 func RunSetup(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) error {
+	s := &server{hs: h, auth: a}
 	token := common.NewToken()
 	bar := strings.Repeat("=", 72)
 	log.Printf("\n%s\n\n  No admin yet. Open /aio/setup and enter this setup token:\n\n  %s\n\n%s", bar, token, bar)
@@ -47,7 +48,7 @@ func RunSetup(ctx context.Context, addr string, h *backend.Backend, a *auth.Stor
 			return err
 		}
 
-		acc, secret, err := h.CreateUser(r.Context(), strings.TrimSpace(r.FormValue("name")), auth.Admin)
+		acc, secret, err := s.addUser(r.Context(), strings.TrimSpace(r.FormValue("name")), auth.Admin)
 		if err != nil {
 			return err
 		}

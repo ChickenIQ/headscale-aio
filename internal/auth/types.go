@@ -66,8 +66,10 @@ const (
 	ManageExpiry
 	ManageAPIKeys
 	EditSettings
-	HoldAPIKeys
+	HaveAPIKeys
 	ApproveSSH
+	RemediatePending
+	permissionCount
 )
 
 type Scope int
@@ -83,10 +85,6 @@ var grants = map[Role]map[Permission]Scope{
 	Viewer:  {LogIn: Own, ApproveSSH: Own, View: Everyone, ViewKeys: Own, ViewUsers: Own},
 	Member:  {RegisterDevices: Own, CreateKeys: Own, ManageNodes: Own, RevokeKeys: Own},
 	Manager: {UseSSH: Everyone, ApproveDevices: Own | LowerRoles | SameRole, ManageUsers: LowerRoles, ViewUsers: LowerRoles},
-	Admin: {
-		LogIn: Everyone, View: Everyone, ViewKeys: Everyone, ViewUsers: Everyone, UseSSH: Everyone, RegisterDevices: Everyone, CreateKeys: Everyone,
-		ManageNodes: Everyone, RevokeKeys: Everyone, ApproveDevices: Everyone, ManageUsers: Everyone, ManageTags: Everyone,
-		ManageRoutes: Everyone, ManageExpiry: Everyone, ManageAPIKeys: Everyone, EditSettings: Everyone,
-	},
-	Service: {HoldAPIKeys: Own},
+	Admin:   allExcept(HaveAPIKeys, ApproveSSH),
+	Service: {HaveAPIKeys: Own},
 }

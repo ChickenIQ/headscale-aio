@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"slices"
+
 	"github.com/chickeniq/headscale-aio/internal/common"
 	"gorm.io/gorm"
 )
@@ -36,4 +38,15 @@ func isLastAdmin(db *gorm.DB, id string) bool {
 func newToken() (string, string) {
 	token := common.NewToken()
 	return token, common.Hash(token)
+}
+
+func allExcept(except ...Permission) map[Permission]Scope {
+	m := map[Permission]Scope{}
+	for p := range permissionCount {
+		if !slices.Contains(except, p) {
+			m[p] = Everyone
+		}
+	}
+
+	return m
 }

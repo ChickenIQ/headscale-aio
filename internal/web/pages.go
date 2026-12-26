@@ -90,11 +90,12 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	users, err := s.allowedUsers(r, auth.RegisterDevices)
+	users, err := s.fetchUsers(r.Context())
 	if err != nil {
 		return err
 	}
 
+	users = slices.DeleteFunc(users, func(u auth.User) bool { return !caller(r).CanFor(auth.RegisterDevices, u.Account) })
 	return render(w, r, page.Register(req, users, s.hs.Config().Node.DeviceApproval))
 }
 
@@ -109,7 +110,7 @@ func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 	a := caller(r)
-	all, err := s.hs.FetchUsers(r.Context())
+	all, err := s.fetchUsers(r.Context())
 	if err != nil {
 		return err
 	}
@@ -172,7 +173,7 @@ func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
-	users, err := s.hs.FetchUsers(r.Context())
+	users, err := s.fetchUsers(r.Context())
 	if err != nil {
 		return err
 	}
@@ -181,12 +182,12 @@ func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.hs.FetchUser(r.Context(), pathID(r))
+	u, err := s.fetchUser(r.Context(), pathID(r))
 	if err != nil {
 		return err
 	}
 
-	if !u.Can(auth.HoldAPIKeys) {
+	if !u.Can(auth.HaveAPIKeys) {
 		return render(w, r, page.User(u, nil))
 	}
 
@@ -214,4 +215,42 @@ func (s *server) configPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return render(w, r, page.Config(data, s.hs.Config().ServerURL))
+}
+
+func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {
+	users, err := s.hs.FetchUsers(r.Context())
+	if err != nil {
+		return err
+	}
+
+	accounts, err := s.auth.List()
+	if err != nil {
+		return err
+	}
+
+	keys, err := s.hs.FetchAllAPIKeys(r.Context())
+	if err != nil {
+		return err
+	}
+
+	roles := map[string]auth.Role{}
+	for _, a := range accounts {
+		roles[a.ID] = a.Role
+	}
+
+	accounts = slices.DeleteFunc(accounts, func(a auth.Account) bool {
+		return slices.ContainsFunc(users, func(u api.User) bool { return u.Id == a.ID })
+	})
+
+	users = slices.DeleteFunc(users, func(u api.User) bool {
+		_, ok := roles[u.Id]
+		return ok
+	})
+
+	keys = slices.DeleteFunc(keys, func(k api.APIKey) bool {
+		owner, _ := k.Owner.GetOrEmpty().User.Get()
+		return k.State != api.APIKeyStateValid || (auth.Account{Role: roles[owner.Id]}).Can(auth.HaveAPIKeys)
+	})
+
+	return render(w, r, page.Pending(users, accounts, keys, roles))
 }

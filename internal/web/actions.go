@@ -1,7 +1,10 @@
 package web
 
 import (
+	"context"
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
@@ -197,13 +200,7 @@ func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
-	name := strings.TrimSpace(r.FormValue("name"))
-	role := auth.Role(r.FormValue("role"))
-	if !role.IsValid() || !caller(r).CanFor(auth.ManageUsers, auth.Account{Role: role}) {
-		return errDenied
-	}
-
-	a, token, err := s.hs.CreateUser(r.Context(), name, role)
+	a, token, err := s.addUser(r.Context(), strings.TrimSpace(r.FormValue("name")), auth.Role(r.FormValue("role")))
 	if err != nil {
 		return err
 	}
@@ -241,12 +238,7 @@ func (s *server) resetToken(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
-	role := auth.Role(r.FormValue("role"))
-	if !role.IsValid() || !caller(r).CanFor(auth.ManageUsers, auth.Account{Role: role}) {
-		return errDenied
-	}
-
-	if err := s.auth.SetRole(pathID(r), role); err != nil {
+	if err := s.auth.SetRole(pathID(r), auth.Role(r.FormValue("role"))); err != nil {
 		return err
 	}
 
@@ -262,7 +254,7 @@ func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) deleteUser(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.DeleteUser(r.Context(), pathID(r)); err != nil {
+	if err := s.removeUser(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
@@ -276,7 +268,7 @@ func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if !a.Can(auth.HoldAPIKeys) {
+	if !a.Can(auth.HaveAPIKeys) {
 		return errDenied
 	}
 
@@ -315,4 +307,111 @@ func (s *server) saveConfig(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return restart(w, r)
+}
+
+func (s *server) createAccount(w http.ResponseWriter, r *http.Request) error {
+	if _, err := s.hs.FetchUser(r.Context(), pathID(r)); err != nil {
+		return err
+	}
+
+	a, token, err := s.auth.Create(pathID(r), auth.Role(r.FormValue("role")))
+	if err != nil {
+		return err
+	}
+
+	if !a.Can(auth.LogIn) {
+		return redirect(w, r, "/aio/pending")
+	}
+
+	return render(w, r, page.Secret(token))
+}
+
+func (s *server) deletePendingUser(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.DeleteUser(r.Context(), pathID(r)); err != nil {
+		return err
+	}
+
+	return redirect(w, r, "/aio/pending")
+}
+
+func (s *server) recreateUser(w http.ResponseWriter, r *http.Request) error {
+	hu, err := s.hs.CreateUser(r.Context(), strings.TrimSpace(r.FormValue("name")))
+	if err != nil {
+		return err
+	}
+
+	if err := s.auth.Move(pathID(r), hu.Id); err != nil {
+		return errors.Join(err, s.hs.DeleteUser(r.Context(), hu.Id))
+	}
+
+	return redirect(w, r, "/aio/pending")
+}
+
+func (s *server) deletePendingAccount(w http.ResponseWriter, r *http.Request) error {
+	if err := s.auth.Delete(pathID(r)); err != nil {
+		return err
+	}
+
+	return redirect(w, r, "/aio/pending")
+}
+
+func (s *server) revokePendingKey(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.DeleteAPIKey(r.Context(), pathID(r)); err != nil {
+		return err
+	}
+
+	return redirect(w, r, "/aio/pending")
+}
+
+func (s *server) fetchUsers(ctx context.Context) ([]auth.User, error) {
+	accounts, err := s.auth.List()
+	if err != nil {
+		return nil, err
+	}
+
+	hsUsers, err := s.hs.FetchUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var users []auth.User
+	for _, hu := range hsUsers {
+		i := slices.IndexFunc(accounts, func(a auth.Account) bool { return a.ID == hu.Id })
+		if i >= 0 {
+			users = append(users, auth.User{Account: accounts[i], User: hu})
+		}
+	}
+
+	return users, nil
+}
+
+func (s *server) fetchUser(ctx context.Context, id string) (auth.User, error) {
+	a, err := s.auth.Find(id)
+	if err != nil {
+		return auth.User{}, err
+	}
+
+	hu, err := s.hs.FetchUser(ctx, id)
+	if err != nil {
+		return auth.User{}, err
+	}
+
+	return auth.User{Account: a, User: *hu}, nil
+}
+
+func (s *server) addUser(ctx context.Context, name string, role auth.Role) (auth.Account, string, error) {
+	hu, err := s.hs.CreateUser(ctx, name)
+	if err != nil {
+		return auth.Account{}, "", err
+	}
+
+	return s.auth.Create(hu.Id, role)
+}
+
+func (s *server) removeUser(ctx context.Context, id string) error {
+	if err := s.auth.Delete(id); err != nil {
+		return err
+	}
+
+	return s.hs.DeleteUser(ctx, id)
 }

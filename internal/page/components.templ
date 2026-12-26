@@ -343,12 +343,13 @@ templ joinCommand(serverURL, key string, tags []api.Tag) {
 			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--force-reauth"/> Force Reauth</label>
 			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--reset"/> Reset</label>
 		</div>
-		<div class="grid grid-cols-2 gap-2">
-			<div class="field">
+		{{ choices := tagChoices(tags, nil) }}
+		<div class="grid grid-cols-2 gap-x-2 gap-y-4">
+			<div class={ "field", templ.KV("col-span-2", len(choices) == 0) }>
 				<label>Hostname</label>
 				<input class="input" type="text" name="--hostname" placeholder="my-server" autocomplete="off" spellcheck="false"/>
 			</div>
-			if choices := tagChoices(tags, nil); len(choices) > 0 {
+			if len(choices) > 0 {
 				<div class="field">
 					<label for="join-tags">Tags</label>
 					@combobox("join-tags", "--advertise-tags", "none", true, choices, nil)
@@ -424,8 +425,8 @@ templ userSelect(users []auth.User, selected string) {
 	</div>
 }
 
-templ roleSelect(selected auth.Role, withService bool) {
-	<select id="role" name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
+templ roleSelect(id string, selected auth.Role, withService bool) {
+	<select id={ id } name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
 		for _, r := range []auth.Role{auth.Admin, auth.Manager, auth.Member, auth.Viewer, auth.Service} {
 			if (withService || r != auth.Service) && auth.CurrentUser(ctx).CanFor(auth.ManageUsers, auth.Account{Role: r}) {
 				<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>

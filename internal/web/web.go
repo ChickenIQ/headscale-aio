@@ -24,7 +24,7 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 			return auth.User{}, err
 		}
 
-		return h.FetchUser(ctx, acc.ID)
+		return s.fetchUser(ctx, acc.ID)
 	}))
 
 	r.Route("/aio", func(r chi.Router) {
@@ -92,7 +92,7 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 
 			r.Route("/users", func(r chi.Router) {
 				r.Get("/", handle(s.usersPage))
-				r.With(require(auth.ManageUsers)).Post("/", handle(s.createUser))
+				r.With(requireFor(auth.ManageUsers, s.formRole)).Post("/", handle(s.createUser))
 
 				r.Route("/{id}", func(r chi.Router) {
 					r.Group(func(r chi.Router) {
@@ -105,7 +105,7 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 					r.Group(func(r chi.Router) {
 						r.Use(requireFor(auth.ManageUsers, s.pathAccount))
 
-						r.Put("/role", handle(s.setUserRole))
+						r.With(requireFor(auth.ManageUsers, s.formRole)).Put("/role", handle(s.setUserRole))
 						r.Put("/name", handle(s.renameUser))
 						r.Delete("/", handle(s.deleteUser))
 					})
@@ -117,6 +117,17 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 						r.Delete("/api-keys/{key}", handle(s.revokeAPIKey))
 					})
 				})
+			})
+
+			r.Route("/pending", func(r chi.Router) {
+				r.Use(require(auth.RemediatePending))
+
+				r.Get("/", handle(s.pendingPage))
+				r.With(requireFor(auth.ManageUsers, s.formRole)).Post("/users/{id}/account", handle(s.createAccount))
+				r.Delete("/users/{id}", handle(s.deletePendingUser))
+				r.Post("/accounts/{id}/user", handle(s.recreateUser))
+				r.Delete("/accounts/{id}", handle(s.deletePendingAccount))
+				r.Delete("/api-keys/{id}", handle(s.revokePendingKey))
 			})
 
 			r.Group(func(r chi.Router) {
