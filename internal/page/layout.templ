@@ -22,6 +22,7 @@ templ page(title string, header templ.Component) {
 			<meta name="darkreader-lock"/>
 			<meta name="theme-color" content="#000000"/>
 			<meta name="turbo-prefetch" content="false"/>
+			<meta name="turbo-refresh-method" content="morph"/>
 			<meta name="turbo-refresh-scroll" content="preserve"/>
 			<title>{ title } - headscale-aio</title>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/basecoat.cdn.min.css" integrity="sha384-Xmc/bN9Q+O4kd7ZXS49ETwK7qlq1vc8609YvNvio5YzTxWxa/CGXnS4jPgHN3L3J" crossorigin="anonymous"/>
@@ -70,7 +71,6 @@ templ page(title string, header templ.Component) {
 					--radius: 0.5rem;
 				}
 				[data-tone] { @apply border-2; }
-				[data-tone=warning] { @apply border-warning/30 bg-warning/10; }
 				[data-tone=error] { @apply border-destructive/30 bg-destructive/10; }
 				[data-tone=danger] { @apply border-destructive/40; }
 				[data-tooltip]::before { @apply border bg-popover font-sans font-normal text-foreground shadow-lg; }
@@ -169,18 +169,16 @@ templ page(title string, header templ.Component) {
 				<script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.23/dist/turbo.es2017-umd.js" integrity="sha384-2ePXINFSJiSCWUJkjFJGYdr2kyM132s7uBi9k+JISp4P+AjN9DXn4H/1enWEHu36" crossorigin="anonymous" defer></script>
 			}
 			<script>
-				let success
 				document.addEventListener('turbo:submit-end', e => {
-					success = e.detail.success ? e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast : undefined
-					if (e.detail.success) e.target.closest('dialog')?.close()
+					if (!e.detail.success) return
+					e.target.closest('dialog')?.close()
+					const title = e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast
+					if (title) document.getElementById('toaster').toast({ category: 'success', title })
 				})
+				document.addEventListener('turbo:before-cache', () => document.getElementById('secret')?.remove())
 				document.addEventListener('turbo:load', () => {
-					if (success) document.getElementById('toaster').toast({ category: 'success', title: success })
-					success = undefined
-				})
-				document.addEventListener('turbo:before-cache', () => {
-					document.getElementById('secret')?.remove()
-					document.getElementById('toaster').replaceChildren()
+					document.querySelectorAll('[data-server-url]').forEach(b => b.hidden = URL.parse(b.dataset.serverUrl)?.origin === location.origin)
+					document.querySelectorAll('[data-filters] [type=search]').forEach(s => s.dispatchEvent(new Event('input', { bubbles: true })))
 				})
 				document.addEventListener('pointerdown', e => e.target.closest('.toast section') && e.stopPropagation(), true)
 				document.addEventListener('input', e => {
@@ -233,16 +231,16 @@ templ page(title string, header templ.Component) {
 					body.append(...rows)
 				})
 			</script>
-			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous"></script>
-			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js" integrity="sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs" crossorigin="anonymous"></script>
-			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js" integrity="sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o" crossorigin="anonymous"></script>
+			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js" integrity="sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js" integrity="sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o" crossorigin="anonymous" defer></script>
 		</head>
 		<body class="flex min-h-dvh flex-col">
 			@header
 			<main class="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6">
 				{ children... }
 			</main>
-			<ol id="toaster" class="toaster" aria-live="polite"></ol>
+			<ol id="toaster" class="toaster" aria-live="polite" data-turbo-permanent></ol>
 		</body>
 	</html>
 }
@@ -262,6 +260,9 @@ templ nav(section string) {
 					@tabs(section)
 				</div>
 				<div class="ml-auto flex min-w-0 items-center gap-3">
+					if a.Can(auth.EditSettings) {
+						<a href="/aio/config" class="badge" data-variant="warning" data-server-url={ config(ctx).ServerURL } data-tooltip={ "Devices connect to " + config(ctx).ServerURL + ", not this address." } data-side="bottom" data-align="end" hidden>URL Mismatch</a>
+					}
 					<a href={ "/aio/users/" + a.ID } class="truncate text-sm text-muted-foreground hover:text-foreground max-md:hidden">{ a.Name }</a>
 					@logout()
 				</div>

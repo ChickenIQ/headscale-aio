@@ -18,6 +18,7 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 	s := &server{auth: a, hs: h}
 
 	r := newRouter(a)
+	r.Use(configLoader(h.Config))
 	r.Use(sessionLoader(func(ctx context.Context) (auth.User, error) {
 		acc, err := a.FromSession(ctx)
 		if err != nil {

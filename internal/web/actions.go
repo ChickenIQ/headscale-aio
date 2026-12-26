@@ -188,7 +188,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.KeySecret(key, s.hs.Config().ServerURL))
+	return render(w, r, page.KeySecret(key))
 }
 
 func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {

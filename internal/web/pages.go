@@ -34,7 +34,7 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Nodes(nodes, byID, tags, s.hs.Config().ServerURL))
+	return render(w, r, page.Nodes(nodes, byID, tags))
 }
 
 func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
@@ -61,7 +61,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Node(n, d, tags, s.hs.Config().Node.DeviceApproval, caller(r).CanFor(auth.ApproveDevices, owner)))
+	return render(w, r, page.Node(n, d, tags, caller(r).CanFor(auth.ApproveDevices, owner)))
 }
 
 func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
@@ -96,7 +96,7 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	users = slices.DeleteFunc(users, func(u auth.User) bool { return !caller(r).CanFor(auth.RegisterDevices, u.Account) })
-	return render(w, r, page.Register(req, users, s.hs.Config().Node.DeviceApproval))
+	return render(w, r, page.Register(req, users))
 }
 
 func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
@@ -149,7 +149,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, page.Keys(keys, users, tags, s.hs.Config().Node.DeviceApproval))
+	return render(w, r, page.Keys(keys, users, tags))
 }
 
 func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
@@ -214,7 +214,7 @@ func (s *server) configPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Config(data, s.hs.Config().ServerURL))
+	return render(w, r, page.Config(data))
 }
 
 func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {

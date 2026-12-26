@@ -48,11 +48,11 @@ templ Setup() {
 	}
 }
 
-templ Register(req *api.AuthRequest, users []auth.User, deviceApproval bool) {
+templ Register(req *api.AuthRequest, users []auth.User) {
 	@layout("Add Device", "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@centered() {
-			@formCard("Add "+req.Hostname+"?", joinText(deviceApproval), "Device added") {
+			@formCard("Add "+req.Hostname+"?", joinText(ctx), "Device added") {
 				if len(users) > 1 {
 					@userSelect(users, a.ID)
 				}
@@ -86,7 +86,7 @@ templ SSHCheck(req *api.AuthRequest) {
 	}
 }
 
-templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, serverURL string) {
+templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag) {
 	@layout("Nodes", "/aio/nodes") {
 		@heading("Nodes", "") {
 			if auth.CurrentUser(ctx).Can(auth.CreateKeys) {
@@ -98,7 +98,7 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 							<p>Run this on the device, then open the link it prints.</p>
 						</header>
 						<section>
-							@joinCommand(serverURL, "", tags)
+							@joinCommand("", tags)
 						</section>
 						<footer class="sm:justify-between">
 							<a href="/aio/keys" class="btn" data-variant="outline">Keys</a>
@@ -182,7 +182,7 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag, s
 	}
 }
 
-templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve bool) {
+templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 	@layout(n.Name, "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
 		{{ manage := a.CanFor(auth.ManageNodes, ownerAccount(n.Owner)) }}
@@ -362,7 +362,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 				@rows("") {
 					if a.Can(auth.ManageRoutes) && exit {
 						@actionRow("Exit Node", "Other nodes can send all their traffic through this node.") {
-							@dialog("Revoke", "outline", "Revoke "+n.Name+" as Exit Node?", "put", "/aio/nodes/"+n.Id+"/routes", "Exit node revoked") {
+							@dialog("Revoke", "outline", "Revoke "+n.Name+" as Exit Node?", action{"Revoke", "", "put", "/aio/nodes/" + n.Id + "/routes", "Exit node revoked"}, nil) {
 								for _, r := range routes {
 									<input type="hidden" name="route" value={ r }/>
 								}
@@ -400,19 +400,19 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, deviceApproval, approve
 						}
 					} else if !n.Expiry.IsNull() {
 						@actionRow("Expire Key", "The node has to log in again right away.") {
-							@dialog("Expire", "outline", "Expire "+n.Name+"?", "post", "/aio/nodes/"+n.Id+"/expire", "Node expired") {
+							@dialog("Expire", "outline", "Expire "+n.Name+"?", action{"Expire", "", "post", "/aio/nodes/" + n.Id + "/expire", "Node expired"}, nil) {
 								It will have to log in again.
 							}
 						}
 					}
-					if !n.Approved || approve && deviceApproval {
+					if !n.Approved || approve && config(ctx).Node.DeviceApproval {
 						@approvalRow(n, approve)
 					}
 				}
-				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete", "Delete "+n.Name+"?", "/aio/nodes/"+n.Id, "Node deleted") {
+				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete "+n.Name+"?", action{"Delete", "destructive", "delete", "/aio/nodes/" + n.Id, "Node deleted"}) {
 					This cannot be undone.
 				}
-			} else if approve && (!n.Approved || deviceApproval) {
+			} else if approve && (!n.Approved || config(ctx).Node.DeviceApproval) {
 				@rows("") {
 					@approvalRow(n, approve)
 				}
@@ -432,19 +432,19 @@ templ approvalRow(n *api.Node, approve bool) {
 		}
 	} else {
 		@actionRow("Approval", "Unapproved nodes can’t reach the tailnet.") {
-			@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", "put", "/aio/nodes/"+n.Id+"/approval", "Node unapproved") {
+			@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", action{"Unapprove", "", "put", "/aio/nodes/" + n.Id + "/approval", "Node unapproved"}, nil) {
 				It will lose access until it is approved again.
 			}
 		}
 	}
 }
 
-templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag, deviceApproval bool) {
+templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag) {
 	@layout("Keys", "/aio/keys") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@heading("Keys", "") {
 			if a.Can(auth.CreateKeys) {
-				@dialog("Create Key", "primary", "Create a Key", "post", "/aio/keys", "") {
+				@dialog("Create Key", "primary", "Create a Key", action{"Create Key", "", "post", "/aio/keys", ""}, nil) {
 					@field("Description", "text", "description", "")
 					if len(users) > 1 {
 						@userSelect(users, a.ID)
@@ -462,7 +462,7 @@ templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag, deviceApproval
 					<div class="grid gap-2">
 						@toggle("reusable", "Reusable", "Can be used more than once.")
 						@toggle("ephemeral", "Ephemeral", "Devices are removed when they go offline.")
-						if deviceApproval && a.Can(auth.ApproveDevices) {
+						if config(ctx).Node.DeviceApproval && a.Can(auth.ApproveDevices) {
 							@toggle("preapproved", "Pre-approved", "Devices join without waiting for approval.")
 						}
 					</div>
@@ -567,7 +567,7 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 				}
 			}
 			if auth.CurrentUser(ctx).CanFor(auth.RevokeKeys, ownerAccount(k.Owner)) && k.State == api.AuthKeyStateValid {
-				@danger("Revoke Key", "It can’t be used to join anymore. This cannot be undone.", "Revoke", "Revoke "+title+"?", "/aio/keys/"+k.Id, "Key revoked") {
+				@danger("Revoke Key", "It can’t be used to join anymore. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"}) {
 					Nodes that already joined with it are not affected.
 				}
 			}
@@ -589,7 +589,7 @@ templ Users(users []auth.User) {
 		{{ a := auth.CurrentUser(ctx) }}
 		@heading("Users", "") {
 			if a.Can(auth.ManageUsers) {
-				@dialog("Add User", "primary", "Add a User", "post", "/aio/users", "") {
+				@dialog("Add User", "primary", "Add a User", action{"Add User", "", "post", "/aio/users", ""}, nil) {
 					@field("Username", "text", "name", "")
 					<div class="field">
 						<label for="role">Role</label>
@@ -640,7 +640,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 			if u.Can(auth.LogIn) {
 				@rows("") {
 					@actionRow("Login Token", "Create a new token to log in with. Their current token stops working.") {
-						@dialog("New Token", "outline", "Create a New Token for "+u.Name+"?", "post", "/aio/users/"+u.ID+"/token", "") {
+						@dialog("New Token", "outline", "Create a New Token for "+u.Name+"?", action{"New Token", "", "post", "/aio/users/" + u.ID + "/token", ""}, nil) {
 							Their current token stops working.
 						}
 					}
@@ -649,7 +649,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 			if u.Can(auth.HaveAPIKeys) {
 				@rows("") {
 					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
-						@dialog("Create API Key", "outline", "Create an API Key", "post", "/aio/users/"+u.ID+"/api-keys", "") {
+						@dialog("Create API Key", "outline", "Create an API Key", action{"Create API Key", "", "post", "/aio/users/" + u.ID + "/api-keys", ""}, nil) {
 							<div class="field">
 								<label for="api-days">Expires in days (0 = never)</label>
 								<input id="api-days" class="input" type="number" name="days" value="90" min="0" required/>
@@ -666,7 +666,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 								</span>
 							</div>
 							if k.State == api.APIKeyStateValid {
-								@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", "delete", "/aio/users/"+u.ID+"/api-keys/"+k.Id, "API key revoked") {
+								@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", action{"Revoke", "", "delete", "/aio/users/" + u.ID + "/api-keys/" + k.Id, "API key revoked"}, nil) {
 									Anything using it stops working.
 								}
 							}
@@ -675,7 +675,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 				}
 			}
 			if manage {
-				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete", "Delete "+u.Name+"?", "/aio/users/"+u.ID, "User deleted") {
+				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", action{"Delete", "destructive", "delete", "/aio/users/" + u.ID, "User deleted"}) {
 					Their nodes will be deleted too. This cannot be undone.
 				}
 			}
@@ -689,11 +689,9 @@ templ Policy(data string) {
 	}
 }
 
-templ Config(data, serverURL string) {
+templ Config(data string) {
 	@layout("Config", "/aio/config") {
-		@editor("Config", "Save & Restart", data, "") {
-			@urlWarning(serverURL)
-		}
+		@editor("Config", "Save & Restart", data, "")
 	}
 }
 
@@ -759,34 +757,37 @@ templ editor(title, submit, data, msg string) {
 	</form>
 	<script>
 		{
-			const el = document.querySelector('.editor');
-			const form = el.closest('form');
-			const editor = ace.edit(el, {
-				tabSize: 2,
-				value: form.data.value,
-				mode: 'ace/mode/json5',
-				theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
-				fontFamily: '"Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
-				fontSize: 14,
-				highlightActiveLine: false,
-				showPrintMargin: false,
-				wrap: false,
-			});
-			editor.renderer.setPadding(12);
-			editor.renderer.setScrollMargin(8, 8);
-			editor.commands.bindKey('Ctrl-S|Cmd-S', () => form.requestSubmit());
-			form.onsubmit = () => { form.data.value = editor.getValue() };
-			editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
-			let selected = [];
-			const mark = () => {
-				selected.forEach(row => editor.session.removeGutterDecoration(row, 'ace_gutter-selected'));
-				const { start, end } = editor.getSelectionRange();
-				selected = Array.from({ length: end.row - start.row + 1 }, (_, i) => start.row + i);
-				selected.forEach(row => editor.session.addGutterDecoration(row, 'ace_gutter-selected'));
+			const init = () => {
+				const el = document.querySelector('.editor');
+				const form = el.closest('form');
+				const editor = ace.edit(el, {
+					tabSize: 2,
+					value: form.data.value,
+					mode: 'ace/mode/json5',
+					theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
+					fontFamily: '"Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
+					fontSize: 14,
+					highlightActiveLine: false,
+					showPrintMargin: false,
+					wrap: false,
+				});
+				editor.renderer.setPadding(12);
+				editor.renderer.setScrollMargin(8, 8);
+				editor.commands.bindKey('Ctrl-S|Cmd-S', () => form.requestSubmit());
+				form.onsubmit = () => { form.data.value = editor.getValue() };
+				editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
+				let selected = [];
+				const mark = () => {
+					selected.forEach(row => editor.session.removeGutterDecoration(row, 'ace_gutter-selected'));
+					const { start, end } = editor.getSelectionRange();
+					selected = Array.from({ length: end.row - start.row + 1 }, (_, i) => start.row + i);
+					selected.forEach(row => editor.session.addGutterDecoration(row, 'ace_gutter-selected'));
+				};
+				editor.selection.on('changeCursor', mark);
+				editor.selection.on('changeSelection', mark);
+				mark();
 			};
-			editor.selection.on('changeCursor', mark);
-			editor.selection.on('changeSelection', mark);
-			mark();
+			window.ace ? init() : addEventListener('DOMContentLoaded', init);
 		}
 	</script>
 }
@@ -904,14 +905,14 @@ templ Restarting() {
 }
 
 templ Secret(secret string) {
-	@secretDialog(secret, "")
+	@secretDialog(secret, false)
 }
 
-templ KeySecret(key, serverURL string) {
-	@secretDialog(key, serverURL)
+templ KeySecret(key string) {
+	@secretDialog(key, true)
 }
 
-templ secretDialog(secret, serverURL string) {
+templ secretDialog(secret string, join bool) {
 	<turbo-stream action="append" targets="body">
 		<template>
 			<dialog id="secret" class="dialog overscroll-contain" closedby="none">
@@ -922,8 +923,8 @@ templ secretDialog(secret, serverURL string) {
 					</header>
 					<section class="grid gap-4">
 						@copyField(secret)
-						if serverURL != "" {
-							@joinCommand(serverURL, secret, nil)
+						if join {
+							@joinCommand(secret, nil)
 						}
 					</section>
 					<footer>
@@ -963,7 +964,7 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 						<td class="whitespace-normal text-muted-foreground">Headscale user without a role. { count(int(u.NodeCount), "node") }.</td>
 						<td>
 							<div class="flex justify-end">
-								@remediate("Assign a Role to "+name, action{"Assign Role", "", "post", "/aio/pending/users/" + u.Id + "/account", ""}, &action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"}) {
+								@dialog("Remediate", "outline", "Assign a Role to "+name, action{"Assign Role", "", "post", "/aio/pending/users/" + u.Id + "/account", ""}, &action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"}) {
 									<div class="field">
 										<label for={ "role-" + u.Id }>Role</label>
 										@roleSelect("role-"+u.Id, auth.Member, true)
@@ -985,15 +986,15 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 							{{ del := action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"} }}
 							<div class="flex justify-end">
 								if u.Provider == api.UserProviderLocal {
-									@remediate("Clear "+name+"’s Profile?", clear, nil) {
+									@dialog("Remediate", "outline", "Clear "+name+"’s Profile?", clear, nil) {
 										Removes the email, display name and profile picture.
 									}
 								} else if u.Email != "" || u.DisplayName != "" || u.ProfilePicUrl != "" {
-									@remediate("Clear "+name+"’s Profile?", clear, &del) {
+									@dialog("Remediate", "outline", "Clear "+name+"’s Profile?", clear, &del) {
 										Clearing removes the email, display name and profile picture. Only deleting removes the OIDC link, along with their nodes. This cannot be undone.
 									}
 								} else {
-									@remediate("Delete "+name+"?", del, nil) {
+									@dialog("Remediate", "outline", "Delete "+name+"?", del, nil) {
 										Only deleting removes the OIDC link. Their nodes are deleted too. This cannot be undone.
 									}
 								}
@@ -1008,7 +1009,7 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 						<td class="whitespace-normal text-muted-foreground">{ capitalize(string(a.Role)) } account without a headscale user.</td>
 						<td>
 							<div class="flex justify-end">
-								@remediate("Recreate User #"+a.ID+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.ID + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.ID, "Account deleted"}) {
+								@dialog("Remediate", "outline", "Recreate User #"+a.ID+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.ID + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.ID, "Account deleted"}) {
 									<p class="text-sm text-muted-foreground">Recreating keeps the account’s role and token. Deleting makes its token stop working.</p>
 									@field("Username", "text", "name", "")
 								}
@@ -1026,7 +1027,7 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 						<td class="whitespace-normal text-muted-foreground">Owned by “{ owner.LoginName }”, who has no role. Anyone with it can join devices as them.</td>
 						<td>
 							<div class="flex justify-end">
-								@remediate("Fix "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/keys/" + k.Id, "Join key revoked"}, &action{"Assign Role", "outline", "post", "/aio/pending/users/" + owner.Id + "/account", ""}) {
+								@dialog("Remediate", "outline", "Fix "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/keys/" + k.Id, "Join key revoked"}, &action{"Assign Role", "outline", "post", "/aio/pending/users/" + owner.Id + "/account", ""}) {
 									<div class="field">
 										<label for={ "key-role-" + k.Id }>Role for { owner.LoginName }</label>
 										@roleSelect("key-role-"+k.Id, auth.Member, true)
@@ -1047,7 +1048,7 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 						<td class="whitespace-normal text-muted-foreground">Owned by “{ owner.Name }” ({ capitalize(cmp.Or(string(roles[owner.Id]), "no role")) }). Only service accounts should have API keys.</td>
 						<td>
 							<div class="flex justify-end">
-								@remediate("Revoke "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/api-keys/" + k.Id, "API key revoked"}, nil) {
+								@dialog("Remediate", "outline", "Revoke "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/api-keys/" + k.Id, "API key revoked"}, nil) {
 									Anything using it stops working.
 								}
 							</div>

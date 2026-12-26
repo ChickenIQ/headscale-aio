@@ -2,6 +2,7 @@ package page
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,16 +14,28 @@ import (
 	"github.com/dustin/go-humanize"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oapi-codegen/nullable"
 )
+
+type configKey struct{}
+
+func WithConfig(ctx context.Context, c types.Config) context.Context {
+	return context.WithValue(ctx, configKey{}, c)
+}
+
+func config(ctx context.Context) types.Config {
+	c, _ := ctx.Value(configKey{}).(types.Config)
+	return c
+}
 
 var docs = map[string]string{
 	"Config": "https://headscale.net/stable/ref/configuration/",
 	"Policy": "https://headscale.net/stable/ref/acls/",
 }
 
-func joinText(deviceApproval bool) string {
-	if deviceApproval {
+func joinText(ctx context.Context) string {
+	if config(ctx).Node.DeviceApproval {
 		return "It will join your tailnet once an admin approves it."
 	}
 

@@ -14,6 +14,7 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/page"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
+	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oapi-codegen/nullable"
 )
 
@@ -94,15 +95,15 @@ func main() {
 	tags := []api.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}}
 
 	pages := map[string]templ.Component{
-		"/aio/nodes":  page.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags, serverURL),
-		"/aio/keys":   page.Keys(keys, users, tags, true),
-		"/aio/config": page.Config(config, serverURL),
+		"/aio/nodes":  page.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags),
+		"/aio/keys":   page.Keys(keys, users, tags),
+		"/aio/config": page.Config(config),
 		"/aio/policy": page.Policy(policy),
 		"/aio/users":  page.Users(users),
 	}
 
 	for _, n := range nodes {
-		pages["/aio/nodes/"+n.Id] = page.Node(&n, device, tags, true, true)
+		pages["/aio/nodes/"+n.Id] = page.Node(&n, device, tags, true)
 	}
 
 	for _, k := range keys {
@@ -113,7 +114,8 @@ func main() {
 		pages["/aio/users/"+u.ID] = page.User(u, nil)
 	}
 
-	site, err := page.Demo(auth.WithUser(context.Background(), admin), pages)
+	ctx := page.WithConfig(auth.WithUser(context.Background(), admin), types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}})
+	site, err := page.Demo(ctx, pages)
 	if err != nil {
 		log.Fatal(err)
 	}

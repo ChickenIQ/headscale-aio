@@ -83,5 +83,6 @@ func (b *Backend) managed() map[string]string {
 		"check_updates":                "false",
 		"policy.mode":                  "file",
 		"oidc.issuer":                  `""`,
+		"cli.api_key":                  `""`,
 	}
 }

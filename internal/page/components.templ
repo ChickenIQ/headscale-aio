@@ -191,16 +191,6 @@ templ actionRow(title, desc string, badges ...templ.Component) {
 	</div>
 }
 
-templ callout(tone, title, desc string) {
-	<div class="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-3" data-tone={ tone }>
-		<div class="min-w-0 grow basis-72">
-			<p class="font-medium">{ title }</p>
-			<p class="text-sm text-muted-foreground">{ desc }</p>
-		</div>
-		{ children... }
-	</div>
-}
-
 templ rows(tone string) {
 	<section
 		class="divide-y rounded-xl border bg-card"
@@ -216,10 +206,10 @@ templ badge(label, variant string) {
 	<span class="badge" data-variant={ variant }>{ label }</span>
 }
 
-templ danger(title, desc, submit, confirm, action, msg string) {
+templ danger(title, desc, confirm string, submit action) {
 	@rows("danger") {
 		@actionRow(title, desc) {
-			@dialog(submit, "destructive", confirm, "delete", action, msg) {
+			@dialog(submit.label, "destructive", confirm, submit, nil) {
 				{ children... }
 			}
 		}
@@ -234,7 +224,7 @@ templ empty(title, desc string) {
 }
 
 templ filters(noun string, total int, fs ...filter) {
-	<div class="mb-4 flex flex-wrap items-center gap-2" data-filters data-noun={ noun }>
+	<div id={ "filters-" + noun } class="mb-4 flex flex-wrap items-center gap-2" data-filters data-noun={ noun } data-turbo-permanent>
 		<div class="relative max-sm:basis-full">
 			<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
 			<input type="search" class="input w-64 pl-9 max-sm:w-full" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"/>
@@ -288,10 +278,10 @@ templ table(headers ...string) {
 	</div>
 }
 
-templ remediate(title string, primary action, alt *action) {
-	<button type="button" class="btn" data-variant="outline" commandfor={ primary.url } command="show-modal">Remediate</button>
-	<dialog id={ primary.url } class="dialog overscroll-contain" closedby="any">
-		<form method={ primary.method } action={ primary.url } data-toast={ primary.toast }>
+templ dialog(trigger, variant, title string, submit action, alt *action) {
+	<button type="button" class="btn" data-variant={ variant } commandfor={ submit.url } command="show-modal">{ trigger }</button>
+	<dialog id={ submit.url } class="dialog overscroll-contain" closedby="any">
+		<form method={ submit.method } action={ submit.url } data-toast={ submit.toast }>
 			<header>
 				<h2>{ title }</h2>
 			</header>
@@ -299,39 +289,16 @@ templ remediate(title string, primary action, alt *action) {
 				{ children... }
 			</section>
 			<footer>
-				<button type="button" class="btn" data-variant="outline" commandfor={ primary.url } command="close">Cancel</button>
+				<button type="button" class="btn" data-variant="outline" commandfor={ submit.url } command="close">Cancel</button>
 				if alt != nil {
 					<button class="btn" data-variant={ alt.variant } formmethod={ alt.method } formaction={ alt.url } data-toast={ alt.toast } formnovalidate>{ alt.label }</button>
 				}
 				<button
 					class="btn"
-					if primary.variant != "" {
-						data-variant={ primary.variant }
+					if submit.variant != "" {
+						data-variant={ submit.variant }
 					}
-				>{ primary.label }</button>
-			</footer>
-		</form>
-	</dialog>
-}
-
-templ dialog(label, variant, title, method, action, toast string) {
-	<button type="button" class="btn" data-variant={ variant } commandfor={ action } command="show-modal">{ label }</button>
-	<dialog id={ action } class="dialog overscroll-contain" closedby="any">
-		<form method={ method } action={ action } data-toast={ toast }>
-			<header>
-				<h2>{ title }</h2>
-			</header>
-			<section class="grid gap-4">
-				{ children... }
-			</section>
-			<footer>
-				<button type="button" class="btn" data-variant="outline" commandfor={ action } command="close">Cancel</button>
-				<button
-					class="btn"
-					if variant == "destructive" {
-						data-variant="destructive"
-					}
-				>{ label }</button>
+				>{ submit.label }</button>
 			</footer>
 		</form>
 	</dialog>
@@ -354,8 +321,8 @@ templ toggle(name, title, desc string) {
 	</label>
 }
 
-templ joinCommand(serverURL, key string, tags []api.Tag) {
-	<div class="grid gap-3" data-server={ serverURL } data-key={ key }>
+templ joinCommand(key string, tags []api.Tag) {
+	<div class="grid gap-3" data-server={ config(ctx).ServerURL } data-key={ key }>
 		<div class="-mb-1 flex items-center justify-between text-xs text-muted-foreground">
 			<span>Join Command</span>
 			<a href="https://tailscale.com/download" target="_blank" rel="noreferrer" class="hover:text-foreground">Download Tailscale ↗</a>
@@ -459,18 +426,4 @@ templ roleSelect(id string, selected auth.Role, withService bool) {
 			}
 		}
 	</select>
-}
-
-templ urlWarning(serverURL string) {
-	if !isDemo(ctx) {
-		<div class="url-warning" data-url={ serverURL } hidden>
-			@callout("warning", "Server URL Mismatch", "Devices connect to "+serverURL+", which isn’t the address you opened this page at.")
-		</div>
-		<script>
-			{
-				const w = document.currentScript.previousElementSibling;
-				w.hidden = location.origin === new URL(w.dataset.url).origin;
-			}
-		</script>
-	}
 }
