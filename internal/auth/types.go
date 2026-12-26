@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/alexedwards/scs/v2"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"gorm.io/gorm"
 )
 
@@ -30,7 +30,7 @@ type Account struct {
 
 type User struct {
 	Account
-	api.User
+	v0.User
 }
 
 type ctxKey struct{}

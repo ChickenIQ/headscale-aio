@@ -10,23 +10,23 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/backend"
-	"github.com/chickeniq/headscale-aio/internal/page"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/ui"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func renderError(w http.ResponseWriter, r *http.Request, err error) {
 	msg, status := errorMessage(err), templ.WithStatus(errorStatus(err))
 	if wantsStream(r) {
-		render(w, r, page.ErrorToast(msg), status)
+		render(w, r, ui.ErrorToast(msg), status)
 		return
 	}
 
-	render(w, r, page.Error(msg), status)
+	render(w, r, ui.Error(msg), status)
 }
 
 func errorStatus(err error) int {
-	if re, ok := errors.AsType[*api.ResponseError](err); ok && re.Response != nil {
+	if re, ok := errors.AsType[*v0.ResponseError](err); ok && re.Response != nil {
 		return re.Response.StatusCode
 	}
 
@@ -39,9 +39,9 @@ func errorStatus(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, errLimited):
 		return http.StatusTooManyRequests
-	case errors.Is(err, backend.ErrNotFound), errors.Is(err, auth.ErrNoUser):
+	case errors.Is(err, hs.ErrNotFound), errors.Is(err, auth.ErrNoUser):
 		return http.StatusNotFound
-	case errors.Is(err, backend.ErrNameTaken), errors.Is(err, auth.ErrLastAdmin), errors.Is(err, auth.ErrFixedRole):
+	case errors.Is(err, hs.ErrNameTaken), errors.Is(err, auth.ErrLastAdmin), errors.Is(err, auth.ErrFixedRole):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError
@@ -49,18 +49,18 @@ func errorStatus(err error) int {
 }
 
 func errorMessage(err error) string {
-	re, ok := errors.AsType[*api.ResponseError](err)
+	re, ok := errors.AsType[*v0.ResponseError](err)
 	if !ok || re.Problem == nil {
 		return err.Error()
 	}
 
-	if re.Problem.Code == api.ProblemCodeUpdateRefused {
+	if re.Problem.Code == v0.ProblemCodeUpdateRefused {
 		reason, _ := re.Problem.Details["reason"].(string)
 		return cmp.Or(updateRefusedReasons[reason], re.Problem.Title)
 	}
 
 	var lines []string
-	if re.Problem.Code != api.ProblemCodeInvalidField || len(re.Problem.Errors) == 0 {
+	if re.Problem.Code != v0.ProblemCodeInvalidField || len(re.Problem.Errors) == 0 {
 		lines = append(lines, cmp.Or(re.Problem.Detail, re.Problem.Title, err.Error()))
 	}
 
@@ -72,7 +72,7 @@ func errorMessage(err error) string {
 		lines = append(lines, e.Message)
 	}
 
-	var p struct{ Details api.PolicyInvalidDetails }
+	var p struct{ Details v0.PolicyInvalidDetails }
 	_ = json.Unmarshal(re.Body, &p)
 
 	for _, e := range p.Details.PolicyErrors {

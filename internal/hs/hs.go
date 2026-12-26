@@ -1,4 +1,4 @@
-package backend
+package hs
 
 import (
 	"context"
@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 
 	"github.com/juanfont/headscale/client"
-	apiv2 "github.com/juanfont/headscale/gen/client/v2"
+	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/types"
 )
 
-func New(dataDir string) (*Backend, error) {
+func New(dataDir string) (*Headscale, error) {
 	dataDir, err := filepath.Abs(dataDir)
 	if err != nil {
 		return nil, err
@@ -38,45 +38,45 @@ func New(dataDir string) (*Backend, error) {
 		}
 	}
 
-	return &Backend{dir: dataDir}, nil
+	return &Headscale{dir: dataDir}, nil
 }
 
-func (b *Backend) Start(ctx context.Context) error {
-	data, err := b.ReadConfig()
+func (h *Headscale) Start(ctx context.Context) error {
+	data, err := h.ReadConfig()
 	if err != nil {
 		return err
 	}
 
-	if b.config, err = b.loadConfig(data); err != nil {
+	if h.config, err = h.loadConfig(data); err != nil {
 		return err
 	}
 
-	if b.hs, err = hscontrol.NewHeadscale(ctx, b.config); err != nil {
+	if h.hs, err = hscontrol.NewHeadscale(ctx, h.config); err != nil {
 		return err
 	}
 
-	if b.v0, err = client.New(client.Options{Socket: b.config.UnixSocket}); err != nil {
+	if h.v0, err = client.New(client.Options{Socket: h.config.UnixSocket}); err != nil {
 		return err
 	}
 
 	httpClient := &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return new(net.Dialer).DialContext(ctx, "unix", b.config.UnixSocket)
+			return new(net.Dialer).DialContext(ctx, "unix", h.config.UnixSocket)
 		},
 	}}
 
-	b.v2, err = apiv2.NewClientWithResponses("http://headscale", apiv2.WithHTTPClient(httpClient))
+	h.v2, err = v2.NewClientWithResponses("http://headscale", v2.WithHTTPClient(httpClient))
 	return err
 }
 
-func (b *Backend) Serve(ctx context.Context) error {
-	return b.hs.Serve(ctx)
+func (h *Headscale) Serve(ctx context.Context) error {
+	return h.hs.Serve(ctx)
 }
 
-func (b *Backend) HTTPHandler() http.Handler {
-	return b.hs.HTTPHandler()
+func (h *Headscale) HTTPHandler() http.Handler {
+	return h.hs.HTTPHandler()
 }
 
-func (b *Backend) Config() types.Config {
-	return *b.config
+func (h *Headscale) Config() types.Config {
+	return *h.config
 }

@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/backend"
-	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/ui"
 	"github.com/go-chi/chi/v5"
 )
 
-func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) error {
+func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error {
 	s := &server{auth: a, hs: h}
 
 	r := newRouter(a)
@@ -33,7 +33,7 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 
 		r.Group(func(r chi.Router) {
 			r.Use(rateLimiter(h.Config()))
-			r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, page.Login()) }))
+			r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, ui.Login()) }))
 			r.Post("/login", handle(s.login))
 		})
 

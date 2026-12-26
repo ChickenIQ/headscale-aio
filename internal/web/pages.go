@@ -5,10 +5,9 @@ import (
 	"slices"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/common"
-	"github.com/chickeniq/headscale-aio/internal/page"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
-	apiv2 "github.com/juanfont/headscale/gen/client/v2"
+	"github.com/chickeniq/headscale-aio/internal/ui"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	v2 "github.com/juanfont/headscale/gen/client/v2"
 )
 
 func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
@@ -24,7 +23,7 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	byID := map[string]apiv2.Device{}
+	byID := map[string]v2.Device{}
 	for _, d := range devices {
 		byID[d.NodeId] = d
 	}
@@ -34,7 +33,7 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Nodes(nodes, byID, tags))
+	return render(w, r, ui.Nodes(nodes, byID, tags))
 }
 
 func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
@@ -48,7 +47,7 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	var tags []api.Tag
+	var tags []v0.Tag
 	if caller(r).Can(auth.ManageTags) {
 		tags, err = s.hs.FetchTags(r.Context())
 		if err != nil {
@@ -56,12 +55,12 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	owner, err := s.findOwner(common.OwnerID(n.Owner))
+	owner, err := s.findOwner(auth.OwnerID(n.Owner))
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, page.Node(n, d, tags, caller(r).CanFor(auth.ApproveDevices, owner)))
+	return render(w, r, ui.Node(n, d, tags, caller(r).CanFor(auth.ApproveDevices, owner)))
 }
 
 func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
@@ -81,11 +80,11 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.SSH(n, login, key))
+	return render(w, r, ui.SSH(n, login, key))
 }
 
 func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
-	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), api.AuthRequestKindRegistration)
+	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), v0.AuthRequestKindRegistration)
 	if err != nil {
 		return err
 	}
@@ -96,16 +95,16 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	users = slices.DeleteFunc(users, func(u auth.User) bool { return !caller(r).CanFor(auth.RegisterDevices, u.Account) })
-	return render(w, r, page.Register(req, users))
+	return render(w, r, ui.Register(req, users))
 }
 
 func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
-	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), api.AuthRequestKindSshCheck)
+	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), v0.AuthRequestKindSshCheck)
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, page.SSHCheck(req))
+	return render(w, r, ui.SSHCheck(req))
 }
 
 func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
@@ -125,23 +124,23 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	keys = slices.DeleteFunc(keys, func(k api.AuthKey) bool {
-		return !a.CanFor(auth.ViewKeys, owners[common.OwnerID(k.Owner)])
+	keys = slices.DeleteFunc(keys, func(k v0.AuthKey) bool {
+		return !a.CanFor(auth.ViewKeys, owners[auth.OwnerID(k.Owner)])
 	})
 
-	rank := func(k api.AuthKey) int {
-		if k.State == api.AuthKeyStateValid {
+	rank := func(k v0.AuthKey) int {
+		if k.State == v0.AuthKeyStateValid {
 			return 0
 		}
 
 		return 1
 	}
 
-	slices.SortStableFunc(keys, func(a, b api.AuthKey) int { return rank(a) - rank(b) })
+	slices.SortStableFunc(keys, func(a, b v0.AuthKey) int { return rank(a) - rank(b) })
 
 	users := slices.DeleteFunc(all, func(u auth.User) bool { return !a.CanFor(auth.CreateKeys, u.Account) })
 
-	var tags []api.Tag
+	var tags []v0.Tag
 	if a.Can(auth.ManageTags) {
 		tags, err = s.hs.FetchTags(r.Context())
 		if err != nil {
@@ -149,7 +148,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	return render(w, r, page.Keys(keys, users, tags))
+	return render(w, r, ui.Keys(keys, users, tags))
 }
 
 func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
@@ -163,13 +162,13 @@ func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	nodes = slices.DeleteFunc(nodes, func(n api.Node) bool {
+	nodes = slices.DeleteFunc(nodes, func(n v0.Node) bool {
 		id, _ := n.AuthKeyId.Get()
 		return id != k.Id
 	})
 
 	slices.SortStableFunc(nodes, byStatus)
-	return render(w, r, page.Key(k, nodes))
+	return render(w, r, ui.Key(k, nodes))
 }
 
 func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
@@ -178,7 +177,7 @@ func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Users(users))
+	return render(w, r, ui.Users(users))
 }
 
 func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
@@ -188,7 +187,7 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if !u.Can(auth.HaveAPIKeys) {
-		return render(w, r, page.User(u, nil))
+		return render(w, r, ui.User(u, nil))
 	}
 
 	apiKeys, err := s.hs.FetchAPIKeys(r.Context(), u.ID)
@@ -196,7 +195,7 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.User(u, apiKeys))
+	return render(w, r, ui.User(u, apiKeys))
 }
 
 func (s *server) policyPage(w http.ResponseWriter, r *http.Request) error {
@@ -205,7 +204,7 @@ func (s *server) policyPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Policy(data))
+	return render(w, r, ui.Policy(data))
 }
 
 func (s *server) configPage(w http.ResponseWriter, r *http.Request) error {
@@ -214,7 +213,7 @@ func (s *server) configPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Config(data))
+	return render(w, r, ui.Config(data))
 }
 
 func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {
@@ -243,29 +242,29 @@ func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {
 		roles[a.ID] = a.Role
 	}
 
-	unsupported := slices.DeleteFunc(slices.Clone(users), func(u api.User) bool {
-		return u.Email == "" && u.DisplayName == "" && u.ProfilePicUrl == "" && u.Provider == api.UserProviderLocal
+	unsupported := slices.DeleteFunc(slices.Clone(users), func(u v0.User) bool {
+		return u.Email == "" && u.DisplayName == "" && u.ProfilePicUrl == "" && u.Provider == v0.UserProviderLocal
 	})
 
 	accounts = slices.DeleteFunc(accounts, func(a auth.Account) bool {
-		return slices.ContainsFunc(users, func(u api.User) bool { return u.Id == a.ID })
+		return slices.ContainsFunc(users, func(u v0.User) bool { return u.Id == a.ID })
 	})
 
-	users = slices.DeleteFunc(users, func(u api.User) bool {
+	users = slices.DeleteFunc(users, func(u v0.User) bool {
 		_, ok := roles[u.Id]
 		return ok
 	})
 
-	apiKeys = slices.DeleteFunc(apiKeys, func(k api.APIKey) bool {
+	apiKeys = slices.DeleteFunc(apiKeys, func(k v0.APIKey) bool {
 		owner, _ := k.Owner.GetOrEmpty().User.Get()
-		return k.State != api.APIKeyStateValid || (auth.Account{Role: roles[owner.Id]}).Can(auth.HaveAPIKeys)
+		return k.State != v0.APIKeyStateValid || (auth.Account{Role: roles[owner.Id]}).Can(auth.HaveAPIKeys)
 	})
 
-	joinKeys = slices.DeleteFunc(joinKeys, func(k api.AuthKey) bool {
-		owner := common.OwnerID(k.Owner)
+	joinKeys = slices.DeleteFunc(joinKeys, func(k v0.AuthKey) bool {
+		owner := auth.OwnerID(k.Owner)
 		_, ok := roles[owner]
-		return k.State != api.AuthKeyStateValid || owner == "" || ok
+		return k.State != v0.AuthKeyStateValid || owner == "" || ok
 	})
 
-	return render(w, r, page.Pending(users, unsupported, accounts, joinKeys, apiKeys, roles))
+	return render(w, r, ui.Pending(users, unsupported, accounts, joinKeys, apiKeys, roles))
 }

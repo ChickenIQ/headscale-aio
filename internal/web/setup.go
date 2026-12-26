@@ -9,15 +9,14 @@ import (
 	"sync"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/backend"
-	"github.com/chickeniq/headscale-aio/internal/common"
-	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/ui"
 	"github.com/go-chi/chi/v5"
 )
 
-func RunSetup(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) error {
+func RunSetup(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error {
 	s := &server{hs: h, auth: a}
-	token := common.NewToken()
+	token := auth.NewToken()
 	bar := strings.Repeat("=", 72)
 	log.Printf("\n%s\n\n  No admin yet. Open /aio/setup and enter this setup token:\n\n  %s\n\n%s", bar, token, bar)
 
@@ -31,7 +30,7 @@ func RunSetup(ctx context.Context, addr string, h *backend.Backend, a *auth.Stor
 		defer mu.Unlock()
 
 		if a.HasAdmin() {
-			return backend.ErrNotFound
+			return hs.ErrNotFound
 		}
 
 		data, err := h.ReadConfig()
@@ -39,7 +38,7 @@ func RunSetup(ctx context.Context, addr string, h *backend.Backend, a *auth.Stor
 			return err
 		}
 
-		data, err = common.PatchHuJson(data, "/server_url", strings.TrimSpace(r.FormValue("server_url")))
+		data, err = hs.PatchHuJson(data, "/server_url", strings.TrimSpace(r.FormValue("server_url")))
 		if err != nil {
 			return err
 		}
@@ -57,14 +56,14 @@ func RunSetup(ctx context.Context, addr string, h *backend.Backend, a *auth.Stor
 			return err
 		}
 
-		defer common.Restart()
-		return render(w, r, page.Secret(secret))
+		defer sendRestart()
+		return render(w, r, ui.Secret(secret))
 	}
 
 	r := newRouter(a)
 	r.Route("/aio", func(r chi.Router) {
 		r.Get("/*", redirectTo("/aio/setup"))
-		r.Get("/setup", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, page.Setup()) }))
+		r.Get("/setup", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, ui.Setup()) }))
 		r.Post("/setup", handle(setup))
 	})
 

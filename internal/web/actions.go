@@ -8,10 +8,9 @@ import (
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/backend"
-	"github.com/chickeniq/headscale-aio/internal/common"
-	"github.com/chickeniq/headscale-aio/internal/page"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/ui"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) error {
@@ -156,7 +155,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	description := strings.TrimSpace(r.FormValue("description"))
-	if description == backend.InternalKeyDescription {
+	if description == hs.InternalKeyDescription {
 		return errDenied
 	}
 
@@ -170,7 +169,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	body := api.CreateAuthKeyBody{
+	body := v0.CreateAuthKeyBody{
 		Preapproved: new(r.FormValue("preapproved") != "" && a.CanFor(auth.ApproveDevices, owner)),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
@@ -188,7 +187,7 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.KeySecret(key))
+	return render(w, r, ui.KeySecret(key))
 }
 
 func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {
@@ -209,7 +208,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 		return redirect(w, r, "/aio/users/"+a.ID)
 	}
 
-	return render(w, r, page.Secret(token))
+	return render(w, r, ui.Secret(token))
 }
 
 func (s *server) resetToken(w http.ResponseWriter, r *http.Request) error {
@@ -229,12 +228,12 @@ func (s *server) resetToken(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if id == caller(r).ID {
-		if err := s.auth.Renew(r.Context(), common.Hash(token)); err != nil {
+		if err := s.auth.Renew(r.Context(), auth.Hash(token)); err != nil {
 			return err
 		}
 	}
 
-	return render(w, r, page.Secret(token))
+	return render(w, r, ui.Secret(token))
 }
 
 func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
@@ -282,7 +281,7 @@ func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, page.Secret(key))
+	return render(w, r, ui.Secret(key))
 }
 
 func (s *server) revokeAPIKey(w http.ResponseWriter, r *http.Request) error {
@@ -323,7 +322,7 @@ func (s *server) createAccount(w http.ResponseWriter, r *http.Request) error {
 		return redirect(w, r, "/aio/pending")
 	}
 
-	return render(w, r, page.Secret(token))
+	return render(w, r, ui.Secret(token))
 }
 
 func (s *server) deletePendingUser(w http.ResponseWriter, r *http.Request) error {

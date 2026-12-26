@@ -1,4 +1,4 @@
-package backend
+package hs
 
 import (
 	"errors"
@@ -9,20 +9,19 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/juanfont/headscale/hscontrol/config"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/tailscale/hujson"
 	"tailscale.com/atomicfile"
 )
 
-func (b *Backend) ReadConfig() (string, error) {
-	data, err := os.ReadFile(filepath.Join(b.dir, "config.hujson"))
+func (h *Headscale) ReadConfig() (string, error) {
+	data, err := os.ReadFile(filepath.Join(h.dir, "config.hujson"))
 	return string(data), err
 }
 
-func (b *Backend) WriteConfig(data string) error {
-	cfg, err := b.loadConfig(data)
+func (h *Headscale) WriteConfig(data string) error {
+	cfg, err := h.loadConfig(data)
 	if err != nil {
 		return err
 	}
@@ -32,11 +31,11 @@ func (b *Backend) WriteConfig(data string) error {
 		return fmt.Errorf("%w\n%s", err, report.String())
 	}
 
-	return atomicfile.WriteFile(filepath.Join(b.dir, "config.hujson"), []byte(common.FormatHuJson(data)), 0o600)
+	return atomicfile.WriteFile(filepath.Join(h.dir, "config.hujson"), []byte(formatHuJson(data)), 0o600)
 }
 
-func (b *Backend) loadConfig(data string) (*types.Config, error) {
-	managed := b.managed()
+func (h *Headscale) loadConfig(data string) (*types.Config, error) {
+	managed := h.managed()
 	env := os.Environ()
 
 	for key, value := range managed {
@@ -64,19 +63,19 @@ func (b *Backend) loadConfig(data string) (*types.Config, error) {
 		return nil, err
 	}
 
-	c.Config.ConfigDir = b.dir
+	c.Config.ConfigDir = h.dir
 	return c.Config, nil
 }
 
-func (b *Backend) managed() map[string]string {
+func (h *Headscale) managed() map[string]string {
 	return map[string]string{
-		"derp.server.private_key_path": filepath.Join(b.dir, "derp.key"),
-		"noise.private_key_path":       filepath.Join(b.dir, "noise.key"),
-		"database.sqlite.path":         filepath.Join(b.dir, "hs.db"),
-		"policy.path":                  filepath.Join(b.dir, "policy.hujson"),
-		"tailsql.state_dir":            filepath.Join(b.dir, "tailsql"),
-		"tls.acme.cache_dir":           filepath.Join(b.dir, "cache"),
-		"unix_socket":                  filepath.Join(b.dir, "hs.sock"),
+		"derp.server.private_key_path": filepath.Join(h.dir, "derp.key"),
+		"noise.private_key_path":       filepath.Join(h.dir, "noise.key"),
+		"database.sqlite.path":         filepath.Join(h.dir, "hs.db"),
+		"policy.path":                  filepath.Join(h.dir, "policy.hujson"),
+		"tailsql.state_dir":            filepath.Join(h.dir, "tailsql"),
+		"tls.acme.cache_dir":           filepath.Join(h.dir, "cache"),
+		"unix_socket":                  filepath.Join(h.dir, "hs.sock"),
 		"unix_socket_permission":       "0600",
 		"listen_addr":                  "127.0.0.1:0",
 		"database.type":                "sqlite",

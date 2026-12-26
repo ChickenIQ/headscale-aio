@@ -11,9 +11,9 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/page"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
-	apiv2 "github.com/juanfont/headscale/gen/client/v2"
+	"github.com/chickeniq/headscale-aio/internal/ui"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oapi-codegen/nullable"
 )
@@ -57,14 +57,14 @@ var (
 func main() {
 	flag.Parse()
 
-	admin := auth.User{Account: auth.Account{ID: "1", Role: auth.Admin, LastSeen: now}, User: api.User{Id: "1", Name: "admin", NodeCount: 1}}
+	admin := auth.User{Account: auth.Account{ID: "1", Role: auth.Admin, LastSeen: now}, User: v0.User{Id: "1", Name: "admin", NodeCount: 1}}
 	users := []auth.User{
 		admin,
-		{Account: auth.Account{ID: "2", Role: auth.Member, LastSeen: now.Add(-3 * time.Hour)}, User: api.User{Id: "2", Name: "john", NodeCount: 2}},
-		{Account: auth.Account{ID: "3", Role: auth.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)}, User: api.User{Id: "3", Name: "jane", NodeCount: 1}},
+		{Account: auth.Account{ID: "2", Role: auth.Member, LastSeen: now.Add(-3 * time.Hour)}, User: v0.User{Id: "2", Name: "john", NodeCount: 2}},
+		{Account: auth.Account{ID: "3", Role: auth.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)}, User: v0.User{Id: "3", Name: "jane", NodeCount: 1}},
 	}
 
-	nodes := []api.Node{
+	nodes := []v0.Node{
 		node(1, "nas", "linux", tags("tag:server"), 0),
 		node(2, "web-1", "linux", tags("tag:server"), 0),
 		node(3, "web-2", "linux", tags("tag:server"), 3*time.Hour),
@@ -81,41 +81,41 @@ func main() {
 	nodes[7].Expired = true
 	nodes[7].Expiry = nullable.NewNullableWithValue(now.Add(-3 * 24 * time.Hour))
 
-	device := &apiv2.Device{SshEnabled: new(true), Distro: &apiv2.Distro{Name: "ubuntu", Version: "24.04"}, ClientConnectivity: &apiv2.ClientConnectivity{ClientSupports: apiv2.ClientSupports{Udp: true, Ipv6: true}, Endpoints: []string{"203.0.113.7:41641", "192.168.1.20:41641"}}}
+	device := &v2.Device{SshEnabled: new(true), Distro: &v2.Distro{Name: "ubuntu", Version: "24.04"}, ClientConnectivity: &v2.ClientConnectivity{ClientSupports: v2.ClientSupports{Udp: true, Ipv6: true}, Endpoints: []string{"203.0.113.7:41641", "192.168.1.20:41641"}}}
 
-	keys := []api.AuthKey{
-		key(1, "7f3a91c2e04b", tags("tag:server"), api.AuthKeyStateValid, "Servers", true, false, 30*24*time.Hour),
-		key(2, "c58e2d10a9f7", user(users[1]), api.AuthKeyStateUsed, "John's phone", false, false, 20*time.Hour),
-		key(3, "4b6e0f83d2a1", tags("tag:server"), api.AuthKeyStateValid, "CI runners", true, true, 100*365*24*time.Hour),
-		key(4, "e1d97a5c3b08", user(users[2]), api.AuthKeyStateRevoked, "", false, false, 6*24*time.Hour),
-		key(5, "92ac4f17be6d", tags("tag:server"), api.AuthKeyStateExpired, "Old servers", true, false, -3*24*time.Hour),
+	keys := []v0.AuthKey{
+		key(1, "7f3a91c2e04b", tags("tag:server"), v0.AuthKeyStateValid, "Servers", true, false, 30*24*time.Hour),
+		key(2, "c58e2d10a9f7", user(users[1]), v0.AuthKeyStateUsed, "John's phone", false, false, 20*time.Hour),
+		key(3, "4b6e0f83d2a1", tags("tag:server"), v0.AuthKeyStateValid, "CI runners", true, true, 100*365*24*time.Hour),
+		key(4, "e1d97a5c3b08", user(users[2]), v0.AuthKeyStateRevoked, "", false, false, 6*24*time.Hour),
+		key(5, "92ac4f17be6d", tags("tag:server"), v0.AuthKeyStateExpired, "Old servers", true, false, -3*24*time.Hour),
 	}
 	keys[0].Preapproved = true
 
-	tags := []api.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}}
+	tags := []v0.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}}
 
 	pages := map[string]templ.Component{
-		"/aio/nodes":  page.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags),
-		"/aio/keys":   page.Keys(keys, users, tags),
-		"/aio/config": page.Config(config),
-		"/aio/policy": page.Policy(policy),
-		"/aio/users":  page.Users(users),
+		"/aio/nodes":  ui.Nodes(nodes, map[string]v2.Device{"4": *device}, tags),
+		"/aio/keys":   ui.Keys(keys, users, tags),
+		"/aio/config": ui.Config(config),
+		"/aio/policy": ui.Policy(policy),
+		"/aio/users":  ui.Users(users),
 	}
 
 	for _, n := range nodes {
-		pages["/aio/nodes/"+n.Id] = page.Node(&n, device, tags, true)
+		pages["/aio/nodes/"+n.Id] = ui.Node(&n, device, tags, true)
 	}
 
 	for _, k := range keys {
-		pages["/aio/keys/"+k.Id] = page.Key(&k, nil)
+		pages["/aio/keys/"+k.Id] = ui.Key(&k, nil)
 	}
 
 	for _, u := range users {
-		pages["/aio/users/"+u.ID] = page.User(u, nil)
+		pages["/aio/users/"+u.ID] = ui.User(u, nil)
 	}
 
-	ctx := page.WithConfig(auth.WithUser(context.Background(), admin), types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}})
-	site, err := page.Demo(ctx, pages)
+	ctx := ui.WithConfig(auth.WithUser(context.Background(), admin), types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}})
+	site, err := ui.Demo(ctx, pages)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -129,8 +129,8 @@ func main() {
 	}
 }
 
-func node(id int, name, os string, owner nullable.Nullable[api.Owner], seen time.Duration) api.Node {
-	return api.Node{
+func node(id int, name, os string, owner nullable.Nullable[v0.Owner], seen time.Duration) v0.Node {
+	return v0.Node{
 		Id:                 fmt.Sprint(id),
 		Name:               name,
 		Hostname:           name,
@@ -147,8 +147,8 @@ func node(id int, name, os string, owner nullable.Nullable[api.Owner], seen time
 	}
 }
 
-func key(id int, prefix string, owner nullable.Nullable[api.Owner], state api.AuthKeyState, desc string, reusable, ephemeral bool, expiry time.Duration) api.AuthKey {
-	return api.AuthKey{
+func key(id int, prefix string, owner nullable.Nullable[v0.Owner], state v0.AuthKeyState, desc string, reusable, ephemeral bool, expiry time.Duration) v0.AuthKey {
+	return v0.AuthKey{
 		Id:          fmt.Sprint(id),
 		Prefix:      prefix,
 		Owner:       owner,
@@ -160,11 +160,11 @@ func key(id int, prefix string, owner nullable.Nullable[api.Owner], state api.Au
 	}
 }
 
-func user(a auth.User) nullable.Nullable[api.Owner] {
-	u := api.OwnerUser{Id: a.ID, Name: a.Name}
-	return nullable.NewNullableWithValue(api.Owner{Tags: []string{}, User: nullable.NewNullableWithValue(u)})
+func user(a auth.User) nullable.Nullable[v0.Owner] {
+	u := v0.OwnerUser{Id: a.ID, Name: a.Name}
+	return nullable.NewNullableWithValue(v0.Owner{Tags: []string{}, User: nullable.NewNullableWithValue(u)})
 }
 
-func tags(t ...string) nullable.Nullable[api.Owner] {
-	return nullable.NewNullableWithValue(api.Owner{Tags: t, User: nullable.NewNullNullable[api.OwnerUser]()})
+func tags(t ...string) nullable.Nullable[v0.Owner] {
+	return nullable.NewNullableWithValue(v0.Owner{Tags: t, User: nullable.NewNullNullable[v0.OwnerUser]()})
 }

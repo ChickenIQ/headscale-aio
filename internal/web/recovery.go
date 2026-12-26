@@ -6,12 +6,12 @@ import (
 	"net/http"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/backend"
-	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/ui"
 	"github.com/go-chi/chi/v5"
 )
 
-func RunRecovery(ctx context.Context, addr string, h *backend.Backend, a *auth.Store, failure error) error {
+func RunRecovery(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store, failure error) error {
 	if !a.HasAdmin() {
 		return failure
 	}
@@ -21,7 +21,7 @@ func RunRecovery(ctx context.Context, addr string, h *backend.Backend, a *auth.S
 	recoveryPage := func(title string, read func() (string, error)) handler {
 		return func(w http.ResponseWriter, r *http.Request) error {
 			if !caller(r).Can(auth.EditSettings) {
-				return render(w, r, page.Unavailable())
+				return render(w, r, ui.Unavailable())
 			}
 
 			data, err := read()
@@ -29,7 +29,7 @@ func RunRecovery(ctx context.Context, addr string, h *backend.Backend, a *auth.S
 				return err
 			}
 
-			return render(w, r, page.Recovery(title, data, failure.Error()))
+			return render(w, r, ui.Recovery(title, data, failure.Error()))
 		}
 	}
 
@@ -51,7 +51,7 @@ func RunRecovery(ctx context.Context, addr string, h *backend.Backend, a *auth.S
 
 	r.Route("/aio", func(r chi.Router) {
 		r.Get("/*", redirectTo("/aio/recovery/config"))
-		r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, page.Login()) }))
+		r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, ui.Login()) }))
 		r.Post("/login", handle(s.login))
 
 		r.Group(func(r chi.Router) {

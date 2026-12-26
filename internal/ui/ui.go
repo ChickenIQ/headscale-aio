@@ -1,4 +1,4 @@
-package page
+package ui
 
 import (
 	"cmp"
@@ -9,10 +9,9 @@ import (
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/dustin/go-humanize"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
-	apiv2 "github.com/juanfont/headscale/gen/client/v2"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oapi-codegen/nullable"
 )
@@ -41,7 +40,7 @@ func joinText(ctx context.Context) string {
 	return "It will join your tailnet."
 }
 
-func status(n api.Node) string {
+func status(n v0.Node) string {
 	if n.Expired {
 		return "expired"
 	}
@@ -145,7 +144,7 @@ var joinFlags = []choice{
 	{"--reset", "Reset"},
 }
 
-func tagChoices(tags []api.Tag, current []string) []choice {
+func tagChoices(tags []v0.Tag, current []string) []choice {
 	var choices []choice
 	for _, t := range tags {
 		if t.InPolicy || slices.Contains(current, t.Tag) {
@@ -171,7 +170,7 @@ func choices(values ...string) []choice {
 	return c
 }
 
-func ownerFilter[T any](items []T, owner func(T) api.UserOrTags) filter {
+func ownerFilter[T any](items []T, owner func(T) v0.UserOrTags) filter {
 	var owners, tags []choice
 	seen := map[string]bool{}
 	for _, it := range items {
@@ -199,7 +198,7 @@ func ownerFilter[T any](items []T, owner func(T) api.UserOrTags) filter {
 	return filter{"owner", "Owner", append(owners, tags...), true}
 }
 
-func ownerKey(o api.UserOrTags) string {
+func ownerKey(o v0.UserOrTags) string {
 	v := o.GetOrEmpty()
 	u, err := v.User.Get()
 	if err != nil {
@@ -209,11 +208,11 @@ func ownerKey(o api.UserOrTags) string {
 	return u.Id
 }
 
-func ownerAccount(o api.UserOrTags) auth.Account {
-	return auth.Account{ID: common.OwnerID(o)}
+func ownerAccount(o v0.UserOrTags) auth.Account {
+	return auth.Account{ID: auth.OwnerID(o)}
 }
 
-func ownerSort(o api.UserOrTags) string {
+func ownerSort(o v0.UserOrTags) string {
 	v := o.GetOrEmpty()
 	if u, err := v.User.Get(); err == nil {
 		return "0 " + cmp.Or(u.Name, u.LoginName)
@@ -235,7 +234,7 @@ func routeKinds(routes []string) string {
 	return strings.Join(kinds, " ")
 }
 
-func usage(k api.AuthKey) string {
+func usage(k v0.AuthKey) string {
 	if k.Reusable {
 		return "Reusable"
 	}
@@ -260,7 +259,7 @@ func userChoices(users []auth.User) []choice {
 	return choices
 }
 
-func distro(n *api.Node, d *apiv2.Device) string {
+func distro(n *v0.Node, d *v2.Device) string {
 	if d.Distro == nil || d.Distro.Name == "" {
 		return n.Os
 	}
@@ -268,7 +267,7 @@ func distro(n *api.Node, d *apiv2.Device) string {
 	return d.Distro.Name + " " + d.Distro.Version
 }
 
-func connectivity(d *apiv2.Device) string {
+func connectivity(d *v2.Device) string {
 	c, s := d.ClientConnectivity, d.ClientConnectivity.ClientSupports
 	features := []struct {
 		name string
@@ -285,11 +284,11 @@ func connectivity(d *apiv2.Device) string {
 	return cmp.Or(strings.Join(parts, ", "), "Relay only")
 }
 
-func joined(n *api.Node) string {
-	method := map[api.NodeRegisterMethod]string{
-		api.NodeRegisterMethodAuthKey: "Auth key",
-		api.NodeRegisterMethodCli:     "Login link",
-		api.NodeRegisterMethodOidc:    "OIDC",
+func joined(n *v0.Node) string {
+	method := map[v0.NodeRegisterMethod]string{
+		v0.NodeRegisterMethodAuthKey: "Auth key",
+		v0.NodeRegisterMethodCli:     "Login link",
+		v0.NodeRegisterMethodOidc:    "OIDC",
 	}[n.RegisterMethod]
 
 	by, err := n.CreatedBy.Get()
@@ -300,7 +299,7 @@ func joined(n *api.Node) string {
 	return method + " - " + by.LoginName
 }
 
-func unsupportedFields(u api.User) string {
+func unsupportedFields(u v0.User) string {
 	var fields []string
 	for _, f := range []struct{ value, name string }{{u.Email, "an email"}, {u.DisplayName, "a display name"}, {u.ProfilePicUrl, "a profile picture"}} {
 		if f.value != "" {
@@ -318,7 +317,7 @@ func unsupportedFields(u api.User) string {
 		text = append(text, "Has "+list+", which aio doesn’t use.")
 	}
 
-	if u.Provider != api.UserProviderLocal {
+	if u.Provider != v0.UserProviderLocal {
 		text = append(text, "Comes from "+strings.ToUpper(string(u.Provider))+", which aio doesn’t support.")
 	}
 

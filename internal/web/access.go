@@ -6,8 +6,7 @@ import (
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/common"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func (s *server) findOwner(id string) (auth.Account, error) {
@@ -42,7 +41,7 @@ func (s *server) nodeOwner(r *http.Request) (auth.Account, error) {
 		return auth.Account{}, err
 	}
 
-	return s.findOwner(common.OwnerID(n.Owner))
+	return s.findOwner(auth.OwnerID(n.Owner))
 }
 
 func (s *server) keyOwner(r *http.Request) (auth.Account, error) {
@@ -51,11 +50,11 @@ func (s *server) keyOwner(r *http.Request) (auth.Account, error) {
 		return auth.Account{}, err
 	}
 
-	return s.findOwner(common.OwnerID(k.Owner))
+	return s.findOwner(auth.OwnerID(k.Owner))
 }
 
 func (s *server) registrationOwner(r *http.Request) (auth.Account, error) {
-	if _, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), api.AuthRequestKindRegistration); err != nil {
+	if _, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), v0.AuthRequestKindRegistration); err != nil {
 		return auth.Account{}, err
 	}
 
@@ -63,7 +62,7 @@ func (s *server) registrationOwner(r *http.Request) (auth.Account, error) {
 }
 
 func (s *server) sshCheckOwner(r *http.Request) (auth.Account, error) {
-	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), api.AuthRequestKindSshCheck)
+	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), v0.AuthRequestKindSshCheck)
 	if err != nil {
 		return auth.Account{}, err
 	}
@@ -78,11 +77,11 @@ func (s *server) sshCheckOwner(r *http.Request) (auth.Account, error) {
 		return auth.Account{}, err
 	}
 
-	return s.findOwner(common.OwnerID(n.Owner))
+	return s.findOwner(auth.OwnerID(n.Owner))
 }
 
 func (s *server) formAccount(r *http.Request) (auth.Account, error) {
-	acc, err := s.auth.FromHash(common.Hash(strings.TrimSpace(r.FormValue("token"))))
+	acc, err := s.auth.FromHash(auth.Hash(strings.TrimSpace(r.FormValue("token"))))
 	if errors.Is(err, auth.ErrNoUser) {
 		return auth.Account{}, errToken
 	}

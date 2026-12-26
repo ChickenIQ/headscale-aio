@@ -4,16 +4,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"path"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/common"
-	"github.com/chickeniq/headscale-aio/internal/page"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/chickeniq/headscale-aio/internal/ui"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func render(w http.ResponseWriter, r *http.Request, component templ.Component, opts ...func(*templ.ComponentHandler)) error {
@@ -40,9 +41,13 @@ func redirect(w http.ResponseWriter, r *http.Request, url string) error {
 	return nil
 }
 
+func sendRestart() {
+	syscall.Kill(os.Getpid(), RestartSignal)
+}
+
 func restart(w http.ResponseWriter, r *http.Request) error {
-	defer common.Restart()
-	return render(w, r, page.Restarting())
+	defer sendRestart()
+	return render(w, r, ui.Restarting())
 }
 
 func back(w http.ResponseWriter, r *http.Request) error {
@@ -93,8 +98,8 @@ func formTags(r *http.Request) ([]string, error) {
 	return tags, nil
 }
 
-func byStatus(a, b api.Node) int {
-	rank := func(n api.Node) int {
+func byStatus(a, b v0.Node) int {
+	rank := func(n v0.Node) int {
 		switch {
 		case n.Expired:
 			return 3

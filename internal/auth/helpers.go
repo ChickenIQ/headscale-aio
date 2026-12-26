@@ -1,11 +1,28 @@
 package auth
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"slices"
 
-	"github.com/chickeniq/headscale-aio/internal/common"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"gorm.io/gorm"
 )
+
+func NewToken() string {
+	return "hsaio_" + rand.Text() + rand.Text()
+}
+
+func Hash(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
+func OwnerID(o v0.UserOrTags) string {
+	u, _ := o.GetOrEmpty().User.Get()
+	return u.Id
+}
 
 func update(db *gorm.DB, id, column string, value any) error {
 	res := db.Model(&Account{ID: id}).Update(column, value)
@@ -36,8 +53,8 @@ func isLastAdmin(db *gorm.DB, id string) bool {
 }
 
 func newToken() (string, string) {
-	token := common.NewToken()
-	return token, common.Hash(token)
+	token := NewToken()
+	return token, Hash(token)
 }
 
 func allExcept(except ...Permission) map[Permission]Scope {

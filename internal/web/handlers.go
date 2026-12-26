@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/chickeniq/headscale-aio/internal/ui"
 	"github.com/go-chi/httprate"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/realclientip/realclientip-go"
@@ -42,7 +42,7 @@ func formParser(next http.Handler) http.Handler {
 func configLoader(config func() types.Config) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(page.WithConfig(r.Context(), config())))
+			next.ServeHTTP(w, r.WithContext(ui.WithConfig(r.Context(), config())))
 		})
 	}
 }

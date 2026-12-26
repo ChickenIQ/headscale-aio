@@ -3,12 +3,16 @@ package web
 import (
 	"errors"
 	"net/http"
+	"syscall"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/hs"
 )
 
-const streamType = "text/vnd.turbo-stream.html"
+const (
+	RestartSignal = syscall.SIGUSR1
+	streamType    = "text/vnd.turbo-stream.html"
+)
 
 var (
 	errLimited = errors.New("too many requests, try again later")
@@ -27,6 +31,6 @@ var updateRefusedReasons = map[string]string{
 type handler func(http.ResponseWriter, *http.Request) error
 
 type server struct {
-	hs   *backend.Backend
+	hs   *hs.Headscale
 	auth *auth.Store
 }

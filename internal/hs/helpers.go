@@ -1,10 +1,12 @@
-package backend
+package hs
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/tailscale/hujson"
 )
 
 func value[T any](res interface{ Result() (T, error) }, err error) (T, error) {
@@ -45,6 +47,33 @@ func empty(res interface{ Err() error }, err error) error {
 }
 
 func hasStatus(err error, code int) bool {
-	re, ok := errors.AsType[*api.ResponseError](err)
+	re, ok := errors.AsType[*v0.ResponseError](err)
 	return ok && re.Response != nil && re.Response.StatusCode == code
+}
+
+func formatHuJson(data string) string {
+	b, err := hujson.Format([]byte(data))
+	if err != nil {
+		return data
+	}
+
+	return string(b)
+}
+
+func PatchHuJson(data, path string, value any) (string, error) {
+	v, err := hujson.Parse([]byte(data))
+	if err != nil {
+		return "", err
+	}
+
+	ops, err := json.Marshal([]map[string]any{{"op": "add", "path": path, "value": value}})
+	if err != nil {
+		return "", err
+	}
+
+	if err := v.Patch(ops); err != nil {
+		return "", err
+	}
+
+	return string(v.Pack()), nil
 }

@@ -1,4 +1,4 @@
-package page
+package ui
 
 import (
 	"cmp"
@@ -8,8 +8,8 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/dustin/go-humanize"
-	api "github.com/juanfont/headscale/gen/client/headscale/v0"
-	apiv2 "github.com/juanfont/headscale/gen/client/v2"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	v2 "github.com/juanfont/headscale/gen/client/v2"
 )
 
 templ Login() {
@@ -41,7 +41,7 @@ templ Setup() {
 	}
 }
 
-templ Register(req *api.AuthRequest, users []auth.User) {
+templ Register(req *v0.AuthRequest, users []auth.User) {
 	@layout("Add Device", "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@centered() {
@@ -59,7 +59,7 @@ templ Register(req *api.AuthRequest, users []auth.User) {
 	}
 }
 
-templ SSHCheck(req *api.AuthRequest) {
+templ SSHCheck(req *v0.AuthRequest) {
 	{{ src, _ := req.Source.Get() }}
 	{{ dst, _ := req.Destination.Get() }}
 	@layout("Allow SSH", "/aio/nodes") {
@@ -76,7 +76,7 @@ templ SSHCheck(req *api.AuthRequest) {
 	}
 }
 
-templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag) {
+templ Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) {
 	@layout("Nodes", "/aio/nodes") {
 		@heading("Nodes", "") {
 			if auth.CurrentUser(ctx).Can(auth.CreateKeys) {
@@ -101,7 +101,7 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag) {
 		if len(nodes) == 0 {
 			@empty("No Nodes Yet", "Nodes show up here once a device joins your tailnet.")
 		} else {
-			@filters("node", len(nodes), ownerFilter(nodes, func(n api.Node) api.UserOrTags { return n.Owner }),
+			@filters("node", len(nodes), ownerFilter(nodes, func(n v0.Node) v0.UserOrTags { return n.Owner }),
 				filter{"route", "Route", []choice{{"exit", "Exit Node"}, {"subnets", "Subnets"}}, false},
 				filter{"status", "Status", choices("pending", "online", "offline", "expired"), false})
 			@table("Name", "Addresses", "Owner", "Status") {
@@ -172,7 +172,7 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag) {
 	}
 }
 
-templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
+templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, approve bool) {
 	@layout(n.Name, "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
 		{{ manage := a.CanFor(auth.ManageNodes, ownerAccount(n.Owner)) }}
@@ -382,7 +382,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 	}
 }
 
-templ approvalRow(n *api.Node, approve bool) {
+templ approvalRow(n *v0.Node, approve bool) {
 	if !n.Approved {
 		@actionRow("Approval", "This node can’t reach the tailnet until it is approved.") {
 			if approve {
@@ -398,7 +398,7 @@ templ approvalRow(n *api.Node, approve bool) {
 	}
 }
 
-templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag) {
+templ Keys(keys []v0.AuthKey, users []auth.User, tags []v0.Tag) {
 	@layout("Keys", "/aio/keys") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@heading("Keys", "") {
@@ -429,7 +429,7 @@ templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag) {
 		} else if len(keys) == 0 {
 			@empty("No Keys Yet", "Keys for your account show up here.")
 		} else {
-			@filters("key", len(keys), ownerFilter(keys, func(k api.AuthKey) api.UserOrTags { return k.Owner }),
+			@filters("key", len(keys), ownerFilter(keys, func(k v0.AuthKey) v0.UserOrTags { return k.Owner }),
 				filter{"status", "Status", choices("valid", "used", "expired", "revoked"), false})
 			@table("Key", "Description", "Owner", "Expires") {
 				for _, k := range keys {
@@ -456,7 +456,7 @@ templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag) {
 	}
 }
 
-templ Key(k *api.AuthKey, nodes []api.Node) {
+templ Key(k *v0.AuthKey, nodes []v0.Node) {
 	{{ title := cmp.Or(k.Description, k.Prefix) }}
 	@layout(title, "/aio/keys") {
 		@back("/aio/keys", "Keys")
@@ -506,14 +506,14 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 					}
 				}
 			}
-			if auth.CurrentUser(ctx).CanFor(auth.RevokeKeys, ownerAccount(k.Owner)) && k.State == api.AuthKeyStateValid {
+			if auth.CurrentUser(ctx).CanFor(auth.RevokeKeys, ownerAccount(k.Owner)) && k.State == v0.AuthKeyStateValid {
 				@danger("Revoke Key", "It can’t be used to join anymore. Nodes that already joined are not affected. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"})
 			}
 		</div>
 	}
 }
 
-templ keyBadges(k api.AuthKey) {
+templ keyBadges(k v0.AuthKey) {
 	if k.Ephemeral {
 		@badge("Ephemeral", "outline")
 	}
@@ -556,7 +556,7 @@ templ Users(users []auth.User) {
 	}
 }
 
-templ User(u auth.User, apiKeys []api.APIKey) {
+templ User(u auth.User, apiKeys []v0.APIKey) {
 	@layout(u.Name, "/aio/users") {
 		{{ manage := auth.CurrentUser(ctx).CanFor(auth.ManageUsers, u.Account) }}
 		@back("/aio/users", "Users")
@@ -597,7 +597,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 									<span>Last used { strings.ToLower(since(get(k.LastSeen))) }</span>
 								</span>
 							</div>
-							if k.State == api.APIKeyStateValid {
+							if k.State == v0.APIKeyStateValid {
 								@confirmButton("Revoke "+k.Prefix+"?", "Anything using it stops working.", action{"Revoke", "ghost", "delete", "/aio/users/" + u.ID + "/api-keys/" + k.Id, "API key revoked"})
 							}
 						</div>
@@ -723,7 +723,7 @@ templ editor(title, submit, data, msg string) {
 	</script>
 }
 
-templ SSH(n *api.Node, user, key string) {
+templ SSH(n *v0.Node, user, key string) {
 	@page(user+"@"+n.Name, templ.NopComponent) {
 		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/css/xterm.css" integrity="sha384-n2n7twoohnW+d3myBKaUgl7DSiwidw6MkQy9oesGzkPpMjejKRR3XlnD+5yCdtBD" crossorigin="anonymous"/>
 		<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/lib/xterm.js" integrity="sha384-f/1U6Z9wM4D71a5eRXEZnyOTMOvjqxr2XLwh+Go1OvIl3L3tOcvUrzudnhbECwl4" crossorigin="anonymous"></script>
@@ -874,7 +874,7 @@ templ Error(msg string) {
 	}
 }
 
-templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys []api.AuthKey, apiKeys []api.APIKey, roles map[string]auth.Role) {
+templ Pending(users, unsupported []v0.User, accounts []auth.Account, joinKeys []v0.AuthKey, apiKeys []v0.APIKey, roles map[string]auth.Role) {
 	@layout("Pending", "/aio/pending") {
 		@heading("Pending", "")
 		{{ total := len(users) + len(unsupported) + len(accounts) + len(joinKeys) + len(apiKeys) }}
@@ -899,7 +899,7 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 					@pendingRow(name, "unsupported", "Unsupported", unsupportedFields(u)) {
 						{{ clear := action{"Clear Profile", "", "delete", "/aio/pending/users/" + u.Id + "/profile", "Profile cleared"} }}
 						{{ del := action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"} }}
-						if u.Provider == api.UserProviderLocal {
+						if u.Provider == v0.UserProviderLocal {
 							@dialog("Remediate", "outline", "Clear "+name+"’s Profile?", clear, nil) {
 								Removes the email, display name and profile picture.
 							}
