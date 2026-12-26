@@ -18,29 +18,34 @@ func RunRecovery(ctx context.Context, addr string, h *hs.Headscale, a *auth.Stor
 
 	s := &server{auth: a, hs: h}
 
-	recoveryPage := func(title string, read func() (string, error)) handler {
-		return func(w http.ResponseWriter, r *http.Request) error {
-			if !caller(r).Can(auth.EditSettings) {
-				return render(w, r, ui.Unavailable())
-			}
-
-			data, err := read()
-			if err != nil {
-				return err
-			}
-
-			return render(w, r, ui.Recovery(title, data, failure.Error()))
+	page := func(w http.ResponseWriter, r *http.Request) error {
+		if !caller(r).Can(auth.EditSettings) {
+			return render(w, r, ui.Unavailable())
 		}
+
+		config, err := h.ReadConfig()
+		if err != nil {
+			return err
+		}
+
+		policy, err := h.ReadPolicy()
+		if err != nil {
+			return err
+		}
+
+		return render(w, r, ui.Recovery(failure.Error(), config, policy))
 	}
 
-	fix := func(write func(string) error) handler {
-		return func(w http.ResponseWriter, r *http.Request) error {
-			if err := write(r.FormValue("data")); err != nil {
-				return err
-			}
-
-			return restart(w, r)
+	fix := func(w http.ResponseWriter, r *http.Request) error {
+		if err := h.WritePolicy(r.Context(), r.FormValue("policy")); err != nil {
+			return err
 		}
+
+		if err := h.WriteConfig(r.FormValue("config")); err != nil {
+			return err
+		}
+
+		return restart(w, r)
 	}
 
 	r := newRouter(a)
@@ -50,29 +55,21 @@ func RunRecovery(ctx context.Context, addr string, h *hs.Headscale, a *auth.Stor
 	}))
 
 	r.Route("/aio", func(r chi.Router) {
-		r.Get("/*", redirectTo("/aio/recovery/config"))
-		r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, ui.Login()) }))
+		r.Get("/*", redirectTo("/aio/recovery"))
 		r.Post("/login", handle(s.login))
+		r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, ui.Login()) }))
 
 		r.Group(func(r chi.Router) {
 			r.Use(require(auth.View))
 			r.Post("/logout", handle(s.logout))
 
-			r.Route("/recovery", func(r chi.Router) {
-				r.Get("/config", handle(recoveryPage("Config", h.ReadConfig)))
-				r.Get("/policy", handle(recoveryPage("Policy", h.ReadPolicy)))
-
-				r.Group(func(r chi.Router) {
-					r.Use(require(auth.EditSettings))
-					r.Put("/config", handle(fix(h.WriteConfig)))
-					r.Put("/policy", handle(fix(func(data string) error { return h.WritePolicy(ctx, data) })))
-				})
-			})
+			r.Get("/recovery", handle(page))
+			r.With(require(auth.EditSettings)).Put("/recovery", handle(fix))
 		})
 	})
 
 	m := newMux(r)
-	m.Handle("/", redirectTo("/aio/recovery/config"))
+	m.Handle("/", redirectTo("/aio/recovery"))
 	log.Printf("recovery mode: %v", failure)
 
 	return serve(ctx, addr, m)

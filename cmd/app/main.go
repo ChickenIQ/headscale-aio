@@ -39,16 +39,16 @@ func run(ctx context.Context, dataDir, addr string) error {
 		return err
 	}
 
-	h, err := hs.New(dataDir)
-	if err != nil {
-		return err
-	}
-
 	runCtx, stop := signal.NotifyContext(ctx, web.RestartSignal)
 	defer stop()
 
-	if err := serve(runCtx, addr, h, a); err != nil && runCtx.Err() == nil {
-		if err := web.RunRecovery(runCtx, addr, h, a, err); err != nil {
+	if failure := serve(runCtx, dataDir, addr, a); failure != nil && runCtx.Err() == nil {
+		h, err := hs.New(dataDir)
+		if err != nil {
+			return err
+		}
+
+		if err := web.RunRecovery(runCtx, addr, h, a, failure); err != nil {
 			return err
 		}
 	}
@@ -65,7 +65,12 @@ func run(ctx context.Context, dataDir, addr string) error {
 	return syscall.Exec(exe, os.Args, os.Environ())
 }
 
-func serve(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error {
+func serve(ctx context.Context, dataDir, addr string, a *auth.Store) error {
+	h, err := hs.New(dataDir)
+	if err != nil {
+		return err
+	}
+
 	if err := h.Start(ctx); err != nil {
 		return err
 	}

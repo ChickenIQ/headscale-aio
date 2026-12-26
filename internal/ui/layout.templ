@@ -69,18 +69,17 @@ templ page(title string, header templ.Component) {
 					--input: rgb(255 255 255 / 0.14);
 					--radius: 0.5rem;
 				}
-				[data-tone] { @apply border-2; }
-				[data-tone=error] { @apply border-destructive/30 bg-destructive/10; }
-				[data-tone=danger] { @apply border-destructive/40; }
+				[data-tone=danger] { @apply border-2 border-destructive/40; }
 				[data-tooltip]::before { @apply border bg-popover font-sans font-normal text-foreground shadow-lg; }
 				.combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
 				nav.tabs { @apply h-11 p-0 sm:h-14; }
 				nav.tabs > a { @apply h-full px-3 font-normal; }
 				nav.tabs > a::after { @apply inset-x-3 bottom-0 rounded-full; }
 				.badge { @apply h-auto rounded-md; }
-				.badge[data-variant=destructive] { @apply border border-destructive/20 bg-destructive/5 text-destructive; }
-				.badge[data-variant=warning] { @apply border border-warning/20 bg-warning/5 text-warning; }
-				.badge[data-variant=info] { @apply border border-info/20 bg-info/5 text-info; }
+				.btn[data-variant=destructive] { @apply border-2 border-destructive/40 bg-transparent hover:bg-destructive/10; }
+				.badge[data-variant=destructive] { @apply border border-destructive/40 bg-transparent text-destructive; }
+				.badge[data-variant=warning] { @apply border border-warning/40 bg-transparent text-warning; }
+				.badge[data-variant=info] { @apply border border-info/40 bg-transparent text-info; }
 				.toaster .toast section { @apply cursor-text select-text; }
 				tbody tr:has(a) { cursor: pointer; }
 				th[aria-sort=ascending] button::after { content: "↓"; }
@@ -166,16 +165,20 @@ templ page(title string, header templ.Component) {
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/basecoat.min.js" integrity="sha384-gYT2Gfpo9wLoQs5e4qLNg4hlne5rfcfgGxGyDet15u/S1pqbDkikEs4EW0PGizEv" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/combobox.min.js" integrity="sha384-ROMC+YlRqm5vkeD7jJMrG9w+8xQV9DLWY/Wr/xFpSSO4dZ1tRkkq4gJ49fpBDTqp" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
-			if !isDemo(ctx) {
-				<script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.23/dist/turbo.es2017-umd.js" integrity="sha384-2ePXINFSJiSCWUJkjFJGYdr2kyM132s7uBi9k+JISp4P+AjN9DXn4H/1enWEHu36" crossorigin="anonymous" defer></script>
-			}
+			<script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.23/dist/turbo.es2017-umd.js" integrity="sha384-2ePXINFSJiSCWUJkjFJGYdr2kyM132s7uBi9k+JISp4P+AjN9DXn4H/1enWEHu36" crossorigin="anonymous" defer></script>
 			<script>
 				document.addEventListener('submit', e => window.Turbo || e.target.dataset.turbo === 'false' || e.preventDefault())
+				document.addEventListener('keydown', e => {
+					const editor = document.querySelector('.editor')
+					if (!editor || e.key !== 's' || !(e.ctrlKey || e.metaKey)) return
+					e.preventDefault()
+					if (!e.repeat) editor.closest('form').requestSubmit()
+				})
+				let notice
 				document.addEventListener('turbo:submit-end', e => {
 					if (!e.detail.success) return
 					e.target.closest('dialog')?.close()
-					const title = e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast
-					if (title) document.getElementById('toaster').toast({ category: 'success', title })
+					notice = e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast
 				})
 				document.addEventListener('turbo:before-stream-render', e => {
 					const error = document.querySelector('dialog[open] [data-error]')
@@ -211,9 +214,11 @@ templ page(title string, header templ.Component) {
 					body.append(...rows)
 					sorted = { path: location.pathname, column: th.cellIndex, dir }
 				}
-				document.addEventListener('turbo:before-cache', () => document.getElementById('secret')?.remove())
+				document.addEventListener('turbo:before-cache', () => document.querySelectorAll('#secret, .toast').forEach(e => e.remove()))
 				document.addEventListener('turbo:load', () => {
 					Turbo.config.forms.confirm = confirmDialog
+					if (notice) document.getElementById('toaster').toast({ category: 'success', title: notice })
+					notice = ''
 					document.querySelectorAll('[data-server-url]').forEach(b => b.hidden = URL.parse(b.dataset.serverUrl)?.origin === location.origin)
 					document.querySelectorAll('[data-filters] [type=search]').forEach(s => s.dispatchEvent(new Event('input', { bubbles: true })))
 					if (sorted.path !== location.pathname) sorted = {}
@@ -282,7 +287,7 @@ templ page(title string, header templ.Component) {
 					</footer>
 				</form>
 			</dialog>
-			<ol id="toaster" class="toaster" aria-live="polite" data-turbo-permanent></ol>
+			<ol id="toaster" class="toaster" aria-live="polite"></ol>
 		</body>
 	</html>
 }
@@ -292,12 +297,7 @@ templ nav(section string) {
 	if a.IsValid() {
 		<header class="sticky -top-14 z-20 border-b bg-background sm:top-0">
 			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
-				<a href="/aio/" class="flex shrink-0 items-baseline gap-2 font-semibold tracking-tight">
-					headscale-aio
-					if isDemo(ctx) {
-						<span class="badge" data-variant="secondary">DEMO</span>
-					}
-				</a>
+				<a href="/aio/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
 				<div class="max-sm:hidden">
 					@tabs(section)
 				</div>

@@ -3,168 +3,162 @@ package main
 import (
 	"context"
 	"flag"
-	"fmt"
 	"log"
 	"os"
 	"path/filepath"
-	"time"
+	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oapi-codegen/nullable"
 )
 
-const serverURL = "https://headscale.example.com"
-
-const policy = `{
-	// Only admins can tag servers.
-	"tagOwners": {
-		"tag:server": ["admin@"],
-	},
-	"acls": [
-		// Admins can access everything.
-		{"action": "accept", "src": ["admin@"], "dst": ["*:*"]},
-		// Users can access their own devices and the web servers.
-		{"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self:*", "tag:server:80,443"]},
-	],
-}
-`
-
-const config = `{
-	"server_url": "https://headscale.example.com",
-	"prefixes": {
-		"v4": "100.64.0.0/10",
-		"v6": "fd7a:115c:a1e0::/48",
-	},
-	"dns": {
-		"magic_dns": true,
-		"base_domain": "tail.example.com",
-		"nameservers": {"global": ["1.1.1.1", "9.9.9.9"]},
-	},
-	"log": {"level": "info"},
-}
-`
-
 var (
-	out = flag.String("out", "site", "directory to write the site to")
-	now = time.Now()
+	out      = flag.String("out", "site", "directory to write the site to")
+	relative = strings.NewReplacer(`"/aio/"`, `"aio/nodes/"`, `"/aio/`, `"aio/`, `'/aio/`, `'aio/`)
+	href     = regexp.MustCompile(`href="(aio/[^"]*[^"/])"`)
+	toast    = regexp.MustCompile(`data-toast="([^"]+)"`)
 )
+
+var replies = map[string]string{
+	"invalid":    render(auth.User{}, ui.ErrorToast("name is not a valid username: at least 2 characters, starting with a letter or a digit")),
+	"key":        render(auth.User{}, ui.KeySecret("hskey-auth-demo-not-a-real-key")),
+	"token":      render(auth.User{}, ui.Secret("hsaio_DEMO-NOT-A-REAL-TOKEN")),
+	"restarting": render(auth.User{}, ui.Restarting()),
+}
 
 func main() {
 	flag.Parse()
 
-	admin := auth.User{Account: auth.Account{ID: "1", Role: auth.Admin, LastSeen: now}, User: v0.User{Id: "1", Name: "admin", NodeCount: 1}}
-	users := []auth.User{
-		admin,
-		{Account: auth.Account{ID: "2", Role: auth.Member, LastSeen: now.Add(-3 * time.Hour)}, User: v0.User{Id: "2", Name: "john", NodeCount: 2}},
-		{Account: auth.Account{ID: "3", Role: auth.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)}, User: v0.User{Id: "3", Name: "jane", NodeCount: 1}},
+	d := newData()
+	admin := d.users[0]
+	fresh := data{users: []auth.User{user("1", "admin", auth.Admin, 0, 0)}}
+	allPages := sitePages(d, admin)
+
+	addSite("fresh", admin, sitePages(fresh, admin), allPages, "not found")
+	for _, u := range d.users {
+		if u.Can(auth.LogIn) {
+			addSite(string(u.Role), u, sitePages(d, u), allPages, "not allowed")
+		}
 	}
 
-	nodes := []v0.Node{
-		node(1, "nas", "linux", tags("tag:server"), 0),
-		node(2, "web-1", "linux", tags("tag:server"), 0),
-		node(3, "web-2", "linux", tags("tag:server"), 3*time.Hour),
-		node(4, "router", "linux", tags("tag:server"), 0),
-		node(5, "john-macbook", "macOS", user(users[1]), 0),
-		node(6, "john-iphone", "iOS", user(users[1]), 26*time.Hour),
-		node(7, "jane-pc", "windows", user(users[2]), 15*time.Minute),
-		node(8, "thinkpad", "linux", user(users[0]), 40*24*time.Hour),
+	write("index.html", `<meta http-equiv="refresh" content="0; url=admin/aio/nodes/"/>`)
+}
+
+func addSite(site string, u auth.User, pages, allPages map[string]templ.Component, missing string) {
+	addPage(site, "/aio/login", auth.User{}, ui.Login())
+	addPage(site, "/aio/setup", auth.User{}, ui.Setup())
+
+	for path := range allPages {
+		page, ok := pages[path]
+		if !ok {
+			page = ui.Error(missing)
+		}
+
+		addPage(site, path, u, page)
 	}
-	nodes[0].Expiry.SetNull()
-	nodes[3].AdvertisedRoutes = []string{"0.0.0.0/0", "::/0", "192.168.1.0/24"}
-	nodes[3].EnabledRoutes = []string{"192.168.1.0/24"}
-	nodes[6].Approved = false
-	nodes[7].Expired = true
-	nodes[7].Expiry = nullable.NewNullableWithValue(now.Add(-3 * 24 * time.Hour))
+}
 
-	device := &v2.Device{SshEnabled: new(true), Distro: &v2.Distro{Name: "ubuntu", Version: "24.04"}, ClientConnectivity: &v2.ClientConnectivity{ClientSupports: v2.ClientSupports{Udp: true, Ipv6: true}, Endpoints: []string{"203.0.113.7:41641", "192.168.1.20:41641"}}}
+func addPage(site, path string, u auth.User, page templ.Component) {
+	base := strings.Repeat("../", strings.Count(path, "/"))
+	insert := strings.NewReplacer("<head>", "<head>"+render(u, head(base)), "</body>", render(u, menu(site, path))+"</body>")
+	write(site+path+"/index.html", insert.Replace(render(u, page)))
+}
 
-	keys := []v0.AuthKey{
-		key(1, "7f3a91c2e04b", tags("tag:server"), v0.AuthKeyStateValid, "Servers", true, false, 30*24*time.Hour),
-		key(2, "c58e2d10a9f7", user(users[1]), v0.AuthKeyStateUsed, "John's phone", false, false, 20*time.Hour),
-		key(3, "4b6e0f83d2a1", tags("tag:server"), v0.AuthKeyStateValid, "CI runners", true, true, 100*365*24*time.Hour),
-		key(4, "e1d97a5c3b08", user(users[2]), v0.AuthKeyStateRevoked, "", false, false, 6*24*time.Hour),
-		key(5, "92ac4f17be6d", tags("tag:server"), v0.AuthKeyStateExpired, "Old servers", true, false, -3*24*time.Hour),
-	}
-	keys[0].Preapproved = true
-
-	tags := []v0.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}}
-
-	pages := map[string]templ.Component{
-		"/aio/nodes":  ui.Nodes(nodes, map[string]v2.Device{"4": *device}, tags),
-		"/aio/keys":   ui.Keys(keys, users, tags),
-		"/aio/config": ui.Config(config),
-		"/aio/policy": ui.Policy(policy),
-		"/aio/users":  ui.Users(users),
-	}
-
-	for _, n := range nodes {
-		pages["/aio/nodes/"+n.Id] = ui.Node(&n, device, tags, true)
-	}
-
-	for _, k := range keys {
-		pages["/aio/keys/"+k.Id] = ui.Key(&k, nil)
-	}
-
-	for _, u := range users {
-		pages["/aio/users/"+u.ID] = ui.User(u, nil)
-	}
-
-	ctx := ui.WithConfig(auth.WithUser(context.Background(), admin), types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}})
-	site, err := ui.Demo(ctx, pages)
+func render(u auth.User, c templ.Component) string {
+	cfg := types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}}
+	html, err := templ.ToGoHTML(ui.WithConfig(auth.WithUser(context.Background(), u), cfg), c)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	if err := os.MkdirAll(*out, 0o755); err != nil {
+	s := href.ReplaceAllString(relative.Replace(string(html)), `href="$1/"`)
+	return toast.ReplaceAllString(s, `data-toast="$1 (demo, nothing is saved)"`)
+}
+
+func write(name, content string) {
+	path := filepath.Join(*out, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		log.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(*out, "index.html"), site, 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func node(id int, name, os string, owner nullable.Nullable[v0.Owner], seen time.Duration) v0.Node {
-	return v0.Node{
-		Id:                 fmt.Sprint(id),
-		Name:               name,
-		Hostname:           name,
-		Fqdn:               name + ".tail.example.com",
-		Os:                 os,
-		ClientVersion:      "1.90.0",
-		Addresses:          []string{fmt.Sprintf("100.64.0.%d", id), fmt.Sprintf("fd7a:115c:a1e0::%d", id)},
-		Owner:              owner,
-		LastSeen:           nullable.NewNullableWithValue(now.Add(-seen)),
-		Created:            now.Add(-60 * 24 * time.Hour),
-		Expiry:             nullable.NewNullableWithValue(now.Add(120 * 24 * time.Hour)),
-		ConnectedToControl: seen == 0,
-		Approved:           true,
+func sitePages(d data, u auth.User) map[string]templ.Component {
+	accounts := map[string]auth.Account{}
+	for _, o := range d.users {
+		accounts[o.ID] = o.Account
 	}
-}
 
-func key(id int, prefix string, owner nullable.Nullable[v0.Owner], state v0.AuthKeyState, desc string, reusable, ephemeral bool, expiry time.Duration) v0.AuthKey {
-	return v0.AuthKey{
-		Id:          fmt.Sprint(id),
-		Prefix:      prefix,
-		Owner:       owner,
-		State:       state,
-		Description: desc,
-		Reusable:    reusable,
-		Ephemeral:   ephemeral,
-		Expiry:      nullable.NewNullableWithValue(now.Add(expiry)),
+	allowed := func(p auth.Permission) []auth.User {
+		return slices.DeleteFunc(slices.Clone(d.users), func(o auth.User) bool { return !u.CanFor(p, o.Account) })
 	}
-}
 
-func user(a auth.User) nullable.Nullable[v0.Owner] {
-	u := v0.OwnerUser{Id: a.ID, Name: a.Name}
-	return nullable.NewNullableWithValue(v0.Owner{Tags: []string{}, User: nullable.NewNullableWithValue(u)})
-}
+	keys := slices.DeleteFunc(slices.Clone(d.keys), func(k v0.AuthKey) bool {
+		return !u.CanFor(auth.ViewKeys, accounts[auth.OwnerID(k.Owner)])
+	})
 
-func tags(t ...string) nullable.Nullable[v0.Owner] {
-	return nullable.NewNullableWithValue(v0.Owner{Tags: t, User: nullable.NewNullNullable[v0.OwnerUser]()})
+	pages := map[string]templ.Component{
+		"/aio/nodes": ui.Nodes(d.nodes, d.devices, d.tags),
+		"/aio/keys":  ui.Keys(keys, allowed(auth.CreateKeys), d.tags),
+		"/aio/users": ui.Users(d.users),
+		"/aio/ssh-check/demo": ui.SSHCheck(&v0.AuthRequest{
+			Id:          "demo",
+			Source:      nullable.NewNullableWithValue(v0.SSHCheckNodeReference{Name: "thinkpad"}),
+			Destination: nullable.NewNullableWithValue(v0.SSHCheckNodeReference{Name: "router"}),
+		}),
+		"/aio/recovery":    ui.Unavailable(),
+		"/aio/unavailable": ui.Unavailable(),
+		"/aio/error":       ui.Error("not found"),
+	}
+
+	if u.Can(auth.RegisterDevices) {
+		pages["/aio/register/demo"] = ui.Register(&v0.AuthRequest{Id: "demo", Hostname: "john-laptop"}, allowed(auth.RegisterDevices))
+	}
+
+	if u.Can(auth.EditSettings) {
+		pages["/aio/recovery"] = ui.Recovery(configFailure, brokenConfig, policy)
+		pages["/aio/config"] = ui.Config(config)
+		pages["/aio/policy"] = ui.Policy(policy)
+	}
+
+	if u.Can(auth.RemediatePending) {
+		pages["/aio/pending"] = ui.Pending(d.unassigned, d.unsupported, d.orphaned, d.joinKeys, d.memberAPIKeys, map[string]auth.Role{"3": auth.Member})
+	}
+
+	for _, n := range d.nodes {
+		device := d.devices[n.Id]
+		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags, u.CanFor(auth.ApproveDevices, accounts[auth.OwnerID(n.Owner)]))
+		if u.Can(auth.UseSSH) && device.SshEnabled != nil {
+			pages["/aio/nodes/"+n.Id+"/ssh"] = ui.SSH(&n, "root", "")
+		}
+	}
+
+	for _, k := range keys {
+		nodes := slices.DeleteFunc(slices.Clone(d.nodes), func(n v0.Node) bool {
+			id, _ := n.AuthKeyId.Get()
+			return id != k.Id
+		})
+
+		pages["/aio/keys/"+k.Id] = ui.Key(&k, nodes)
+	}
+
+	for _, o := range allowed(auth.ViewUsers) {
+		var apiKeys []v0.APIKey
+		if o.Can(auth.HaveAPIKeys) {
+			apiKeys = d.apiKeys
+		}
+
+		pages["/aio/users/"+o.ID] = ui.User(o, apiKeys)
+	}
+
+	return pages
 }

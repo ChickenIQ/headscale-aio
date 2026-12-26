@@ -3,11 +3,14 @@ package ui
 import (
 	"cmp"
 	"context"
+	"html"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/dustin/go-humanize"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -27,9 +30,29 @@ func config(ctx context.Context) types.Config {
 	return c
 }
 
-var docs = map[string]string{
-	"Config": "https://headscale.net/stable/ref/configuration/",
-	"Policy": "https://headscale.net/stable/ref/acls/",
+var docs = map[string]struct{ label, url string }{
+	"Error":  {"AIO", "https://github.com/ChickenIQ/headscale-aio/wiki"},
+	"Config": {"Config", "https://headscale.net/stable/ref/configuration/"},
+	"Policy": {"Policy", "https://headscale.net/stable/ref/acls/"},
+}
+
+var errorColors = []struct {
+	pattern *regexp.Regexp
+	color   string
+}{
+	{regexp.MustCompile(`&#34;.*?&#34;`), "text-success"},
+	{regexp.MustCompile(`Fatal config error`), "text-destructive"},
+	{regexp.MustCompile(`(?m)^ +\w+:`), "text-info"},
+	{regexp.MustCompile(`line \d+, column \d+|\w+\.hujson:\d+:\d+`), "text-warning"},
+}
+
+func highlightError(s string) templ.Component {
+	s = html.EscapeString(s)
+	for _, c := range errorColors {
+		s = c.pattern.ReplaceAllString(s, `<span class="`+c.color+`">$0</span>`)
+	}
+
+	return templ.Raw(s)
 }
 
 func joinText(ctx context.Context) string {

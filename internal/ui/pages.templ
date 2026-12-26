@@ -535,7 +535,7 @@ templ Users(users []auth.User) {
 				}
 			}
 		}
-		@filters("user", len(users), filter{"role", "Role", choices("admin", "manager", "member", "viewer"), false})
+		@filters("user", len(users), filter{"role", "Role", choices("admin", "manager", "member", "viewer", "service"), false})
 		@table("Username", "Role", "Nodes", "Last Seen") {
 			for _, u := range users {
 				<tr data-role={ string(u.Role) }>
@@ -623,38 +623,56 @@ templ Config(data string) {
 	}
 }
 
-templ Recovery(title, data, failure string) {
+templ Recovery(failure, config, policy string) {
+	{{ tabs := []string{"Config", "Error", "Policy"} }}
 	@page("Recovery", recoveryHeader(true)) {
-		<div class="mb-4 rounded-xl px-4 py-3" data-tone="error">
-			<pre class="whitespace-pre-wrap wrap-break-word font-mono text-xs/5 text-muted-foreground">{ failure }</pre>
-		</div>
-		<nav class="mb-4 flex gap-2">
-			@recoveryTab("Config", "/aio/recovery/config", title)
-			@recoveryTab("Policy", "/aio/recovery/policy", title)
-		</nav>
-		@editor(title, "Save & Restart", data, "")
+		<form method="put" class="flex flex-1 flex-col">
+			@heading("Recovery", "") {
+				<button class="btn">Save & Restart</button>
+			}
+			<div class="group flex flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+				<div class="grid grid-cols-[1fr_auto_1fr] items-center border-b bg-muted/40 px-4 py-1 text-xs text-muted-foreground">
+					<span class="font-mono max-sm:invisible">
+						<span class="hidden group-has-[[value=Error]:checked]:inline">Text</span>
+						<span class="group-has-[[value=Error]:checked]:hidden">HuJSON</span>
+					</span>
+					<div class="flex gap-1">
+						for _, name := range tabs {
+							<label class="cursor-pointer rounded-md px-2.5 py-1 font-mono hover:text-foreground has-checked:bg-accent has-checked:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-foreground/25">
+								<input type="radio" class="sr-only" name="tab" value={ name } autocomplete="off" checked?={ name == "Error" }/>
+								{ name }
+							</label>
+						}
+					</div>
+					for _, name := range tabs {
+						<div class={ "hidden justify-self-end group-has-[[value=" + name + "]:checked]:block" }>
+							@docsLink(name)
+						</div>
+					}
+				</div>
+				<div class="relative hidden min-h-80 flex-1 group-has-[[value=Error]:checked]:block">
+					<pre class="absolute inset-0 overflow-y-auto px-4 py-3 text-sm/5.5 wrap-break-word whitespace-pre-wrap">@highlightError(failure)</pre>
+				</div>
+				<div class="hidden flex-1 flex-col group-has-[[value=Config]:checked]:flex">
+					@codeArea("config", config)
+				</div>
+				<div class="hidden flex-1 flex-col group-has-[[value=Policy]:checked]:flex">
+					@codeArea("policy", policy)
+				</div>
+			</div>
+		</form>
+		@editorScript()
 	}
-}
-
-templ recoveryTab(name, href, current string) {
-	<a
-		href={ templ.SafeURL(href) }
-		class="btn"
-		data-size="sm"
-		if name != current {
-			data-variant="outline"
-		}
-	>{ name }</a>
 }
 
 templ recoveryHeader(badge bool) {
 	<header class="border-b">
-		<div class="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
+		<div class="mx-auto flex h-14 max-w-7xl items-center px-4 sm:px-6">
 			<span class="font-semibold tracking-tight">headscale-aio</span>
-			if badge {
-				<span class="badge" data-variant="destructive">Recovery Mode</span>
-			}
-			<div class="ml-auto">
+			<div class="ml-auto flex items-center gap-3">
+				if badge {
+					<span class="badge" data-variant="destructive">Recovery Mode</span>
+				}
 				@logout()
 			</div>
 		</div>
@@ -679,20 +697,34 @@ templ editor(title, submit, data, msg string) {
 		<div class="flex flex-1 flex-col overflow-hidden rounded-xl border bg-card">
 			<div class="flex items-center justify-between border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
 				<span class="font-mono">HuJSON</span>
-				<a href={ docs[title] } target="_blank" rel="noreferrer" class="hover:text-foreground">Docs ↗</a>
+				@docsLink(title)
 			</div>
-			<div class="editor min-h-80 flex-1"></div>
+			@codeArea("data", data)
 		</div>
-		<textarea name="data" hidden>{ data }</textarea>
 	</form>
+	@editorScript()
+}
+
+templ docsLink(name string) {
+	<a href={ docs[name].url } target="_blank" rel="noreferrer" class="hover:text-foreground">
+		<span class="max-sm:hidden">{ docs[name].label }</span>
+		Docs ↗
+	</a>
+}
+
+templ codeArea(name, data string) {
+	<div class="editor min-h-80 flex-1"></div>
+	<textarea name={ name } hidden>{ data }</textarea>
+}
+
+templ editorScript() {
 	<script>
 		{
-			const init = () => {
-				const el = document.querySelector('.editor');
-				const form = el.closest('form');
+			const init = () => document.querySelectorAll('.editor').forEach(el => {
+				const area = el.nextElementSibling;
 				const editor = ace.edit(el, {
 					tabSize: 2,
-					value: form.data.value,
+					value: area.value,
 					mode: 'ace/mode/json5',
 					theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
 					fontFamily: '"Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -703,8 +735,7 @@ templ editor(title, submit, data, msg string) {
 				});
 				editor.renderer.setPadding(12);
 				editor.renderer.setScrollMargin(8, 8);
-				editor.commands.bindKey('Ctrl-S|Cmd-S', () => form.requestSubmit());
-				form.onsubmit = () => { form.data.value = editor.getValue() };
+				area.form.addEventListener('submit', () => { area.value = editor.getValue() });
 				editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
 				let selected = [];
 				const mark = () => {
@@ -717,7 +748,7 @@ templ editor(title, submit, data, msg string) {
 				editor.selection.on('changeSelection', mark);
 				mark();
 				editor.renderer.updateFull(true);
-			};
+			});
 			window.ace ? init() : addEventListener('DOMContentLoaded', init);
 		}
 	</script>
@@ -729,7 +760,7 @@ templ SSH(n *v0.Node, user, key string) {
 		<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/lib/xterm.js" integrity="sha384-f/1U6Z9wM4D71a5eRXEZnyOTMOvjqxr2XLwh+Go1OvIl3L3tOcvUrzudnhbECwl4" crossorigin="anonymous"></script>
 		<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.11.0/lib/addon-fit.js" integrity="sha384-txoiwu4RR2GD3qySbaj+BbzibkLbSJRcfqGYMu6z1EqHil4A2dyBiBW5dlacG6OR" crossorigin="anonymous"></script>
 		<script src="https://cdn.jsdelivr.net/npm/headscale-aio-ssh@0.0.1/wasm_exec.js" integrity="sha384-PWCs+V4BDf9yY1yjkD/p+9xNEs4iEbuvq+HezAOJiY3XL5GI6VyJXMsvnjiwNbce" crossorigin="anonymous"></script>
-		<div class="terminal fixed inset-0 p-3" data-key={ key } data-host={ n.Addresses[0] } data-user={ user }></div>
+		<div class="terminal fixed inset-3" data-key={ key } data-host={ n.Addresses[0] } data-user={ user }></div>
 		<dialog id="check" class="dialog overscroll-contain" closedby="none">
 			<form data-turbo="false">
 				<header>
