@@ -23,11 +23,11 @@ const serverURL = "https://headscale.example.com"
 const policy = `{
 	// Only admins can tag servers.
 	"tagOwners": {
-		"tag:server": ["admin@example.com"],
+		"tag:server": ["admin@"],
 	},
 	"acls": [
 		// Admins can access everything.
-		{"action": "accept", "src": ["admin@example.com"], "dst": ["*:*"]},
+		{"action": "accept", "src": ["admin@"], "dst": ["*:*"]},
 		// Users can access their own devices and the web servers.
 		{"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self:*", "tag:server:80,443"]},
 	],
@@ -57,11 +57,11 @@ var (
 func main() {
 	flag.Parse()
 
-	admin := auth.User{Account: auth.Account{ID: "1", Role: auth.Admin, LastSeen: now}, User: api.User{Id: "1", Name: "admin@example.com", NodeCount: 1}}
+	admin := auth.User{Account: auth.Account{ID: "1", Role: auth.Admin, LastSeen: now}, User: api.User{Id: "1", Name: "admin", NodeCount: 1}}
 	users := []auth.User{
 		admin,
-		{Account: auth.Account{ID: "2", Role: auth.Member, LastSeen: now.Add(-3 * time.Hour)}, User: api.User{Id: "2", Name: "john@example.com", NodeCount: 2}},
-		{Account: auth.Account{ID: "3", Role: auth.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)}, User: api.User{Id: "3", Name: "jane@example.com", NodeCount: 1}},
+		{Account: auth.Account{ID: "2", Role: auth.Member, LastSeen: now.Add(-3 * time.Hour)}, User: api.User{Id: "2", Name: "john", NodeCount: 2}},
+		{Account: auth.Account{ID: "3", Role: auth.Viewer, LastSeen: now.Add(-9 * 24 * time.Hour)}, User: api.User{Id: "3", Name: "jane", NodeCount: 1}},
 	}
 
 	nodes := []api.Node{

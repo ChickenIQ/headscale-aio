@@ -59,10 +59,14 @@ func errorMessage(err error) string {
 		return cmp.Or(updateRefusedReasons[reason], re.Problem.Title)
 	}
 
-	lines := []string{cmp.Or(re.Problem.Detail, re.Problem.Title, err.Error())}
+	var lines []string
+	if re.Problem.Code != api.ProblemCodeInvalidField || len(re.Problem.Errors) == 0 {
+		lines = append(lines, cmp.Or(re.Problem.Detail, re.Problem.Title, err.Error()))
+	}
+
 	for _, e := range re.Problem.Errors {
 		if e.Location != "" {
-			e.Message = e.Location + ": " + e.Message
+			e.Message = e.Location[strings.LastIndex(e.Location, ".")+1:] + " " + e.Message
 		}
 
 		lines = append(lines, e.Message)

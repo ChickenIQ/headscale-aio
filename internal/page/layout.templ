@@ -131,6 +131,7 @@ templ page(title string, header templ.Component) {
 					& .ace_searchbtn_close { top: 0.875rem; right: 0.75rem; filter: invert(1); }
 				}
 				@layer base {
+					html { scrollbar-gutter: stable; }
 					*, ::before, ::after { border-color: var(--border); }
 					::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
 					a, button, input, select, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -143,6 +144,7 @@ templ page(title string, header templ.Component) {
 					[data-copy]::after { content: ""; @apply ms-1 inline-block size-3 align-[-1px] bg-current opacity-0; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='14' height='14' x='8' y='8' rx='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/></svg>") center / contain no-repeat; }
 					[data-copy]:hover::after { @apply opacity-100; }
 					.dialog { @apply text-start whitespace-normal; }
+					.dialog > *, .dialog::backdrop { @apply duration-150; }
 					.dialog > * > header > h2 { @apply text-base wrap-anywhere; }
 					#secret > * { @apply transition-none; }
 					@media (max-height: 40rem) {
@@ -168,12 +170,22 @@ templ page(title string, header templ.Component) {
 				<script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.23/dist/turbo.es2017-umd.js" integrity="sha384-2ePXINFSJiSCWUJkjFJGYdr2kyM132s7uBi9k+JISp4P+AjN9DXn4H/1enWEHu36" crossorigin="anonymous" defer></script>
 			}
 			<script>
+				document.addEventListener('submit', e => window.Turbo || e.target.dataset.turbo === 'false' || e.preventDefault())
 				document.addEventListener('turbo:submit-end', e => {
 					if (!e.detail.success) return
 					e.target.closest('dialog')?.close()
 					const title = e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast
 					if (title) document.getElementById('toaster').toast({ category: 'success', title })
 				})
+				document.addEventListener('turbo:before-stream-render', e => {
+					const error = document.querySelector('dialog[open] [data-error]')
+					if (!error || e.target.target !== 'toaster') return
+					e.preventDefault()
+					error.textContent = e.target.templateContent.querySelector('h2').textContent
+				})
+				document.addEventListener('beforetoggle', e => {
+					if (e.newState === 'open') e.target.querySelector('[data-error]')?.replaceChildren()
+				}, true)
 				const confirmDialog = (title, form, submitter) => new Promise(resolve => {
 					const dialog = document.getElementById('confirm')
 					const ok = dialog.querySelector('[value=ok]')

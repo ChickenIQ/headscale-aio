@@ -716,6 +716,7 @@ templ editor(title, submit, data, msg string) {
 				editor.selection.on('changeCursor', mark);
 				editor.selection.on('changeSelection', mark);
 				mark();
+				editor.renderer.updateFull(true);
 			};
 			window.ace ? init() : addEventListener('DOMContentLoaded', init);
 		}
@@ -917,8 +918,8 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 					@pendingRow("User #"+a.ID, "orphaned", "Orphaned", capitalize(string(a.Role))+" account without a headscale user.") {
 						@dialog("Remediate", "outline", "Recreate User #"+a.ID+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.ID + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.ID, "Account deleted"}) {
 							<p class="text-sm text-muted-foreground">Recreating keeps the account’s role and token. Deleting makes its token stop working.</p>
-							@field("Username", "name-"+a.ID) {
-								<input id={ "name-" + a.ID } class="input" type="text" name="name" autocomplete="off" spellcheck="false"/>
+							@field("Username", "search-name-"+a.ID) {
+								<input id={ "search-name-" + a.ID } class="input" type="text" name="name" autocomplete="off" spellcheck="false"/>
 							}
 						}
 					}

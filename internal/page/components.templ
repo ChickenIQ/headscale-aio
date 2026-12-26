@@ -144,7 +144,7 @@ templ settingForm(title, desc, action, toast, confirm string) {
 }
 
 templ nameInput(label, value string) {
-	<input class="input min-w-0 flex-1" type="text" name="name" value={ value } aria-label={ label } autocomplete="off" spellcheck="false"/>
+	<input id="search-name" class="input min-w-0 flex-1" type="text" name="name" value={ value } aria-label={ label } autocomplete="off" spellcheck="false"/>
 }
 
 templ combobox(id, name, placeholder string, multiple bool, choices []choice, selected []string) {
@@ -307,6 +307,7 @@ templ dialog(trigger, variant, title string, submit action, alt *action) {
 			<section class="grid gap-4">
 				{ children... }
 			</section>
+			<p class="whitespace-pre-line wrap-break-word text-destructive first-letter:uppercase empty:hidden" role="alert" data-error></p>
 			<footer>
 				<button type="button" class="btn" data-variant="outline" commandfor={ submit.url } command="close">Cancel</button>
 				<button
@@ -331,8 +332,8 @@ templ field(label, id string) {
 }
 
 templ textField(label, name, placeholder string) {
-	@field(label, name) {
-		<input id={ name } class="input" type="text" name={ name } placeholder={ placeholder } autocomplete="off" spellcheck="false"/>
+	@field(label, "search-"+name) {
+		<input id={ "search-" + name } class="input" type="text" name={ name } placeholder={ placeholder } autocomplete="off" spellcheck="false"/>
 	}
 }
 
