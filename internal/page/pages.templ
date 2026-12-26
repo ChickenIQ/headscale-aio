@@ -282,7 +282,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 			}
 			if manage {
 				@rows("") {
-					@settingForm("Name", "Used for MagicDNS.", "/aio/nodes/"+n.Id+"/name", "Save", "Node renamed", "") {
+					@settingForm("Name", "Used for MagicDNS.", "/aio/nodes/"+n.Id+"/name", "Node renamed", "") {
 						@nameInput("Name", n.Name)
 					}
 					if a.Can(auth.ManageTags) {
@@ -297,13 +297,13 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 								<a href="/aio/policy" class="btn" data-variant="outline">Define Tags</a>
 							}
 						} else {
-							@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/aio/nodes/"+n.Id+"/tags", "Save", "Tags updated", confirm) {
+							@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/aio/nodes/"+n.Id+"/tags", "Tags updated", confirm) {
 								@combobox("tags", "tags", "none", true, choices, current)
 							}
 						}
 						{{ listed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(advertised, routes)))) }}
 						if len(listed) > 0 {
-							@settingForm("Routes", "Approve the subnet routes this node advertises.", "/aio/nodes/"+n.Id+"/routes", "Save", "Routes updated", "") {
+							@settingForm("Routes", "Approve the subnet routes this node advertises.", "/aio/nodes/"+n.Id+"/routes", "Routes updated", "") {
 								<div class="grid flex-1 gap-3 max-sm:gap-0">
 									if exit {
 										<input type="hidden" name="exit" value="on"/>
@@ -328,11 +328,10 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 				@rows("") {
 					if a.Can(auth.ManageRoutes) && exit {
 						@actionRow("Exit Node", "Other nodes can send all their traffic through this node.") {
-							@dialog("Revoke", "outline", "Revoke "+n.Name+" as Exit Node?", action{"Revoke", "", "put", "/aio/nodes/" + n.Id + "/routes", "Exit node revoked"}, nil) {
+							@confirmButton("Revoke "+n.Name+" as Exit Node?", "Other nodes can’t use it as an exit node until it is approved again.", action{"Revoke", "outline", "put", "/aio/nodes/" + n.Id + "/routes", "Exit node revoked"}) {
 								for _, r := range routes {
 									<input type="hidden" name="route" value={ r }/>
 								}
-								Other nodes can’t use it as an exit node until it is approved again.
 							}
 						}
 					} else if a.Can(auth.ManageRoutes) && hasExit(n.AdvertisedRoutes) {
@@ -366,18 +365,14 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 						}
 					} else if !n.Expiry.IsNull() {
 						@actionRow("Expire Key", "The node has to log in again right away.") {
-							@dialog("Expire", "outline", "Expire "+n.Name+"?", action{"Expire", "", "post", "/aio/nodes/" + n.Id + "/expire", "Node expired"}, nil) {
-								It will have to log in again.
-							}
+							@confirmButton("Expire "+n.Name+"?", "It will have to log in again.", action{"Expire", "outline", "post", "/aio/nodes/" + n.Id + "/expire", "Node expired"})
 						}
 					}
 					if !n.Approved || approve && config(ctx).Node.DeviceApproval {
 						@approvalRow(n, approve)
 					}
 				}
-				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete "+n.Name+"?", action{"Delete", "destructive", "delete", "/aio/nodes/" + n.Id, "Node deleted"}) {
-					This cannot be undone.
-				}
+				@danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete "+n.Name+"?", action{"Delete", "destructive", "delete", "/aio/nodes/" + n.Id, "Node deleted"})
 			} else if approve && (!n.Approved || config(ctx).Node.DeviceApproval) {
 				@rows("") {
 					@approvalRow(n, approve)
@@ -398,9 +393,7 @@ templ approvalRow(n *api.Node, approve bool) {
 		}
 	} else {
 		@actionRow("Approval", "Unapproved nodes can’t reach the tailnet.") {
-			@dialog("Unapprove", "outline", "Unapprove "+n.Name+"?", action{"Unapprove", "", "put", "/aio/nodes/" + n.Id + "/approval", "Node unapproved"}, nil) {
-				It will lose access until it is approved again.
-			}
+			@confirmButton("Unapprove "+n.Name+"?", "It will lose access until it is approved again.", action{"Unapprove", "outline", "put", "/aio/nodes/" + n.Id + "/approval", "Node unapproved"})
 		}
 	}
 }
@@ -514,9 +507,7 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 				}
 			}
 			if auth.CurrentUser(ctx).CanFor(auth.RevokeKeys, ownerAccount(k.Owner)) && k.State == api.AuthKeyStateValid {
-				@danger("Revoke Key", "It can’t be used to join anymore. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"}) {
-					Nodes that already joined with it are not affected.
-				}
+				@danger("Revoke Key", "It can’t be used to join anymore. Nodes that already joined are not affected. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"})
 			}
 		</div>
 	}
@@ -573,11 +564,11 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 		<div class="grid gap-4">
 			if manage {
 				@rows("") {
-					@settingForm("Username", "Used in the policy as <username>@.", "/aio/users/"+u.ID+"/name", "Save", "User renamed", "") {
+					@settingForm("Username", "Used in the policy as <username>@.", "/aio/users/"+u.ID+"/name", "User renamed", "") {
 						@nameInput("Username", u.Name)
 					}
 					if u.Role != auth.Service {
-						@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/aio/users/"+u.ID+"/role", "Save", "Role updated", "") {
+						@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/aio/users/"+u.ID+"/role", "Role updated", "") {
 							@roleSelect("role", u.Role, false)
 						}
 					}
@@ -586,9 +577,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 			if u.Can(auth.LogIn) {
 				@rows("") {
 					@actionRow("Login Token", "Create a new token to log in with. Their current token stops working.") {
-						@dialog("New Token", "outline", "Create a New Token for "+u.Name+"?", action{"New Token", "", "post", "/aio/users/" + u.ID + "/token", ""}, nil) {
-							Their current token stops working.
-						}
+						@confirmButton("Create a New Token for "+u.Name+"?", "Their current token stops working.", action{"New Token", "outline", "post", "/aio/users/" + u.ID + "/token", ""})
 					}
 				}
 			}
@@ -609,18 +598,14 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 								</span>
 							</div>
 							if k.State == api.APIKeyStateValid {
-								@dialog("Revoke", "ghost", "Revoke "+k.Prefix+"?", action{"Revoke", "", "delete", "/aio/users/" + u.ID + "/api-keys/" + k.Id, "API key revoked"}, nil) {
-									Anything using it stops working.
-								}
+								@confirmButton("Revoke "+k.Prefix+"?", "Anything using it stops working.", action{"Revoke", "ghost", "delete", "/aio/users/" + u.ID + "/api-keys/" + k.Id, "API key revoked"})
 							}
 						</div>
 					}
 				}
 			}
 			if manage {
-				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", action{"Delete", "destructive", "delete", "/aio/users/" + u.ID, "User deleted"}) {
-					Their nodes will be deleted too. This cannot be undone.
-				}
+				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", action{"Delete", "destructive", "delete", "/aio/users/" + u.ID, "User deleted"})
 			}
 		</div>
 	}
@@ -932,7 +917,9 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 					@pendingRow("User #"+a.ID, "orphaned", "Orphaned", capitalize(string(a.Role))+" account without a headscale user.") {
 						@dialog("Remediate", "outline", "Recreate User #"+a.ID+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.ID + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.ID, "Account deleted"}) {
 							<p class="text-sm text-muted-foreground">Recreating keeps the account’s role and token. Deleting makes its token stop working.</p>
-							@textField("Username", "name", "")
+							@field("Username", "name-"+a.ID) {
+								<input id={ "name-" + a.ID } class="input" type="text" name="name" autocomplete="off" spellcheck="false"/>
+							}
 						}
 					}
 				}

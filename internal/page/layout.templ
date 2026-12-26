@@ -22,7 +22,6 @@ templ page(title string, header templ.Component) {
 			<meta name="darkreader-lock"/>
 			<meta name="theme-color" content="#000000"/>
 			<meta name="turbo-prefetch" content="false"/>
-			<meta name="turbo-refresh-method" content="morph"/>
 			<meta name="turbo-refresh-scroll" content="preserve"/>
 			<title>{ title } - headscale-aio</title>
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/basecoat.cdn.min.css" integrity="sha384-Xmc/bN9Q+O4kd7ZXS49ETwK7qlq1vc8609YvNvio5YzTxWxa/CGXnS4jPgHN3L3J" crossorigin="anonymous"/>
@@ -175,10 +174,39 @@ templ page(title string, header templ.Component) {
 					const title = e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast
 					if (title) document.getElementById('toaster').toast({ category: 'success', title })
 				})
+				const confirmDialog = (title, form, submitter) => new Promise(resolve => {
+					const dialog = document.getElementById('confirm')
+					const ok = dialog.querySelector('[value=ok]')
+					dialog.querySelector('h2').textContent = title
+					dialog.querySelector('section').textContent = form.dataset.text
+					ok.textContent = submitter.textContent
+					ok.dataset.variant = submitter.dataset.variant === 'destructive' ? 'destructive' : 'primary'
+					dialog.returnValue = ''
+					dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true })
+					dialog.showModal()
+				})
+				let sorted = {}
+				const sortTable = (th, dir) => {
+					const body = th.closest('table').tBodies[0]
+					const key = (tr, i) => tr.cells[i].dataset.sort ?? tr.cells[i].textContent.trim()
+					const compare = (a, b, i) => key(a, i).localeCompare(key(b, i), undefined, { numeric: true })
+					const rows = [...body.rows].sort((a, b) => compare(a, b, th.cellIndex) || compare(a, b, 0))
+					const already = rows.every((r, i) => r === body.rows[i])
+					dir ??= th.ariaSort === 'ascending' || !th.ariaSort && already ? 'descending' : 'ascending'
+					if (dir === 'descending') rows.reverse()
+					th.parentElement.querySelectorAll('th').forEach(h => h.ariaSort = null)
+					th.ariaSort = dir
+					body.append(...rows)
+					sorted = { path: location.pathname, column: th.cellIndex, dir }
+				}
 				document.addEventListener('turbo:before-cache', () => document.getElementById('secret')?.remove())
 				document.addEventListener('turbo:load', () => {
+					Turbo.config.forms.confirm = confirmDialog
 					document.querySelectorAll('[data-server-url]').forEach(b => b.hidden = URL.parse(b.dataset.serverUrl)?.origin === location.origin)
 					document.querySelectorAll('[data-filters] [type=search]').forEach(s => s.dispatchEvent(new Event('input', { bubbles: true })))
+					if (sorted.path !== location.pathname) sorted = {}
+					const th = document.querySelectorAll('thead th')[sorted.column]
+					if (th) sortTable(th, sorted.dir)
 				})
 				document.addEventListener('pointerdown', e => e.target.closest('.toast section') && e.stopPropagation(), true)
 				document.addEventListener('input', e => {
@@ -218,17 +246,7 @@ templ page(title string, header templ.Component) {
 				document.addEventListener('click', e => {
 					document.querySelectorAll('details[name=filter][open]').forEach(d => d.contains(e.target) || (d.open = false))
 					const th = e.target.closest('th[data-sort]')
-					if (!th) return
-					const body = th.closest('table').tBodies[0]
-					const key = (tr, i) => tr.cells[i].dataset.sort ?? tr.cells[i].textContent.trim()
-					const compare = (a, b, i) => key(a, i).localeCompare(key(b, i), undefined, { numeric: true })
-					const rows = [...body.rows].sort((a, b) => compare(a, b, th.cellIndex) || compare(a, b, 0))
-					const sorted = rows.every((r, i) => r === body.rows[i])
-					const dir = th.ariaSort === 'ascending' || !th.ariaSort && sorted ? 'descending' : 'ascending'
-					if (dir === 'descending') rows.reverse()
-					th.parentElement.querySelectorAll('th').forEach(h => h.ariaSort = null)
-					th.ariaSort = dir
-					body.append(...rows)
+					if (th) sortTable(th)
 				})
 			</script>
 			<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js" integrity="sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8" crossorigin="anonymous" defer></script>
@@ -240,6 +258,18 @@ templ page(title string, header templ.Component) {
 			<main class="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6">
 				{ children... }
 			</main>
+			<dialog id="confirm" class="dialog overscroll-contain" closedby="any">
+				<form method="dialog">
+					<header>
+						<h2></h2>
+					</header>
+					<section></section>
+					<footer>
+						<button type="button" class="btn" data-variant="outline" commandfor="confirm" command="close">Cancel</button>
+						<button class="btn" value="ok"></button>
+					</footer>
+				</form>
+			</dialog>
 			<ol id="toaster" class="toaster" aria-live="polite" data-turbo-permanent></ol>
 		</body>
 	</html>

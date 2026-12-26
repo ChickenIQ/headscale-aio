@@ -124,31 +124,22 @@ templ panelHeader(title, desc string, badges ...templ.Component) {
 	</header>
 }
 
-templ settingForm(title, desc, action, submit, msg, confirm string) {
-	<form method="put" action={ action } class="grid gap-4 p-5 max-sm:p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:gap-8" data-toast={ msg }>
+templ settingForm(title, desc, action, toast, confirm string) {
+	<form
+		method="put"
+		action={ action }
+		class="grid gap-4 p-5 max-sm:p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:gap-8"
+		data-toast={ toast }
+		if confirm != "" {
+			data-turbo-confirm={ "Save " + title + "?" }
+			data-text={ confirm }
+		}
+	>
 		@panelHeader(title, desc)
 		<div class="flex flex-wrap items-center gap-2">
 			{ children... }
-			if confirm == "" {
-				<button class="btn ms-auto">{ submit }</button>
-			} else {
-				<button type="button" class="btn ms-auto" commandfor={ action + "/confirm" } command="show-modal">{ submit }</button>
-			}
+			<button class="btn ms-auto">Save</button>
 		</div>
-		if confirm != "" {
-			<dialog id={ action + "/confirm" } class="dialog overscroll-contain" closedby="any">
-				<div>
-					<header>
-						<h2>Save { title }?</h2>
-					</header>
-					<section>{ confirm }</section>
-					<footer>
-						<button type="button" class="btn" data-variant="outline" commandfor={ action + "/confirm" } command="close">Cancel</button>
-						<button class="btn" onclick="this.closest('dialog').close()">{ submit }</button>
-					</footer>
-				</div>
-			</dialog>
-		}
 	</form>
 }
 
@@ -228,11 +219,16 @@ templ badge(label, variant string) {
 templ danger(title, desc, confirm string, submit action) {
 	@rows("danger") {
 		@actionRow(title, desc) {
-			@dialog(submit.label, "destructive", confirm, submit, nil) {
-				{ children... }
-			}
+			@confirmButton(confirm, desc, submit)
 		}
 	}
+}
+
+templ confirmButton(title, text string, submit action) {
+	<form method={ submit.method } action={ submit.url } data-toast={ submit.toast } data-turbo-confirm={ title } data-text={ text }>
+		{ children... }
+		<button class="btn" data-variant={ submit.variant }>{ submit.label }</button>
+	</form>
 }
 
 templ empty(title, desc string) {
