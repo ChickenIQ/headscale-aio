@@ -1,14 +1,18 @@
 package backend
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/juanfont/headscale/hscontrol/config"
 	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/tailscale/hujson"
 	"tailscale.com/atomicfile"
 )
 
@@ -32,25 +36,52 @@ func (b *Backend) WriteConfig(data string) error {
 }
 
 func (b *Backend) loadConfig(data string) (*types.Config, error) {
-	c, err := config.CheckConfigData("config.hujson", ".hujson", []byte(data), append(os.Environ(),
-		"HEADSCALE_DERP_SERVER_PRIVATE_KEY_PATH="+filepath.Join(b.dir, "derp.key"),
-		"HEADSCALE_NOISE_PRIVATE_KEY_PATH="+filepath.Join(b.dir, "noise.key"),
-		"HEADSCALE_DATABASE_SQLITE_PATH="+filepath.Join(b.dir, "hs.db"),
-		"HEADSCALE_TAILSQL_STATE_DIR="+filepath.Join(b.dir, "tailsql"),
-		"HEADSCALE_POLICY_PATH="+filepath.Join(b.dir, "policy.hujson"),
-		"HEADSCALE_TLS_ACME_CACHE_DIR="+filepath.Join(b.dir, "cache"),
-		"HEADSCALE_UNIX_SOCKET="+filepath.Join(b.dir, "hs.sock"),
-		"HEADSCALE_UNIX_SOCKET_PERMISSION=0600",
-		"HEADSCALE_LISTEN_ADDR=127.0.0.1:0",
-		"HEADSCALE_DATABASE_TYPE=sqlite",
-		"HEADSCALE_CHECK_UPDATES=false",
-		"HEADSCALE_POLICY_MODE=file",
-		`HEADSCALE_OIDC_ISSUER=""`,
-	))
+	managed := b.managed()
+	env := os.Environ()
+
+	for key, value := range managed {
+		env = append(env, "HEADSCALE_"+strings.ToUpper(strings.ReplaceAll(key, ".", "_"))+"="+value)
+	}
+
+	c, err := config.CheckConfigData("config.hujson", ".hujson", []byte(data), env)
 	if err != nil {
+		return nil, err
+	}
+
+	v, err := hujson.Parse([]byte(data))
+	if err != nil {
+		return nil, err
+	}
+
+	var errs []error
+	for _, key := range slices.Sorted(maps.Keys(managed)) {
+		if v.Find("/"+strings.ReplaceAll(key, ".", "/")) != nil {
+			errs = append(errs, fmt.Errorf("%s is managed by aio", key))
+		}
+	}
+
+	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
 
 	c.Config.ConfigDir = b.dir
 	return c.Config, nil
+}
+
+func (b *Backend) managed() map[string]string {
+	return map[string]string{
+		"derp.server.private_key_path": filepath.Join(b.dir, "derp.key"),
+		"noise.private_key_path":       filepath.Join(b.dir, "noise.key"),
+		"database.sqlite.path":         filepath.Join(b.dir, "hs.db"),
+		"policy.path":                  filepath.Join(b.dir, "policy.hujson"),
+		"tailsql.state_dir":            filepath.Join(b.dir, "tailsql"),
+		"tls.acme.cache_dir":           filepath.Join(b.dir, "cache"),
+		"unix_socket":                  filepath.Join(b.dir, "hs.sock"),
+		"unix_socket_permission":       "0600",
+		"listen_addr":                  "127.0.0.1:0",
+		"database.type":                "sqlite",
+		"check_updates":                "false",
+		"policy.mode":                  "file",
+		"oidc.issuer":                  `""`,
+	}
 }
