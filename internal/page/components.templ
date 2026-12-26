@@ -288,6 +288,32 @@ templ table(headers ...string) {
 	</div>
 }
 
+templ remediate(title string, primary action, alt *action) {
+	<button type="button" class="btn" data-variant="outline" commandfor={ primary.url } command="show-modal">Remediate</button>
+	<dialog id={ primary.url } class="dialog overscroll-contain" closedby="any">
+		<form method={ primary.method } action={ primary.url } data-toast={ primary.toast }>
+			<header>
+				<h2>{ title }</h2>
+			</header>
+			<section class="grid gap-4">
+				{ children... }
+			</section>
+			<footer>
+				<button type="button" class="btn" data-variant="outline" commandfor={ primary.url } command="close">Cancel</button>
+				if alt != nil {
+					<button class="btn" data-variant={ alt.variant } formmethod={ alt.method } formaction={ alt.url } data-toast={ alt.toast } formnovalidate>{ alt.label }</button>
+				}
+				<button
+					class="btn"
+					if primary.variant != "" {
+						data-variant={ primary.variant }
+					}
+				>{ primary.label }</button>
+			</footer>
+		</form>
+	</dialog>
+}
+
 templ dialog(label, variant, title, method, action, toast string) {
 	<button type="button" class="btn" data-variant={ variant } commandfor={ action } command="show-modal">{ label }</button>
 	<dialog id={ action } class="dialog overscroll-contain" closedby="any">

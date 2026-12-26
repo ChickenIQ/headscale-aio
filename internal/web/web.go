@@ -125,9 +125,11 @@ func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) er
 				r.Get("/", handle(s.pendingPage))
 				r.With(requireFor(auth.ManageUsers, s.formRole)).Post("/users/{id}/account", handle(s.createAccount))
 				r.Delete("/users/{id}", handle(s.deletePendingUser))
+				r.Delete("/users/{id}/profile", handle(s.clearUserProfile))
 				r.Post("/accounts/{id}/user", handle(s.recreateUser))
 				r.Delete("/accounts/{id}", handle(s.deletePendingAccount))
-				r.Delete("/api-keys/{id}", handle(s.revokePendingKey))
+				r.Delete("/keys/{id}", handle(s.revokePendingKey))
+				r.Delete("/api-keys/{id}", handle(s.revokePendingAPIKey))
 			})
 
 			r.Group(func(r chi.Router) {

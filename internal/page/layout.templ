@@ -171,7 +171,7 @@ templ page(title string, header templ.Component) {
 			<script>
 				let success
 				document.addEventListener('turbo:submit-end', e => {
-					success = e.detail.success ? e.target.dataset.toast : undefined
+					success = e.detail.success ? e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast : undefined
 					if (e.detail.success) e.target.closest('dialog')?.close()
 				})
 				document.addEventListener('turbo:load', () => {

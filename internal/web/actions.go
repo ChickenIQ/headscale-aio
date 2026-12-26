@@ -327,7 +327,15 @@ func (s *server) createAccount(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) deletePendingUser(w http.ResponseWriter, r *http.Request) error {
-	if err := s.hs.DeleteUser(r.Context(), pathID(r)); err != nil {
+	if err := s.removeUser(r.Context(), pathID(r)); err != nil {
+		return err
+	}
+
+	return redirect(w, r, "/aio/pending")
+}
+
+func (s *server) clearUserProfile(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.ClearUserProfile(r.Context(), pathID(r)); err != nil {
 		return err
 	}
 
@@ -356,6 +364,14 @@ func (s *server) deletePendingAccount(w http.ResponseWriter, r *http.Request) er
 }
 
 func (s *server) revokePendingKey(w http.ResponseWriter, r *http.Request) error {
+	if err := s.hs.DeleteKey(r.Context(), pathID(r)); err != nil {
+		return err
+	}
+
+	return redirect(w, r, "/aio/pending")
+}
+
+func (s *server) revokePendingAPIKey(w http.ResponseWriter, r *http.Request) error {
 	if err := s.hs.DeleteAPIKey(r.Context(), pathID(r)); err != nil {
 		return err
 	}

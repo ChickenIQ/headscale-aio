@@ -36,3 +36,7 @@ func (b *Backend) RenameUser(ctx context.Context, id, name string) error {
 func (b *Backend) DeleteUser(ctx context.Context, id string) error {
 	return check(b.v0.DeleteUserWithResponse(ctx, id, &api.DeleteUserParams{WithNodes: new(true)}))
 }
+
+func (b *Backend) ClearUserProfile(ctx context.Context, id string) error {
+	return check(b.v0.UpdateUserWithResponse(ctx, id, api.UpdateUserBody{DisplayName: new(""), Email: new(""), ProfilePicUrl: new("")}))
+}

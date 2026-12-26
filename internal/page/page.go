@@ -122,6 +122,8 @@ func problem(code string) [2]string {
 
 type choice struct{ Value, Label string }
 
+type action struct{ label, variant, method, url, toast string }
+
 func tagChoices(tags []api.Tag, current []string) []choice {
 	var choices []choice
 	for _, t := range tags {
@@ -275,4 +277,29 @@ func joined(n *api.Node) string {
 	}
 
 	return method + " - " + by.LoginName
+}
+
+func unsupportedFields(u api.User) string {
+	var fields []string
+	for _, f := range []struct{ value, name string }{{u.Email, "an email"}, {u.DisplayName, "a display name"}, {u.ProfilePicUrl, "a profile picture"}} {
+		if f.value != "" {
+			fields = append(fields, f.name)
+		}
+	}
+
+	var text []string
+	if n := len(fields); n > 0 {
+		list := fields[n-1]
+		if n > 1 {
+			list = strings.Join(fields[:n-1], ", ") + " and " + list
+		}
+
+		text = append(text, "Has "+list+", which aio doesn’t use.")
+	}
+
+	if u.Provider != api.UserProviderLocal {
+		text = append(text, "Comes from "+strings.ToUpper(string(u.Provider))+", which aio doesn’t support.")
+	}
+
+	return strings.Join(text, " ")
 }

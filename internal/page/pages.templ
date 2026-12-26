@@ -927,7 +927,7 @@ templ secretDialog(secret, serverURL string) {
 						}
 					</section>
 					<footer>
-						<a href="" class="btn">Done</a>
+						<a href="" class="btn" data-turbo-action="replace">Done</a>
 					</footer>
 					<script>document.getElementById('secret').showModal()</script>
 				</div>
@@ -946,48 +946,92 @@ templ Error(msg string) {
 	}
 }
 
-templ Pending(users []api.User, accounts []auth.Account, apiKeys []api.APIKey, roles map[string]auth.Role) {
+templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys []api.AuthKey, apiKeys []api.APIKey, roles map[string]auth.Role) {
 	@layout("Pending", "/aio/pending") {
 		@heading("Pending", "")
-		{{ total := len(users) + len(accounts) + len(apiKeys) }}
+		{{ total := len(users) + len(unsupported) + len(accounts) + len(joinKeys) + len(apiKeys) }}
 		if total == 0 {
-			@empty("Nothing Pending", "Every user has a role and every API key belongs to a service account.")
+			@empty("Nothing Pending", "Every user has a role and only what aio supports, every join key has an owner with a role, and every API key belongs to a service account.")
 		} else {
-			@filters("item", total, filter{"type", "Type", []choice{{"user", "User"}, {"account", "Account"}, {"key", "API Key"}}, false})
+			@filters("item", total, filter{"type", "Type", []choice{{"unassigned", "Unassigned"}, {"orphaned", "Orphaned"}, {"unsupported", "Unsupported"}, {"join-key", "Join Key"}, {"api-key", "API Key"}}, false})
 			@table("Name", "Type", "Problem", "") {
 				for _, u := range users {
-					<tr data-type="user">
-						<td class="whitespace-normal wrap-break-word font-medium" data-sort={ u.Name }>{ u.Name }</td>
-						<td>User</td>
+					{{ name := cmp.Or(u.Name, u.LoginName) }}
+					<tr data-type="unassigned">
+						<td class="whitespace-normal wrap-break-word font-medium" data-sort={ name }>{ name }</td>
+						<td>Unassigned</td>
 						<td class="whitespace-normal text-muted-foreground">Headscale user without a role. { count(int(u.NodeCount), "node") }.</td>
 						<td>
-							<div class="flex justify-end gap-2">
-								@dialog("Remediate", "outline", "Give "+u.Name+" Access?", "post", "/aio/pending/users/"+u.Id+"/account", "") {
+							<div class="flex justify-end">
+								@remediate("Assign a Role to "+name, action{"Assign Role", "", "post", "/aio/pending/users/" + u.Id + "/account", ""}, &action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"}) {
 									<div class="field">
 										<label for={ "role-" + u.Id }>Role</label>
 										@roleSelect("role-"+u.Id, auth.Member, true)
 									</div>
+									<p class="text-sm text-muted-foreground">Deleting removes their nodes too. This cannot be undone.</p>
 								}
-								@dialog("Delete", "destructive", "Delete "+u.Name+"?", "delete", "/aio/pending/users/"+u.Id, "User deleted") {
-									Their nodes will be deleted too. This cannot be undone.
+							</div>
+						</td>
+					</tr>
+				}
+				for _, u := range unsupported {
+					{{ name := cmp.Or(u.Name, u.LoginName) }}
+					<tr data-type="unsupported">
+						<td class="whitespace-normal wrap-break-word font-medium" data-sort={ name }>{ name }</td>
+						<td>Unsupported</td>
+						<td class="whitespace-normal text-muted-foreground">{ unsupportedFields(u) }</td>
+						<td>
+							{{ clear := action{"Clear Profile", "", "delete", "/aio/pending/users/" + u.Id + "/profile", "Profile cleared"} }}
+							{{ del := action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"} }}
+							<div class="flex justify-end">
+								if u.Provider == api.UserProviderLocal {
+									@remediate("Clear "+name+"’s Profile?", clear, nil) {
+										Removes the email, display name and profile picture.
+									}
+								} else if u.Email != "" || u.DisplayName != "" || u.ProfilePicUrl != "" {
+									@remediate("Clear "+name+"’s Profile?", clear, &del) {
+										Clearing removes the email, display name and profile picture. Only deleting removes the OIDC link, along with their nodes. This cannot be undone.
+									}
+								} else {
+									@remediate("Delete "+name+"?", del, nil) {
+										Only deleting removes the OIDC link. Their nodes are deleted too. This cannot be undone.
+									}
 								}
 							</div>
 						</td>
 					</tr>
 				}
 				for _, a := range accounts {
-					<tr data-type="account">
-						<td class="font-medium" data-sort={ "Deleted User " + a.ID }>Deleted User { a.ID }</td>
-						<td>Account</td>
+					<tr data-type="orphaned">
+						<td class="font-medium" data-sort={ "User #" + a.ID }>User #{ a.ID }</td>
+						<td>Orphaned</td>
 						<td class="whitespace-normal text-muted-foreground">{ capitalize(string(a.Role)) } account without a headscale user.</td>
 						<td>
-							<div class="flex justify-end gap-2">
-								@dialog("Remediate", "outline", "Recreate the Headscale User?", "post", "/aio/pending/accounts/"+a.ID+"/user", "User recreated") {
-									<p class="text-sm text-muted-foreground">The account keeps its role and token. Their old nodes are gone.</p>
+							<div class="flex justify-end">
+								@remediate("Recreate User #"+a.ID+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.ID + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.ID, "Account deleted"}) {
+									<p class="text-sm text-muted-foreground">Recreating keeps the account’s role and token. Deleting makes its token stop working.</p>
 									@field("Username", "text", "name", "")
 								}
-								@dialog("Delete", "destructive", "Delete This Account?", "delete", "/aio/pending/accounts/"+a.ID, "Account deleted") {
-									Its token stops working.
+							</div>
+						</td>
+					</tr>
+				}
+				for _, k := range joinKeys {
+					{{ owner, _ := k.Owner.GetOrEmpty().User.Get() }}
+					<tr data-type="join-key">
+						<td data-sort={ k.Prefix }>
+							<span class="font-mono" data-copy>{ k.Prefix }</span>
+						</td>
+						<td>Join Key</td>
+						<td class="whitespace-normal text-muted-foreground">Owned by “{ owner.LoginName }”, who has no role. Anyone with it can join devices as them.</td>
+						<td>
+							<div class="flex justify-end">
+								@remediate("Fix "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/keys/" + k.Id, "Join key revoked"}, &action{"Assign Role", "outline", "post", "/aio/pending/users/" + owner.Id + "/account", ""}) {
+									<div class="field">
+										<label for={ "key-role-" + k.Id }>Role for { owner.LoginName }</label>
+										@roleSelect("key-role-"+k.Id, auth.Member, true)
+									</div>
+									<p class="text-sm text-muted-foreground">Revoke the key, or assign its owner a role to keep it.</p>
 								}
 							</div>
 						</td>
@@ -995,15 +1039,15 @@ templ Pending(users []api.User, accounts []auth.Account, apiKeys []api.APIKey, r
 				}
 				for _, k := range apiKeys {
 					{{ owner, _ := k.Owner.GetOrEmpty().User.Get() }}
-					<tr data-type="key">
+					<tr data-type="api-key">
 						<td data-sort={ k.Prefix }>
 							<span class="font-mono" data-copy>{ k.Prefix }</span>
 						</td>
 						<td>API Key</td>
-						<td class="whitespace-normal text-muted-foreground">Owned by { owner.Name } ({ capitalize(cmp.Or(string(roles[owner.Id]), "no role")) }). Only service accounts can have API keys.</td>
+						<td class="whitespace-normal text-muted-foreground">Owned by “{ owner.Name }” ({ capitalize(cmp.Or(string(roles[owner.Id]), "no role")) }). Only service accounts should have API keys.</td>
 						<td>
 							<div class="flex justify-end">
-								@dialog("Revoke", "destructive", "Revoke "+k.Prefix+"?", "delete", "/aio/pending/api-keys/"+k.Id, "API key revoked") {
+								@remediate("Revoke "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/api-keys/" + k.Id, "API key revoked"}, nil) {
 									Anything using it stops working.
 								}
 							</div>
