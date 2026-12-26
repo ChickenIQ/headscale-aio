@@ -96,9 +96,9 @@ func main() {
 	pages := map[string]templ.Component{
 		"/aio/nodes":  page.Nodes(nodes, map[string]apiv2.Device{"4": *device}, tags, serverURL),
 		"/aio/keys":   page.Keys(keys, nil, users, tags, true),
+		"/aio/config": page.Config(config, serverURL),
+		"/aio/policy": page.Policy(policy),
 		"/aio/users":  page.Users(users),
-		"/aio/policy": page.Policy(policy, ""),
-		"/aio/config": page.Config(config, "", serverURL),
 	}
 
 	for _, n := range nodes {

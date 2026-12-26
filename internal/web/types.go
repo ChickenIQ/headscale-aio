@@ -9,25 +9,25 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/backend"
 )
 
-const internalDescription = "__internal__"
-
 var (
-	errChanged  = errors.New("this page is out of date, reload it and try again")
-	errInvalid  = errors.New("invalid input")
-	errToken    = errors.New("invalid token")
-	errDenied   = errors.New("not allowed")
-	errNotFound = errors.New("not found")
+	errInvalid = errors.New("invalid input")
+	errToken   = errors.New("invalid token")
+	errDenied  = errors.New("not allowed")
 )
+
+var updateRefusedReasons = map[string]string{
+	"updatesNotAllowed": "The node doesn’t allow remote updates. Run tailscale set --auto-update on it.",
+	"timeout":           "The node didn’t answer in time.",
+	"clientRefused":     "The node refused the update.",
+	"notConnected":      "The node is offline.",
+}
 
 type handler func(http.ResponseWriter, *http.Request) error
 
+type ctxKey[T any] struct{}
+
 type server struct {
-	auth *auth.Store
-	hs   *backend.Backend
-
-	recovery bool
-
-	setupToken string
-	setupMu    sync.Mutex
-	apiKeyMu   sync.Mutex
+	hs       *backend.Backend
+	auth     *auth.Store
+	apiKeyMu sync.Mutex
 }

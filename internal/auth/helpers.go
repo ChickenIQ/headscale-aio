@@ -1,8 +1,6 @@
 package auth
 
 import (
-	"crypto/rand"
-
 	"github.com/chickeniq/headscale-aio/internal/common"
 	"gorm.io/gorm"
 )
@@ -36,6 +34,6 @@ func isLastAdmin(db *gorm.DB, id string) bool {
 }
 
 func newToken() (string, string) {
-	token := "hsaio_" + rand.Text() + rand.Text()
+	token := common.NewToken()
 	return token, common.Hash(token)
 }

@@ -37,7 +37,6 @@ type ctxKey struct{}
 type Role string
 
 const (
-	None    Role = "none"
 	Viewer  Role = "viewer"
 	Member  Role = "member"
 	Manager Role = "manager"

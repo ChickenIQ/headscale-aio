@@ -10,7 +10,12 @@ import (
 	"github.com/juanfont/headscale/hscontrol/types"
 )
 
-var ErrNameTaken = errors.New("a user with this username already exists")
+var (
+	ErrNameTaken = errors.New("a user with this username already exists")
+	ErrNotFound  = errors.New("not found")
+)
+
+const InternalKeyDescription = "__internal__"
 
 type Backend struct {
 	v2     *apiv2.ClientWithResponses

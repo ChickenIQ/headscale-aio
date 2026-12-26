@@ -52,14 +52,6 @@ func orNil(s string) *string {
 	return &s
 }
 
-func ifMatch(revision string) *string {
-	if revision == "" {
-		return nil
-	}
-
-	return new(`"` + revision + `"`)
-}
-
 func hasStatus(err error, code int) bool {
 	re, ok := errors.AsType[*api.ResponseError](err)
 	return ok && re.Response != nil && re.Response.StatusCode == code

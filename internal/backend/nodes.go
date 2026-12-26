@@ -3,8 +3,11 @@ package backend
 import (
 	"cmp"
 	"context"
+	"errors"
 	"time"
 
+	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/common"
 	api "github.com/juanfont/headscale/gen/client/headscale/v0"
 	apiv2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/oapi-codegen/nullable"
@@ -22,8 +25,40 @@ func (b *Backend) FetchNode(ctx context.Context, id string) (*api.Node, error) {
 	return value(b.v0.GetNodeWithResponse(ctx, id))
 }
 
+func (b *Backend) FetchNodeOwner(ctx context.Context, id string) (auth.Account, error) {
+	n, err := b.FetchNode(ctx, id)
+	if err != nil {
+		return auth.Account{}, err
+	}
+
+	a, err := b.auth.Find(common.OwnerID(n.Owner))
+	if errors.Is(err, auth.ErrNoUser) {
+		return auth.Account{}, nil
+	}
+
+	return a, err
+}
+
 func (b *Backend) FetchAuthRequest(ctx context.Context, id string) (*api.AuthRequest, error) {
 	return value(b.v0.GetAuthRequestWithResponse(ctx, id))
+}
+
+func (b *Backend) FetchSSHCheckSource(ctx context.Context, id string) (*api.Node, error) {
+	req, err := b.FetchAuthRequest(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Kind != api.AuthRequestKindSshCheck {
+		return nil, ErrNotFound
+	}
+
+	src, err := req.Source.Get()
+	if err != nil {
+		return nil, err
+	}
+
+	return b.FetchNode(ctx, src.Id)
 }
 
 func (b *Backend) RegisterNode(ctx context.Context, authID, userID string) (*api.Node, error) {
@@ -63,12 +98,12 @@ func (b *Backend) SetNodeExpiry(ctx context.Context, id string, expires bool) er
 	return b.updateNode(ctx, id, api.UpdateNodeBody{Expiry: nullable.NewNullableWithValue(expiry)})
 }
 
-func (b *Backend) SetNodeTags(ctx context.Context, id, revision string, tags []string) error {
-	return check(b.v0.SetNodeTagsWithResponse(ctx, id, &api.SetNodeTagsParams{IfMatch: ifMatch(revision)}, api.SetNodeTagsBody{Tags: append([]string{}, tags...)}))
+func (b *Backend) SetNodeTags(ctx context.Context, id string, tags []string) error {
+	return check(b.v0.SetNodeTagsWithResponse(ctx, id, nil, api.SetNodeTagsBody{Tags: append([]string{}, tags...)}))
 }
 
-func (b *Backend) SetNodeRoutes(ctx context.Context, id, revision string, routes []string) error {
-	return check(b.v0.SetNodeRoutesWithResponse(ctx, id, &api.SetNodeRoutesParams{IfMatch: ifMatch(revision)}, api.SetNodeRoutesBody{Routes: append([]string{}, routes...)}))
+func (b *Backend) SetNodeRoutes(ctx context.Context, id string, routes []string) error {
+	return check(b.v0.SetNodeRoutesWithResponse(ctx, id, nil, api.SetNodeRoutesBody{Routes: append([]string{}, routes...)}))
 }
 
 func (b *Backend) DeleteNode(ctx context.Context, id string) error {

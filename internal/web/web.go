@@ -2,110 +2,150 @@ package web
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"net/http"
 	"net/url"
-	"os"
-	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
-	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/chickeniq/headscale-aio/internal/page"
+	"github.com/go-chi/chi/v5"
 )
 
 func Run(ctx context.Context, addr string, h *backend.Backend, a *auth.Store) error {
-	return serve(ctx, addr, routes(h, a))
-}
-
-func routes(h *backend.Backend, a *auth.Store) *http.ServeMux {
 	s := &server{auth: a, hs: h}
 
-	limit := rateLimit(h.Config())
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /aio/app.css", page.ServeCSS)
+	r := newRouter(a)
+	r.Use(sessionLoader(h.FetchSessionUser))
 
-	mux.Handle("/", h.HTTPHandler())
-	mux.Handle("GET /{$}", http.RedirectHandler("/aio/nodes", http.StatusFound))
-	mux.Handle("GET /aio/", http.RedirectHandler("/aio/nodes", http.StatusFound))
-	mux.Handle("GET /admin", http.RedirectHandler("/aio/nodes", http.StatusFound))
+	r.Route("/aio", func(r chi.Router) {
+		r.Get("/*", redirectTo("/aio/nodes"))
 
-	mux.HandleFunc("GET /register/{id}", func(w http.ResponseWriter, r *http.Request) {
+		r.Group(func(r chi.Router) {
+			r.Use(rateLimiter(h.Config()))
+			r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, page.Login()) }))
+			r.Post("/login", handle(s.login))
+		})
+
+		r.Group(func(r chi.Router) {
+			r.Use(roleChecker(auth.Viewer))
+			r.Post("/logout", handle(s.logout))
+
+			r.Route("/nodes", func(r chi.Router) {
+				r.Get("/", handle(s.nodesPage))
+
+				r.Route("/{id}", func(r chi.Router) {
+					r.Use(resourceLoader(h.FetchNodeOwner))
+					r.Use(resourceLoader(h.FetchNode))
+
+					r.Get("/", handle(s.nodePage))
+					r.With(roleChecker(auth.Member)).Get("/ssh", handle(s.sshPage))
+					r.With(roleChecker(auth.Manager), accessChecker(canApproveNode)).Put("/approval", handle(s.setNodeApproval))
+
+					r.Group(func(r chi.Router) {
+						r.Use(roleChecker(auth.Member))
+						r.Use(accessChecker(canManageNode))
+						r.Put("/name", handle(s.renameNode))
+						r.Post("/expire", handle(s.expireNode))
+						r.Post("/update", handle(s.updateNodeClient))
+						r.Delete("/", handle(s.deleteNode))
+					})
+
+					r.Group(func(r chi.Router) {
+						r.Use(roleChecker(auth.Admin))
+						r.Put("/tags", handle(s.setNodeTags))
+						r.Put("/routes", handle(s.setNodeRoutes))
+						r.Put("/expiry", handle(s.setNodeExpiry))
+					})
+				})
+			})
+
+			r.Route("/register/{id}", func(r chi.Router) {
+				r.Use(roleChecker(auth.Member))
+				r.Use(resourceLoader(h.FetchAuthRequest))
+				r.Use(accessChecker(isRegistration))
+
+				r.Get("/", handle(s.registerPage))
+				r.Post("/", handle(s.registerNode))
+				r.Delete("/", handle(s.rejectRequest))
+			})
+
+			r.Route("/ssh-check/{id}", func(r chi.Router) {
+				r.Use(resourceLoader(h.FetchSSHCheckSource))
+				r.Use(resourceLoader(h.FetchAuthRequest))
+				r.Use(accessChecker(isOwnSSHCheck))
+
+				r.Get("/", handle(s.sshCheckPage))
+				r.Post("/", handle(s.approveSSHCheck))
+				r.Delete("/", handle(s.rejectRequest))
+			})
+
+			r.Route("/keys", func(r chi.Router) {
+				r.Get("/", handle(s.keysPage))
+				r.With(roleChecker(auth.Member)).Post("/", handle(s.createKey))
+
+				r.Route("/{id}", func(r chi.Router) {
+					r.Use(resourceLoader(h.FetchKey))
+					r.With(accessChecker(canViewKey)).Get("/", handle(s.keyPage))
+					r.With(roleChecker(auth.Member), accessChecker(canManageKey)).Delete("/", handle(s.revokeKey))
+				})
+			})
+
+			r.Route("/users", func(r chi.Router) {
+				r.Get("/", handle(s.usersPage))
+				r.With(roleChecker(auth.Manager)).Post("/", handle(s.createUser))
+
+				r.Route("/{id}", func(r chi.Router) {
+					r.Use(resourceLoader(h.FetchAccount))
+
+					r.Group(func(r chi.Router) {
+						r.Use(accessChecker(canViewUser))
+						r.Get("/", handle(s.userPage))
+						r.Post("/token", handle(s.resetToken))
+					})
+
+					r.Group(func(r chi.Router) {
+						r.Use(roleChecker(auth.Manager))
+						r.Use(accessChecker(canManageUser))
+						r.Put("/role", handle(s.setUserRole))
+						r.Put("/name", handle(s.renameUser))
+						r.Delete("/", handle(s.deleteUser))
+					})
+
+					r.Group(func(r chi.Router) {
+						r.Use(roleChecker(auth.Admin))
+						r.Post("/api-keys", handle(s.createAPIKey))
+						r.Delete("/api-keys/{key}", handle(s.revokeAPIKey))
+					})
+				})
+			})
+
+			r.Group(func(r chi.Router) {
+				r.Use(roleChecker(auth.Admin))
+				r.Get("/policy", handle(s.policyPage))
+				r.Put("/policy", handle(s.savePolicy))
+				r.Get("/config", handle(s.configPage))
+				r.Put("/config", handle(s.saveConfig))
+			})
+		})
+	})
+
+	m := newMux(r)
+	m.Handle("/", h.HTTPHandler())
+	m.Handle("GET /{$}", redirectTo("/aio/nodes"))
+	m.Handle("GET /admin", redirectTo("/aio/nodes"))
+
+	m.HandleFunc("GET /register/{id}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/aio/register/"+url.PathEscape(r.PathValue("id")), http.StatusFound)
 	})
 
-	mux.HandleFunc("GET /auth/{id}", func(w http.ResponseWriter, r *http.Request) {
+	m.HandleFunc("GET /auth/{id}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/aio/ssh-check/"+url.PathEscape(r.PathValue("id")), http.StatusFound)
 	})
 
-	public := func(p string, fn handler) { mux.Handle(p, limit(s.wrap(auth.None, fn))) }
-	viewer := func(p string, fn handler) { mux.Handle(p, s.wrap(auth.Viewer, fn)) }
-	member := func(p string, fn handler) { mux.Handle(p, s.wrap(auth.Member, fn)) }
-	manager := func(p string, fn handler) { mux.Handle(p, s.wrap(auth.Manager, fn)) }
-	admin := func(p string, fn handler) { mux.Handle(p, s.wrap(auth.Admin, fn)) }
-
-	public("POST /aio/login", s.login)
-	public("GET /aio/login", s.loginPage)
-
-	viewer("POST /aio/logout", s.logout)
-
-	viewer("GET /aio/nodes", s.nodesPage)
-	viewer("GET /aio/nodes/{id}", s.nodePage)
-
-	member("GET /aio/nodes/{id}/ssh", s.sshPage)
-	member("POST /aio/nodes/{id}/rename", s.requireNodeManager(s.renameNode))
-	member("POST /aio/nodes/{id}/expire", s.requireNodeManager(s.expireNode))
-	member("POST /aio/nodes/{id}/delete", s.requireNodeManager(s.deleteNode))
-	member("POST /aio/nodes/{id}/update", s.requireNodeManager(s.updateNodeClient))
-
-	manager("POST /aio/nodes/{id}/approval", s.requireNodeApprover(s.setNodeApproval))
-
-	admin("POST /aio/nodes/{id}/tags", s.setNodeTags)
-	admin("POST /aio/nodes/{id}/routes", s.setNodeRoutes)
-	admin("POST /aio/nodes/{id}/expiry", s.setNodeExpiry)
-
-	member("GET /aio/register/{id}", s.requireRegistration(s.registerPage))
-	member("POST /aio/register/{id}", s.requireRegistration(s.registerNode))
-	member("POST /aio/register/{id}/reject", s.requireRegistration(s.rejectRequest))
-
-	viewer("GET /aio/ssh-check/{id}", s.requireSSHCheckOwner(s.sshCheckPage))
-	viewer("POST /aio/ssh-check/{id}", s.requireSSHCheckOwner(s.approveCheck))
-	viewer("POST /aio/ssh-check/{id}/reject", s.requireSSHCheckOwner(s.rejectRequest))
-
-	viewer("GET /aio/keys", s.keysPage)
-	viewer("GET /aio/keys/{id}", s.requireKeyViewer(s.keyPage))
-
-	member("POST /aio/keys", s.createKey)
-	member("POST /aio/keys/{id}/revoke", s.requireKeyManager(s.revokeKey))
-
-	viewer("GET /aio/users", s.usersPage)
-	viewer("GET /aio/users/{id}", s.requireSelfOrManager(s.userPage))
-	viewer("POST /aio/users/{id}/token", s.requireSelfOrManager(s.newToken))
-
-	manager("POST /aio/users", s.createUser)
-	manager("POST /aio/users/{id}/role", s.requireUserManager(s.setUserRole))
-	manager("POST /aio/users/{id}/rename", s.requireUserManager(s.renameUser))
-	manager("POST /aio/users/{id}/delete", s.requireUserManager(s.deleteUser))
-
-	admin("POST /aio/users/{id}/api-keys", s.createAPIKey)
-	admin("POST /aio/users/{id}/api-keys/{key}/revoke", s.revokeAPIKey)
-
-	admin("GET /aio/policy", s.policyPage)
-	admin("POST /aio/policy", s.savePolicy)
-
-	admin("GET /aio/config", s.configPage)
-	admin("POST /aio/config", s.saveConfig)
-
-	return mux
-}
-
-func restart() {
-	syscall.Kill(os.Getpid(), syscall.SIGUSR1)
+	return serve(ctx, addr, m)
 }
 
 func serve(ctx context.Context, addr string, h http.Handler) error {
@@ -125,56 +165,19 @@ func serve(ctx context.Context, addr string, h http.Handler) error {
 	return nil
 }
 
-func (s *server) fetchUsers(r *http.Request) ([]auth.User, error) {
-	if !currentUser(r).IsAdmin() {
-		return nil, nil
-	}
-
-	return s.hs.FetchUsers(r.Context())
+func newMux(aio http.Handler) *http.ServeMux {
+	m := http.NewServeMux()
+	m.HandleFunc("GET /aio/app.css", page.ServeCSS)
+	m.Handle("/aio/", aio)
+	return m
 }
 
-func selectedUserID(r *http.Request) string {
-	a := currentUser(r)
-	if !a.IsAdmin() {
-		return a.ID
-	}
+func newRouter(a *auth.Store) *chi.Mux {
+	r := chi.NewRouter()
+	r.Use(http.NewCrossOriginProtection().Handler)
+	r.Use(contextDetacher)
+	r.Use(a.LoadAndSave)
+	r.Use(formParser)
 
-	return r.FormValue("user")
-}
-
-func checkVersion(r *http.Request, read func() (string, error)) error {
-	data, err := read()
-	if err != nil {
-		return err
-	}
-
-	if common.Hash(data) != r.FormValue("version") {
-		return errChanged
-	}
-
-	return nil
-}
-
-func formExpiry(r *http.Request) (*time.Time, error) {
-	days, err := strconv.Atoi(r.FormValue("days"))
-	if err != nil || days < 0 {
-		return nil, fmt.Errorf("%w: days", errInvalid)
-	}
-
-	if days == 0 {
-		days = 36500
-	}
-
-	return new(time.Now().Add(time.Duration(min(days, 36500)) * 24 * time.Hour)), nil
-}
-
-func formTags(r *http.Request) ([]string, error) {
-	var tags []string
-	if v := r.FormValue("tags"); v != "" {
-		if err := json.Unmarshal([]byte(v), &tags); err != nil {
-			return nil, fmt.Errorf("%w: tags", errInvalid)
-		}
-	}
-
-	return tags, nil
+	return r
 }

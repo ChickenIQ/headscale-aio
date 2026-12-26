@@ -12,6 +12,7 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
+	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/chickeniq/headscale-aio/internal/web"
 	"golang.org/x/sync/errgroup"
 )
@@ -44,7 +45,7 @@ func run(ctx context.Context, dataDir, addr string) error {
 		return err
 	}
 
-	runCtx, stop := signal.NotifyContext(ctx, syscall.SIGUSR1)
+	runCtx, stop := signal.NotifyContext(ctx, common.RestartSignal)
 	defer stop()
 
 	if err := serve(runCtx, addr, b, a); err != nil && runCtx.Err() == nil {
