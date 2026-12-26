@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/common"
 	"github.com/dustin/go-humanize"
@@ -137,6 +136,15 @@ type choice struct{ Value, Label string }
 
 type action struct{ label, variant, method, url, toast string }
 
+var joinFlags = []choice{
+	{"--ssh", "Tailscale SSH"},
+	{"--advertise-exit-node", "Exit Node"},
+	{"--accept-routes", "Accept Routes"},
+	{"--accept-dns", "Accept DNS"},
+	{"--force-reauth", "Force Reauth"},
+	{"--reset", "Reset"},
+}
+
 func tagChoices(tags []api.Tag, current []string) []choice {
 	var choices []choice
 	for _, t := range tags {
@@ -191,14 +199,14 @@ func ownerFilter[T any](items []T, owner func(T) api.UserOrTags) filter {
 	return filter{"owner", "Owner", append(owners, tags...), true}
 }
 
-func ownerAttrs(o api.UserOrTags) templ.Attributes {
+func ownerKey(o api.UserOrTags) string {
 	v := o.GetOrEmpty()
 	u, err := v.User.Get()
 	if err != nil {
-		return templ.Attributes{"data-owner": strings.Join(v.Tags, " ")}
+		return strings.Join(v.Tags, " ")
 	}
 
-	return templ.Attributes{"data-owner": u.Id}
+	return u.Id
 }
 
 func ownerAccount(o api.UserOrTags) auth.Account {

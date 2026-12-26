@@ -17,10 +17,7 @@ templ Login() {
 		@centered() {
 			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
 			@formCard("Log In", "Use the token you were given.", "") {
-				<div class="field">
-					<label for="token">Token</label>
-					<input id="token" class="input" type="password" name="token" autocomplete="current-password" spellcheck="false" autofocus/>
-				</div>
+				@tokenField("Token", "current-password")
 				<button class="btn">Log In</button>
 			}
 		}
@@ -32,15 +29,11 @@ templ Setup() {
 		@centered() {
 			<p class="text-center font-semibold tracking-tight">headscale-aio</p>
 			@formCard("Set Up headscale-aio", "Create the first admin.", "") {
-				<div class="field">
-					<label for="token">Setup Token</label>
-					<input id="token" class="input" type="password" name="token" autocomplete="off" spellcheck="false" autofocus/>
-				</div>
-				@field("Username", "text", "name", "admin")
-				<div class="field">
-					<label for="server_url">Server URL</label>
+				@tokenField("Setup Token", "off")
+				@textField("Username", "name", "admin")
+				@field("Server URL", "server_url") {
 					<input id="server_url" class="input" type="url" name="server_url" placeholder="https://headscale.example.com" spellcheck="false"/>
-				</div>
+				}
 				<script>document.getElementById('server_url').value = location.origin</script>
 				<button class="btn">Setup</button>
 			}
@@ -72,10 +65,7 @@ templ SSHCheck(req *api.AuthRequest) {
 	@layout("Allow SSH", "/aio/nodes") {
 		@centered() {
 			@formCard("Allow SSH? ("+src.Name+" → "+dst.Name+")", "Enter your token to confirm it's you.", "SSH allowed") {
-				<div class="field">
-					<label for="token">Token</label>
-					<input id="token" class="input" type="password" name="token" autocomplete="current-password" spellcheck="false" required autofocus/>
-				</div>
+				@tokenField("Token", "current-password")
 				<div class="grid grid-cols-2 gap-2">
 					<button class="btn" data-variant="outline" form="reject">Reject</button>
 					<button class="btn">Allow</button>
@@ -117,7 +107,7 @@ templ Nodes(nodes []api.Node, devices map[string]apiv2.Device, tags []api.Tag) {
 			@table("Name", "Addresses", "Owner", "Status") {
 				for _, n := range nodes {
 					{{ d := devices[n.Id] }}
-					<tr { ownerAttrs(n.Owner)... } data-status={ status(n) } data-route={ routeKinds(n.AdvertisedRoutes) }>
+					<tr data-owner={ ownerKey(n.Owner) } data-status={ status(n) } data-route={ routeKinds(n.AdvertisedRoutes) }>
 						<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
 							<a href={ "/aio/nodes/" + n.Id } class="sr-only">{ n.Name }</a>
 							<span class="font-medium whitespace-nowrap" data-copy>
@@ -199,10 +189,9 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 							<h2>SSH to { n.Name }</h2>
 						</header>
 						<section class="grid gap-4">
-							<div class="field">
-								<label for="ssh-user">User</label>
+							@field("User", "ssh-user") {
 								<input id="ssh-user" class="input" name="user" value="root" autocomplete="off" spellcheck="false" required/>
-							</div>
+							}
 						</section>
 						<footer>
 							<button type="button" class="btn" data-variant="outline" commandfor="ssh" command="close">Cancel</button>
@@ -225,86 +214,63 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 			}
 		}
 		<div class="grid gap-4">
-			@panel("Details", "") {
-				<dl class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm wrap-break-word max-sm:gap-x-4 lg:grid-cols-3 [&_dd]:mt-1 [&_dd]:min-w-0 [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
-					<div>
-						<dt>Status</dt>
-						<dd>
-							@statusDot(status(*n))
-						</dd>
-					</div>
-					<div>
-						<dt>Owner</dt>
-						<dd>
-							@ownerLabel(n.Owner)
-						</dd>
-					</div>
-					<div>
-						<dt>Addresses</dt>
-						<dd class="font-mono text-xs/5">{ strings.Join(n.Addresses, ", ") }</dd>
-					</div>
-					<div>
-						<dt>Hostname</dt>
-						<dd>{ n.Hostname }</dd>
-					</div>
-					<div>
-						<dt>OS</dt>
-						<dd>{ distro(n, d) }</dd>
-					</div>
-					<div>
-						<dt>Tailscale</dt>
-						<dd class="flex flex-wrap items-center gap-2 *:[text-box:trim-both_cap_alphabetic] [&_.btn]:[text-box:trim-both_cap_alphabetic]">
-							<span>{ n.ClientVersion }</span>
-							if n.UpdateAvailable {
-								<form class="-my-0.5 flex" method="post" action={ "/aio/nodes/" + n.Id + "/update" } data-toast="Update started">
-									<button class="btn" data-size="xs" data-variant="outline" disabled?={ !manage }>Update</button>
-								</form>
-							}
-						</dd>
-					</div>
-					if d.ClientConnectivity != nil {
-						<div>
-							<dt>Connectivity</dt>
-							<dd>{ connectivity(d) }</dd>
-						</div>
-						if len(d.ClientConnectivity.Endpoints) > 0 {
-							<div>
-								<dt>Endpoints</dt>
-								<dd class="font-mono text-xs/5">{ strings.Join(d.ClientConnectivity.Endpoints, ", ") }</dd>
-							</div>
+			@details() {
+				@detail("Status") {
+					@statusDot(status(*n))
+				}
+				@detail("Owner") {
+					@ownerLabel(n.Owner)
+				}
+				@detail("Addresses", "font-mono text-xs/5") {
+					{ strings.Join(n.Addresses, ", ") }
+				}
+				@detail("Hostname") {
+					{ n.Hostname }
+				}
+				@detail("OS") {
+					{ distro(n, d) }
+				}
+				@detail("Tailscale", "flex flex-wrap items-center gap-2 *:[text-box:trim-both_cap_alphabetic] [&_.btn]:[text-box:trim-both_cap_alphabetic]") {
+					<span>{ n.ClientVersion }</span>
+					if n.UpdateAvailable {
+						<form class="-my-0.5 flex" method="post" action={ "/aio/nodes/" + n.Id + "/update" } data-toast="Update started">
+							<button class="btn" data-size="xs" data-variant="outline" disabled?={ !manage }>Update</button>
+						</form>
+					}
+				}
+				if d.ClientConnectivity != nil {
+					@detail("Connectivity") {
+						{ connectivity(d) }
+					}
+					if len(d.ClientConnectivity.Endpoints) > 0 {
+						@detail("Endpoints", "font-mono text-xs/5") {
+							{ strings.Join(d.ClientConnectivity.Endpoints, ", ") }
 						}
 					}
-					if j := joined(n); j != "" {
-						<div>
-							<dt>Joined With</dt>
-							<dd>{ j }</dd>
-						</div>
+				}
+				if j := joined(n); j != "" {
+					@detail("Joined With") {
+						{ j }
 					}
-					if exit || hasExit(n.AdvertisedRoutes) {
-						<div>
-							<dt>Exit Node</dt>
-							<dd>
-								if exit {
-									Approved
-								} else {
-									Not Approved
-								}
-							</dd>
-						</div>
+				}
+				if exit || hasExit(n.AdvertisedRoutes) {
+					@detail("Exit Node") {
+						if exit {
+							Approved
+						} else {
+							Not Approved
+						}
 					}
-					<div>
-						<dt>Last Seen</dt>
-						<dd>{ since(get(n.LastSeen)) }</dd>
-					</div>
-					<div>
-						<dt>Key Expires</dt>
-						<dd>{ since(get(n.Expiry)) }</dd>
-					</div>
-					<div>
-						<dt>Created</dt>
-						<dd>{ humanize.Time(n.Created) }</dd>
-					</div>
-				</dl>
+				}
+				@detail("Last Seen") {
+					{ since(get(n.LastSeen)) }
+				}
+				@detail("Key Expires") {
+					{ since(get(n.Expiry)) }
+				}
+				@detail("Created") {
+					{ humanize.Time(n.Created) }
+				}
 			}
 			if len(n.Problems) > 0 {
 				@rows("") {
@@ -317,7 +283,7 @@ templ Node(n *api.Node, d *apiv2.Device, tags []api.Tag, approve bool) {
 			if manage {
 				@rows("") {
 					@settingForm("Name", "Used for MagicDNS.", "/aio/nodes/"+n.Id+"/name", "Save", "Node renamed", "") {
-						@settingInput("Name", "text", "name", n.Name, "")
+						@nameInput("Name", n.Name)
 					}
 					if a.Can(auth.ManageTags) {
 						{{ current := n.Owner.GetOrEmpty().Tags }}
@@ -445,20 +411,16 @@ templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag) {
 		@heading("Keys", "") {
 			if a.Can(auth.CreateKeys) {
 				@dialog("Create Key", "primary", "Create a Key", action{"Create Key", "", "post", "/aio/keys", ""}, nil) {
-					@field("Description", "text", "description", "")
+					@textField("Description", "description", "")
 					if len(users) > 1 {
 						@userSelect(users, a.ID)
 					}
 					if choices := tagChoices(tags, nil); a.Can(auth.ManageTags) && len(choices) > 0 {
-						<div class="field">
-							<label for="tags">Tags (overrides user)</label>
+						@field("Tags (overrides user)", "tags") {
 							@combobox("tags", "tags", "none", true, choices, nil)
-						</div>
+						}
 					}
-					<div class="field">
-						<label for="days">Expires in days (0 = never)</label>
-						<input id="days" class="input" type="number" name="days" value="1" min="0" required/>
-					</div>
+					@daysField("1")
 					<div class="grid gap-2">
 						@toggle("reusable", "Reusable", "Can be used more than once.")
 						@toggle("ephemeral", "Ephemeral", "Devices are removed when they go offline.")
@@ -478,7 +440,7 @@ templ Keys(keys []api.AuthKey, users []auth.User, tags []api.Tag) {
 				filter{"status", "Status", choices("valid", "used", "expired", "revoked"), false})
 			@table("Key", "Description", "Owner", "Expires") {
 				for _, k := range keys {
-					<tr { ownerAttrs(k.Owner)... } data-status={ string(k.State) }>
+					<tr data-owner={ ownerKey(k.Owner) } data-status={ string(k.State) }>
 						<td class="whitespace-normal wrap-anywhere" data-sort={ k.Prefix }>
 							<a href={ "/aio/keys/" + k.Id } class="sr-only">{ cmp.Or(k.Description, k.Prefix) }</a>
 							<span class="font-mono" data-copy>{ k.Prefix }</span>
@@ -507,46 +469,31 @@ templ Key(k *api.AuthKey, nodes []api.Node) {
 		@back("/aio/keys", "Keys")
 		@heading(title, "")
 		<div class="grid gap-4">
-			@panel("Details", "") {
-				<dl class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm wrap-break-word max-sm:gap-x-4 lg:grid-cols-3 [&_dd]:mt-1 [&_dd]:min-w-0 [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
-					<div>
-						<dt>Status</dt>
-						<dd>
-							@keyStatus(string(k.State), get(k.Expiry))
-						</dd>
-					</div>
-					<div>
-						<dt>Owner</dt>
-						<dd>
-							@ownerLabel(k.Owner)
-						</dd>
-					</div>
-					<div>
-						<dt>Prefix</dt>
-						<dd class="font-mono text-xs/5"><span data-copy>{ k.Prefix }</span></dd>
-					</div>
-					<div>
-						<dt>Options</dt>
-						<dd class="flex flex-wrap items-center gap-1">
-							<span class="me-1">{ usage(*k) }</span>
-							@keyBadges(*k)
-						</dd>
-					</div>
-					<div>
-						<dt>Created</dt>
-						<dd>{ since(get(k.Created)) }</dd>
-					</div>
-					<div>
-						<dt>First Used</dt>
-						<dd>{ since(get(k.FirstUsed)) }</dd>
-					</div>
-					if !get(k.Revoked).IsZero() {
-						<div>
-							<dt>Revoked</dt>
-							<dd>{ since(get(k.Revoked)) }</dd>
-						</div>
+			@details() {
+				@detail("Status") {
+					@keyStatus(string(k.State), get(k.Expiry))
+				}
+				@detail("Owner") {
+					@ownerLabel(k.Owner)
+				}
+				@detail("Prefix", "font-mono text-xs/5") {
+					<span data-copy>{ k.Prefix }</span>
+				}
+				@detail("Options", "flex flex-wrap items-center gap-1") {
+					<span class="me-1">{ usage(*k) }</span>
+					@keyBadges(*k)
+				}
+				@detail("Created") {
+					{ since(get(k.Created)) }
+				}
+				@detail("First Used") {
+					{ since(get(k.FirstUsed)) }
+				}
+				if !get(k.Revoked).IsZero() {
+					@detail("Revoked") {
+						{ since(get(k.Revoked)) }
 					}
-				</dl>
+				}
 			}
 			if len(nodes) == 0 {
 				@empty("No Nodes", "Nodes that join with this key show up here.")
@@ -590,11 +537,10 @@ templ Users(users []auth.User) {
 		@heading("Users", "") {
 			if a.Can(auth.ManageUsers) {
 				@dialog("Add User", "primary", "Add a User", action{"Add User", "", "post", "/aio/users", ""}, nil) {
-					@field("Username", "text", "name", "")
-					<div class="field">
-						<label for="role">Role</label>
+					@textField("Username", "name", "")
+					@field("Role", "role") {
 						@roleSelect("role", auth.Member, true)
-					</div>
+					}
 				}
 			}
 		}
@@ -628,7 +574,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 			if manage {
 				@rows("") {
 					@settingForm("Username", "Used in the policy as <username>@.", "/aio/users/"+u.ID+"/name", "Save", "User renamed", "") {
-						@settingInput("Username", "text", "name", u.Name, "")
+						@nameInput("Username", u.Name)
 					}
 					if u.Role != auth.Service {
 						@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/aio/users/"+u.ID+"/role", "Save", "Role updated", "") {
@@ -650,10 +596,7 @@ templ User(u auth.User, apiKeys []api.APIKey) {
 				@rows("") {
 					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
 						@dialog("Create API Key", "outline", "Create an API Key", action{"Create API Key", "", "post", "/aio/users/" + u.ID + "/api-keys", ""}, nil) {
-							<div class="field">
-								<label for="api-days">Expires in days (0 = never)</label>
-								<input id="api-days" class="input" type="number" name="days" value="90" min="0" required/>
-							</div>
+							@daysField("90")
 						}
 					}
 					for _, k := range apiKeys {
@@ -709,11 +652,14 @@ templ Recovery(title, data, failure string) {
 }
 
 templ recoveryTab(name, href, current string) {
-	if name == current {
-		<a href={ templ.SafeURL(href) } class="btn" data-size="sm">{ name }</a>
-	} else {
-		<a href={ templ.SafeURL(href) } class="btn" data-size="sm" data-variant="outline">{ name }</a>
-	}
+	<a
+		href={ templ.SafeURL(href) }
+		class="btn"
+		data-size="sm"
+		if name != current {
+			data-variant="outline"
+		}
+	>{ name }</a>
 }
 
 templ recoveryHeader(badge bool) {
@@ -745,7 +691,6 @@ templ editor(title, submit, data, msg string) {
 		@heading(title, "") {
 			<button class="btn">{ submit }</button>
 		}
-		{ children... }
 		<div class="flex flex-1 flex-col overflow-hidden rounded-xl border bg-card">
 			<div class="flex items-center justify-between border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
 				<span class="font-mono">HuJSON</span>
@@ -904,15 +849,13 @@ templ Restarting() {
 	</turbo-stream>
 }
 
-templ Secret(secret string) {
-	@secretDialog(secret, false)
-}
-
 templ KeySecret(key string) {
-	@secretDialog(key, true)
+	@Secret(key) {
+		@joinCommand(key, nil)
+	}
 }
 
-templ secretDialog(secret string, join bool) {
+templ Secret(secret string) {
 	<turbo-stream action="append" targets="body">
 		<template>
 			<dialog id="secret" class="dialog overscroll-contain" closedby="none">
@@ -923,9 +866,7 @@ templ secretDialog(secret string, join bool) {
 					</header>
 					<section class="grid gap-4">
 						@copyField(secret)
-						if join {
-							@joinCommand(secret, nil)
-						}
+						{ children... }
 					</section>
 					<footer>
 						<a href="" class="btn" data-turbo-action="replace">Done</a>
@@ -958,104 +899,82 @@ templ Pending(users, unsupported []api.User, accounts []auth.Account, joinKeys [
 			@table("Name", "Type", "Problem", "") {
 				for _, u := range users {
 					{{ name := cmp.Or(u.Name, u.LoginName) }}
-					<tr data-type="unassigned">
-						<td class="whitespace-normal wrap-break-word font-medium" data-sort={ name }>{ name }</td>
-						<td>Unassigned</td>
-						<td class="whitespace-normal text-muted-foreground">Headscale user without a role. { count(int(u.NodeCount), "node") }.</td>
-						<td>
-							<div class="flex justify-end">
-								@dialog("Remediate", "outline", "Assign a Role to "+name, action{"Assign Role", "", "post", "/aio/pending/users/" + u.Id + "/account", ""}, &action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"}) {
-									<div class="field">
-										<label for={ "role-" + u.Id }>Role</label>
-										@roleSelect("role-"+u.Id, auth.Member, true)
-									</div>
-									<p class="text-sm text-muted-foreground">Deleting removes their nodes too. This cannot be undone.</p>
-								}
-							</div>
-						</td>
-					</tr>
+					@pendingRow(name, "unassigned", "Unassigned", "Headscale user without a role. "+count(int(u.NodeCount), "node")+".") {
+						@dialog("Remediate", "outline", "Assign a Role to "+name, action{"Assign Role", "", "post", "/aio/pending/users/" + u.Id + "/account", ""}, &action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"}) {
+							@field("Role", "role-"+u.Id) {
+								@roleSelect("role-"+u.Id, auth.Member, true)
+							}
+							<p class="text-sm text-muted-foreground">Deleting removes their nodes too. This cannot be undone.</p>
+						}
+					}
 				}
 				for _, u := range unsupported {
 					{{ name := cmp.Or(u.Name, u.LoginName) }}
-					<tr data-type="unsupported">
-						<td class="whitespace-normal wrap-break-word font-medium" data-sort={ name }>{ name }</td>
-						<td>Unsupported</td>
-						<td class="whitespace-normal text-muted-foreground">{ unsupportedFields(u) }</td>
-						<td>
-							{{ clear := action{"Clear Profile", "", "delete", "/aio/pending/users/" + u.Id + "/profile", "Profile cleared"} }}
-							{{ del := action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"} }}
-							<div class="flex justify-end">
-								if u.Provider == api.UserProviderLocal {
-									@dialog("Remediate", "outline", "Clear "+name+"’s Profile?", clear, nil) {
-										Removes the email, display name and profile picture.
-									}
-								} else if u.Email != "" || u.DisplayName != "" || u.ProfilePicUrl != "" {
-									@dialog("Remediate", "outline", "Clear "+name+"’s Profile?", clear, &del) {
-										Clearing removes the email, display name and profile picture. Only deleting removes the OIDC link, along with their nodes. This cannot be undone.
-									}
-								} else {
-									@dialog("Remediate", "outline", "Delete "+name+"?", del, nil) {
-										Only deleting removes the OIDC link. Their nodes are deleted too. This cannot be undone.
-									}
-								}
-							</div>
-						</td>
-					</tr>
+					@pendingRow(name, "unsupported", "Unsupported", unsupportedFields(u)) {
+						{{ clear := action{"Clear Profile", "", "delete", "/aio/pending/users/" + u.Id + "/profile", "Profile cleared"} }}
+						{{ del := action{"Delete User", "destructive", "delete", "/aio/pending/users/" + u.Id, "User deleted"} }}
+						if u.Provider == api.UserProviderLocal {
+							@dialog("Remediate", "outline", "Clear "+name+"’s Profile?", clear, nil) {
+								Removes the email, display name and profile picture.
+							}
+						} else if u.Email != "" || u.DisplayName != "" || u.ProfilePicUrl != "" {
+							@dialog("Remediate", "outline", "Clear "+name+"’s Profile?", clear, &del) {
+								Clearing removes the email, display name and profile picture. Only deleting removes the OIDC link, along with their nodes. This cannot be undone.
+							}
+						} else {
+							@dialog("Remediate", "outline", "Delete "+name+"?", del, nil) {
+								Only deleting removes the OIDC link. Their nodes are deleted too. This cannot be undone.
+							}
+						}
+					}
 				}
 				for _, a := range accounts {
-					<tr data-type="orphaned">
-						<td class="font-medium" data-sort={ "User #" + a.ID }>User #{ a.ID }</td>
-						<td>Orphaned</td>
-						<td class="whitespace-normal text-muted-foreground">{ capitalize(string(a.Role)) } account without a headscale user.</td>
-						<td>
-							<div class="flex justify-end">
-								@dialog("Remediate", "outline", "Recreate User #"+a.ID+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.ID + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.ID, "Account deleted"}) {
-									<p class="text-sm text-muted-foreground">Recreating keeps the account’s role and token. Deleting makes its token stop working.</p>
-									@field("Username", "text", "name", "")
-								}
-							</div>
-						</td>
-					</tr>
+					@pendingRow("User #"+a.ID, "orphaned", "Orphaned", capitalize(string(a.Role))+" account without a headscale user.") {
+						@dialog("Remediate", "outline", "Recreate User #"+a.ID+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.ID + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.ID, "Account deleted"}) {
+							<p class="text-sm text-muted-foreground">Recreating keeps the account’s role and token. Deleting makes its token stop working.</p>
+							@textField("Username", "name", "")
+						}
+					}
 				}
 				for _, k := range joinKeys {
 					{{ owner, _ := k.Owner.GetOrEmpty().User.Get() }}
-					<tr data-type="join-key">
-						<td data-sort={ k.Prefix }>
-							<span class="font-mono" data-copy>{ k.Prefix }</span>
-						</td>
-						<td>Join Key</td>
-						<td class="whitespace-normal text-muted-foreground">Owned by “{ owner.LoginName }”, who has no role. Anyone with it can join devices as them.</td>
-						<td>
-							<div class="flex justify-end">
-								@dialog("Remediate", "outline", "Fix "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/keys/" + k.Id, "Join key revoked"}, &action{"Assign Role", "outline", "post", "/aio/pending/users/" + owner.Id + "/account", ""}) {
-									<div class="field">
-										<label for={ "key-role-" + k.Id }>Role for { owner.LoginName }</label>
-										@roleSelect("key-role-"+k.Id, auth.Member, true)
-									</div>
-									<p class="text-sm text-muted-foreground">Revoke the key, or assign its owner a role to keep it.</p>
-								}
-							</div>
-						</td>
-					</tr>
+					@pendingRow(k.Prefix, "join-key", "Join Key", "Owned by “"+owner.LoginName+"”, who has no role. Anyone with it can join devices as them.") {
+						@dialog("Remediate", "outline", "Fix "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/keys/" + k.Id, "Join key revoked"}, &action{"Assign Role", "outline", "post", "/aio/pending/users/" + owner.Id + "/account", ""}) {
+							@field("Role for "+owner.LoginName, "key-role-"+k.Id) {
+								@roleSelect("key-role-"+k.Id, auth.Member, true)
+							}
+							<p class="text-sm text-muted-foreground">Revoke the key, or assign its owner a role to keep it.</p>
+						}
+					}
 				}
 				for _, k := range apiKeys {
 					{{ owner, _ := k.Owner.GetOrEmpty().User.Get() }}
-					<tr data-type="api-key">
-						<td data-sort={ k.Prefix }>
-							<span class="font-mono" data-copy>{ k.Prefix }</span>
-						</td>
-						<td>API Key</td>
-						<td class="whitespace-normal text-muted-foreground">Owned by “{ owner.Name }” ({ capitalize(cmp.Or(string(roles[owner.Id]), "no role")) }). Only service accounts should have API keys.</td>
-						<td>
-							<div class="flex justify-end">
-								@dialog("Remediate", "outline", "Revoke "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/api-keys/" + k.Id, "API key revoked"}, nil) {
-									Anything using it stops working.
-								}
-							</div>
-						</td>
-					</tr>
+					@pendingRow(k.Prefix, "api-key", "API Key", "Owned by “"+owner.Name+"” ("+capitalize(cmp.Or(string(roles[owner.Id]), "no role"))+"). Only service accounts should have API keys.") {
+						@dialog("Remediate", "outline", "Revoke "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/api-keys/" + k.Id, "API key revoked"}, nil) {
+							Anything using it stops working.
+						}
+					}
 				}
 			}
 		}
 	}
+}
+
+templ pendingRow(name, typ, label, problem string) {
+	<tr data-type={ typ }>
+		<td class="whitespace-normal wrap-break-word" data-sort={ name }>
+			if strings.HasSuffix(typ, "key") {
+				<span class="font-mono whitespace-nowrap" data-copy>{ name }</span>
+			} else {
+				<span class="font-medium">{ name }</span>
+			}
+		</td>
+		<td>{ label }</td>
+		<td class="whitespace-normal text-muted-foreground">{ problem }</td>
+		<td>
+			<div class="flex justify-end">
+				{ children... }
+			</div>
+		</td>
+	</tr>
 }

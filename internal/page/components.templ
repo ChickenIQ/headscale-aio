@@ -28,9 +28,17 @@ templ heading(title, desc string) {
 
 templ back(href, label string) {
 	<a href={ href } class="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
-		<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+		@icon("") {
+			<path d="m15 18-6-6 6-6"></path>
+		}
 		{ label }
 	</a>
+}
+
+templ icon(class string) {
+	<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class={ class } aria-hidden="true">
+		{ children... }
+	</svg>
 }
 
 templ email(s string) {
@@ -84,13 +92,22 @@ templ formCard(title, desc, toast string) {
 	</form>
 }
 
-templ panel(title, desc string) {
-	<section class="rounded-xl border bg-card">
-		<div class="grid gap-4 p-5 max-sm:p-4">
-			@panelHeader(title, desc)
+templ details() {
+	<section class="grid gap-4 rounded-xl border bg-card p-5 max-sm:p-4">
+		@panelHeader("Details", "")
+		<dl class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm wrap-break-word max-sm:gap-x-4 lg:grid-cols-3 [&_dd]:mt-1 [&_dd]:min-w-0 [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
 			{ children... }
-		</div>
+		</dl>
 	</section>
+}
+
+templ detail(label string, class ...string) {
+	<div>
+		<dt>{ label }</dt>
+		<dd class={ class }>
+			{ children... }
+		</dd>
+	</div>
 }
 
 templ panelHeader(title, desc string, badges ...templ.Component) {
@@ -135,8 +152,8 @@ templ settingForm(title, desc, action, submit, msg, confirm string) {
 	</form>
 }
 
-templ settingInput(label, typ, name, value, placeholder string) {
-	<input class="input min-w-0 flex-1" type={ typ } name={ name } value={ value } placeholder={ placeholder } aria-label={ label } autocomplete="off" spellcheck="false"/>
+templ nameInput(label, value string) {
+	<input class="input min-w-0 flex-1" type="text" name="name" value={ value } aria-label={ label } autocomplete="off" spellcheck="false"/>
 }
 
 templ combobox(id, name, placeholder string, multiple bool, choices []choice, selected []string) {
@@ -156,7 +173,9 @@ templ combobox(id, name, placeholder string, multiple bool, choices []choice, se
 			aria-controls={ id + "-listbox" }
 		/>
 		if !multiple {
-			<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="combobox-trigger-icon" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+			@icon("combobox-trigger-icon") {
+				<path d="m6 9 6 6 6-6"></path>
+			}
 		}
 		<div data-popover aria-hidden="true">
 			<div
@@ -226,7 +245,9 @@ templ empty(title, desc string) {
 templ filters(noun string, total int, fs ...filter) {
 	<div id={ "filters-" + noun } class="mb-4 flex flex-wrap items-center gap-2" data-filters data-noun={ noun } data-turbo-permanent>
 		<div class="relative max-sm:basis-full">
-			<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+			@icon("pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground") {
+				<circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+			}
 			<input type="search" class="input w-64 pl-9 max-sm:w-full" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"/>
 		</div>
 		for _, f := range fs {
@@ -235,7 +256,9 @@ templ filters(noun string, total int, fs ...filter) {
 					<summary class="btn list-none border-dashed" data-variant="outline">
 						{ f.Label }
 						<span data-n class="tabular-nums"></span>
-						<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+						@icon("text-muted-foreground") {
+							<path d="m6 9 6 6 6-6"></path>
+						}
 					</summary>
 					<div class="absolute top-full left-0 z-10 mt-1 grid max-h-80 min-w-44 gap-0.5 overflow-y-auto rounded-md border bg-popover p-1 shadow-lg">
 						if f.Search {
@@ -290,25 +313,43 @@ templ dialog(trigger, variant, title string, submit action, alt *action) {
 			</section>
 			<footer>
 				<button type="button" class="btn" data-variant="outline" commandfor={ submit.url } command="close">Cancel</button>
-				if alt != nil {
-					<button class="btn" data-variant={ alt.variant } formmethod={ alt.method } formaction={ alt.url } data-toast={ alt.toast } formnovalidate>{ alt.label }</button>
-				}
 				<button
-					class="btn"
+					class="btn order-1"
 					if submit.variant != "" {
 						data-variant={ submit.variant }
 					}
 				>{ submit.label }</button>
+				if alt != nil {
+					<button class="btn" data-variant={ alt.variant } formmethod={ alt.method } formaction={ alt.url } data-toast={ alt.toast } formnovalidate>{ alt.label }</button>
+				}
 			</footer>
 		</form>
 	</dialog>
 }
 
-templ field(label, typ, name, placeholder string) {
+templ field(label, id string) {
 	<div class="field">
-		<label for={ name }>{ label }</label>
-		<input id={ name } class="input" type={ typ } name={ name } placeholder={ placeholder } autocomplete="off" spellcheck="false"/>
+		<label for={ id }>{ label }</label>
+		{ children... }
 	</div>
+}
+
+templ textField(label, name, placeholder string) {
+	@field(label, name) {
+		<input id={ name } class="input" type="text" name={ name } placeholder={ placeholder } autocomplete="off" spellcheck="false"/>
+	}
+}
+
+templ tokenField(label, autocomplete string) {
+	@field(label, "token") {
+		<input id="token" class="input" type="password" name="token" autocomplete={ autocomplete } spellcheck="false" required autofocus/>
+	}
+}
+
+templ daysField(value string) {
+	@field("Expires in days (0 = never)", "days") {
+		<input id="days" class="input" type="number" name="days" value={ value } min="0" required/>
+	}
 }
 
 templ toggle(name, title, desc string) {
@@ -329,28 +370,22 @@ templ joinCommand(key string, tags []api.Tag) {
 		</div>
 		@copyField("")
 		<div class="grid grid-cols-2 gap-2 text-sm">
-			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--ssh"/> Tailscale SSH</label>
-			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--advertise-exit-node"/> Exit Node</label>
-			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--accept-routes"/> Accept Routes</label>
-			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--accept-dns" checked/> Accept DNS</label>
-			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--force-reauth"/> Force Reauth</label>
-			<label class="flex items-center gap-2"><input type="checkbox" class="input" name="--reset"/> Reset</label>
+			for _, f := range joinFlags {
+				<label class="flex items-center gap-2"><input type="checkbox" class="input" name={ f.Value } checked?={ f.Value == "--accept-dns" }/> { f.Label }</label>
+			}
 		</div>
 		{{ choices := tagChoices(tags, nil) }}
 		<div class="grid grid-cols-2 gap-x-2 gap-y-4">
-			<div class={ "field", templ.KV("col-span-2", len(choices) == 0) }>
-				<label>Hostname</label>
-				<input class="input" type="text" name="--hostname" placeholder="my-server" autocomplete="off" spellcheck="false"/>
+			<div class={ templ.KV("col-span-2", len(choices) == 0) }>
+				@textField("Hostname", "--hostname", "my-server")
 			</div>
 			if len(choices) > 0 {
-				<div class="field">
-					<label for="join-tags">Tags</label>
+				@field("Tags", "join-tags") {
 					@combobox("join-tags", "--advertise-tags", "none", true, choices, nil)
-				</div>
+				}
 			}
-			<div class="field col-span-2">
-				<label>Subnet Routes</label>
-				<input class="input" type="text" name="--advertise-routes" placeholder="192.168.1.0/24,10.0.0.0/8" autocomplete="off" spellcheck="false"/>
+			<div class="col-span-2">
+				@textField("Subnet Routes", "--advertise-routes", "192.168.1.0/24,10.0.0.0/8")
 			</div>
 		</div>
 		<script>
@@ -412,10 +447,9 @@ templ statusDot(s string) {
 }
 
 templ userSelect(users []auth.User, selected string) {
-	<div class="field">
-		<label for="user">User</label>
+	@field("User", "user") {
 		@combobox("user", "user", "Search users", false, userChoices(users), []string{selected})
-	</div>
+	}
 }
 
 templ roleSelect(id string, selected auth.Role, withService bool) {
