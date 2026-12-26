@@ -176,7 +176,7 @@ templ page(title string, header templ.Component) {
 				})
 				let notice
 				document.addEventListener('turbo:submit-end', e => {
-					if (!e.detail.success) return
+					if (!e.detail.success || e.detail.fetchResponse.location.pathname === '/aio/login') return
 					e.target.closest('dialog')?.close()
 					notice = e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast
 				})

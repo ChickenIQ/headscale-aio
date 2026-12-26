@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/hs"
@@ -134,6 +135,11 @@ func RunRecovery(ctx context.Context, addr string, h *hs.Headscale, a *auth.Stor
 	m := newMux(r)
 	m.Handle("/", redirectTo("/aio/recovery"))
 	log.Printf("recovery mode: %v", failure)
+
+	if data, err := h.ReadConfig(); err == nil && h.CheckConfig(data) == nil {
+		log.Print("restarting in 30 seconds to try again")
+		time.AfterFunc(30*time.Second, sendRestart)
+	}
 
 	return serve(ctx, addr, m)
 }

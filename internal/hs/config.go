@@ -20,7 +20,7 @@ func (h *Headscale) ReadConfig() (string, error) {
 	return string(data), err
 }
 
-func (h *Headscale) WriteConfig(data string) error {
+func (h *Headscale) CheckConfig(data string) error {
 	cfg, err := h.loadConfig(data)
 	if err != nil {
 		return err
@@ -29,6 +29,14 @@ func (h *Headscale) WriteConfig(data string) error {
 	var report strings.Builder
 	if err := config.CheckAll(&report, cfg, "config.hujson", nil); err != nil {
 		return fmt.Errorf("%w\n%s", err, report.String())
+	}
+
+	return nil
+}
+
+func (h *Headscale) WriteConfig(data string) error {
+	if err := h.CheckConfig(data); err != nil {
+		return err
 	}
 
 	return atomicfile.WriteFile(filepath.Join(h.dir, "config.hujson"), []byte(formatHuJson(data)), 0o600)
