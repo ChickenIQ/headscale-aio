@@ -15,6 +15,20 @@ import (
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
+var (
+	errLimited = errors.New("too many requests, try again later")
+	errInvalid = errors.New("invalid input")
+	errToken   = errors.New("invalid token")
+	errDenied  = errors.New("not allowed")
+)
+
+var updateRefusedReasons = map[string]string{
+	"updatesNotAllowed": "The node doesn’t allow remote updates. Run tailscale set --auto-update on it.",
+	"timeout":           "The node didn’t answer in time.",
+	"clientRefused":     "The node refused the update.",
+	"notConnected":      "The node is offline.",
+}
+
 func renderError(w http.ResponseWriter, r *http.Request, err error) {
 	msg, status := errorMessage(err), templ.WithStatus(errorStatus(err))
 	if wantsStream(r) {

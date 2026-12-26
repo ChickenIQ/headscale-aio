@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"syscall"
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
@@ -14,19 +15,24 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+const (
+	RestartSignal = syscall.SIGUSR1
+	streamType    = "text/vnd.turbo-stream.html"
+)
+
+type handler func(http.ResponseWriter, *http.Request) error
+
+type server struct {
+	hs   *hs.Headscale
+	auth *auth.Store
+}
+
 func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error {
 	s := &server{auth: a, hs: h}
 
 	r := newRouter(a)
-	r.Use(configLoader(h.Config))
-	r.Use(sessionLoader(func(ctx context.Context) (auth.User, error) {
-		acc, err := a.FromSession(ctx)
-		if err != nil {
-			return auth.User{}, err
-		}
-
-		return s.fetchUser(ctx, acc.ID)
-	}))
+	r.Use(s.configLoader)
+	r.Use(sessionLoader(s.sessionUser))
 
 	r.Route("/aio", func(r chi.Router) {
 		r.Get("/*", redirectTo("/aio/nodes"))

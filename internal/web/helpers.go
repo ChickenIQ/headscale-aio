@@ -14,8 +14,15 @@ import (
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/ui"
-	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
+
+func handle(fn handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := fn(w, r); err != nil {
+			renderError(w, r, err)
+		}
+	}
+}
 
 func render(w http.ResponseWriter, r *http.Request, component templ.Component, opts ...func(*templ.ComponentHandler)) error {
 	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
@@ -41,13 +48,8 @@ func redirect(w http.ResponseWriter, r *http.Request, url string) error {
 	return nil
 }
 
-func sendRestart() {
-	syscall.Kill(os.Getpid(), RestartSignal)
-}
-
-func restart(w http.ResponseWriter, r *http.Request) error {
-	defer sendRestart()
-	return render(w, r, ui.Restarting())
+func redirectTo(url string) http.HandlerFunc {
+	return http.RedirectHandler(url, http.StatusFound).ServeHTTP
 }
 
 func back(w http.ResponseWriter, r *http.Request) error {
@@ -56,6 +58,15 @@ func back(w http.ResponseWriter, r *http.Request) error {
 
 func stay(w http.ResponseWriter, r *http.Request) error {
 	return redirect(w, r, r.URL.Path)
+}
+
+func restart(w http.ResponseWriter, r *http.Request) error {
+	defer sendRestart()
+	return render(w, r, ui.Restarting())
+}
+
+func sendRestart() {
+	syscall.Kill(os.Getpid(), RestartSignal)
 }
 
 func caller(r *http.Request) auth.User {
@@ -96,21 +107,4 @@ func formTags(r *http.Request) ([]string, error) {
 	}
 
 	return tags, nil
-}
-
-func byStatus(a, b v0.Node) int {
-	rank := func(n v0.Node) int {
-		switch {
-		case n.Expired:
-			return 3
-		case !n.Approved:
-			return 0
-		case n.ConnectedToControl:
-			return 1
-		}
-
-		return 2
-	}
-
-	return rank(a) - rank(b)
 }
