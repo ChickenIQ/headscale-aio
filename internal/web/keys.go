@@ -29,7 +29,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	keys = slices.DeleteFunc(keys, func(k v0.AuthKey) bool {
-		return !a.CanFor(auth.ViewKeys, owners[auth.OwnerID(k.Owner)])
+		return !a.CanFor(auth.ViewKeys, owners[auth.OwnerID(k.Owner)]) && !s.hs.OwnsTags(a.ID, k.Owner.GetOrEmpty().Tags)
 	})
 
 	rank := func(k v0.AuthKey) int {
@@ -44,12 +44,9 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 
 	users := slices.DeleteFunc(all, func(u auth.User) bool { return !a.CanFor(auth.CreateKeys, u.Account) })
 
-	var tags []v0.Tag
-	if a.Can(auth.ManageTags) {
-		tags, err = s.hs.FetchTags(r.Context())
-		if err != nil {
-			return err
-		}
+	tags, err := s.fetchTags(r)
+	if err != nil {
+		return err
 	}
 
 	return render(w, r, ui.Keys(keys, users, tags))
@@ -77,14 +74,9 @@ func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
 
 func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 	a := caller(r)
-	tags, err := formTags(r)
+	tags, err := s.formTags(r)
 	if err != nil {
 		return err
-	}
-
-	// Admin only until hs exposes tag owners
-	if len(tags) > 0 && !a.Can(auth.ManageTags) {
-		return errDenied
 	}
 
 	description := strings.TrimSpace(r.FormValue("description"))
@@ -102,17 +94,20 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	userID := new(owner.ID)
+	var keyTags *[]string
+	if len(tags) > 0 {
+		userID, keyTags, owner = nil, &tags, a.Account
+	}
+
 	body := v0.CreateAuthKeyBody{
 		Preapproved: new(r.FormValue("preapproved") != "" && a.CanFor(auth.ApproveDevices, owner)),
 		Ephemeral:   new(r.FormValue("ephemeral") != ""),
 		Reusable:    new(r.FormValue("reusable") != ""),
-		UserId:      new(owner.ID),
 		Description: new(description),
+		Tags:        keyTags,
+		UserId:      userID,
 		Expiry:      expiry,
-	}
-
-	if len(tags) > 0 {
-		body.Tags, body.UserId = &tags, nil
 	}
 
 	key, err := s.hs.CreateKey(r.Context(), body)

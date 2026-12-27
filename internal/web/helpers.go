@@ -98,12 +98,17 @@ func formExpiry(r *http.Request) (*time.Time, error) {
 	return new(time.Now().Add(time.Duration(min(days, 36500)) * 24 * time.Hour)), nil
 }
 
-func formTags(r *http.Request) ([]string, error) {
+func (s *server) formTags(r *http.Request) ([]string, error) {
 	var tags []string
 	if v := r.FormValue("tags"); v != "" {
 		if err := json.Unmarshal([]byte(v), &tags); err != nil {
 			return nil, fmt.Errorf("%w: tags", errInvalid)
 		}
+	}
+
+	a := caller(r)
+	if len(tags) > 0 && !a.CanForAll(auth.ManageTags) && !s.hs.OwnsTags(a.ID, tags) {
+		return nil, errDenied
 	}
 
 	return tags, nil

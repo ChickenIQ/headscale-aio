@@ -132,6 +132,24 @@ func (s *server) findOwner(id string) (auth.Account, error) {
 	return a, err
 }
 
+func (s *server) findTagOwner(r *http.Request, o v0.UserOrTags) (auth.Account, error) {
+	a := caller(r)
+	if s.hs.OwnsTags(a.ID, o.GetOrEmpty().Tags) {
+		return a.Account, nil
+	}
+
+	return s.findOwner(auth.OwnerID(o))
+}
+
+func (s *server) fetchTags(r *http.Request) ([]v0.Tag, error) {
+	a := caller(r)
+	if a.CanForAll(auth.ManageTags) {
+		return s.hs.FetchTags(r.Context())
+	}
+
+	return s.hs.FetchOwnedTags(r.Context(), a.ID)
+}
+
 func (s *server) formOwner(r *http.Request) (auth.Account, error) {
 	return s.auth.Find(formUserID(r))
 }
@@ -155,7 +173,7 @@ func (s *server) nodeOwner(r *http.Request) (auth.Account, error) {
 		return auth.Account{}, err
 	}
 
-	return s.findOwner(auth.OwnerID(n.Owner))
+	return s.findTagOwner(r, n.Owner)
 }
 
 func (s *server) keyOwner(r *http.Request) (auth.Account, error) {
@@ -164,7 +182,7 @@ func (s *server) keyOwner(r *http.Request) (auth.Account, error) {
 		return auth.Account{}, err
 	}
 
-	return s.findOwner(auth.OwnerID(k.Owner))
+	return s.findTagOwner(r, k.Owner)
 }
 
 func (s *server) registrationOwner(r *http.Request) (auth.Account, error) {

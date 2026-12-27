@@ -4,6 +4,10 @@ func (a Account) Can(p Permission) bool {
 	return a.scope(p) != 0
 }
 
+func (a Account) CanForAll(p Permission) bool {
+	return a.scope(p)&Everyone != 0
+}
+
 func (a Account) CanFor(p Permission, owner Account) bool {
 	s := a.scope(p)
 

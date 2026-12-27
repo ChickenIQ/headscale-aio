@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"slices"
 
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"gorm.io/gorm"
@@ -57,12 +56,10 @@ func newToken() (string, string) {
 	return token, Hash(token)
 }
 
-func allExcept(except ...Permission) map[Permission]Scope {
+func everything() map[Permission]Scope {
 	m := map[Permission]Scope{}
 	for p := range permissionCount {
-		if !slices.Contains(except, p) {
-			m[p] = Everyone
-		}
+		m[p] = Everyone
 	}
 
 	return m

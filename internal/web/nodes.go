@@ -29,7 +29,7 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		byID[d.NodeId] = d
 	}
 
-	tags, err := s.hs.FetchTags(r.Context())
+	tags, err := s.fetchTags(r)
 	if err != nil {
 		return err
 	}
@@ -48,20 +48,17 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	var tags []v0.Tag
-	if caller(r).Can(auth.ManageTags) {
-		tags, err = s.hs.FetchTags(r.Context())
-		if err != nil {
-			return err
-		}
-	}
-
-	owner, err := s.findOwner(auth.OwnerID(n.Owner))
+	tags, err := s.fetchTags(r)
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, ui.Node(n, d, tags, caller(r).CanFor(auth.ApproveDevices, owner)))
+	owner, err := s.findTagOwner(r, n.Owner)
+	if err != nil {
+		return err
+	}
+
+	return render(w, r, ui.Node(n, d, tags, owner))
 }
 
 func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
@@ -93,7 +90,7 @@ func (s *server) renameNode(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) setNodeTags(w http.ResponseWriter, r *http.Request) error {
-	tags, err := formTags(r)
+	tags, err := s.formTags(r)
 	if err != nil {
 		return err
 	}

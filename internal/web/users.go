@@ -56,7 +56,7 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if !u.Can(auth.HaveAPIKeys) {
+	if u.Role != auth.Service {
 		return render(w, r, ui.User(u, nil))
 	}
 
@@ -137,7 +137,7 @@ func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if !a.Can(auth.HaveAPIKeys) {
+	if a.Role != auth.Service {
 		return errDenied
 	}
 

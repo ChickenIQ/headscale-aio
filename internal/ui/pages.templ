@@ -172,10 +172,11 @@ templ Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) {
 	}
 }
 
-templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, approve bool) {
+templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, owner auth.Account) {
 	@layout(n.Name, "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
-		{{ manage := a.CanFor(auth.ManageNodes, ownerAccount(n.Owner)) }}
+		{{ manage := a.CanFor(auth.ManageNodes, owner) }}
+		{{ approve := a.CanFor(auth.ApproveDevices, owner) }}
 		{{ exit := hasExit(n.EnabledRoutes) }}
 		{{ routes := subnets(n.EnabledRoutes) }}
 		{{ advertised := subnets(n.AdvertisedRoutes) }}
@@ -285,23 +286,25 @@ templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, approve bool) {
 					@settingForm("Name", "Used for MagicDNS.", "/aio/nodes/"+n.Id+"/name", "Node renamed", "") {
 						@nameInput("Name", n.Name)
 					}
-					if a.Can(auth.ManageTags) {
+					if a.CanFor(auth.ManageTags, owner) {
 						{{ current := n.Owner.GetOrEmpty().Tags }}
 						{{ choices := tagChoices(tags, current) }}
 						{{ confirm := "" }}
 						if len(current) == 0 {
-							{{ confirm = "It can’t go back to being owned by a user." }}
+							{{ confirm = "To undo this, sign in on the device again." }}
 						}
-						if len(choices) == 0 {
-							@actionRow("Tags", "Tagged nodes are owned by their tags instead of a user.") {
-								<a href="/aio/policy" class="btn" data-variant="outline">Define Tags</a>
-							}
-						} else {
+						if len(choices) > 0 {
 							@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/aio/nodes/"+n.Id+"/tags", "Tags updated", confirm) {
 								<label for="tags" class="sr-only">Tags</label>
 								@combobox("tags", "tags", "none", true, choices, current)
 							}
+						} else if a.Can(auth.EditSettings) {
+							@actionRow("Tags", "Tagged nodes are owned by their tags instead of a user.") {
+								<a href="/aio/policy" class="btn" data-variant="outline">Define Tags</a>
+							}
 						}
+					}
+					if a.Can(auth.ManageRoutes) {
 						{{ listed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(advertised, routes)))) }}
 						if len(listed) > 0 {
 							@settingForm("Routes", "Approve the subnet routes this node advertises.", "/aio/nodes/"+n.Id+"/routes", "Routes updated", "") {
@@ -409,7 +412,7 @@ templ Keys(keys []v0.AuthKey, users []auth.User, tags []v0.Tag) {
 					if len(users) > 1 {
 						@userSelect(users, a.ID)
 					}
-					if choices := tagChoices(tags, nil); a.Can(auth.ManageTags) && len(choices) > 0 {
+					if choices := tagChoices(tags, nil); len(choices) > 0 {
 						@field("Tags (overrides user)", "tags") {
 							@combobox("tags", "tags", "none", true, choices, nil)
 						}
@@ -507,7 +510,7 @@ templ Key(k *v0.AuthKey, nodes []v0.Node) {
 					}
 				}
 			}
-			if auth.CurrentUser(ctx).CanFor(auth.RevokeKeys, ownerAccount(k.Owner)) && k.State == v0.AuthKeyStateValid {
+			if auth.CurrentUser(ctx).Can(auth.RevokeKeys) && k.State == v0.AuthKeyStateValid {
 				@danger("Revoke Key", "It can’t be used to join anymore. Nodes that already joined are not affected. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"})
 			}
 		</div>
@@ -582,7 +585,7 @@ templ User(u auth.User, apiKeys []v0.APIKey) {
 					}
 				}
 			}
-			if u.Can(auth.HaveAPIKeys) {
+			if u.Role == auth.Service {
 				@rows("") {
 					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
 						@dialog("Create API Key", "outline", "Create an API Key", action{"Create API Key", "", "post", "/aio/users/" + u.ID + "/api-keys", ""}, nil) {

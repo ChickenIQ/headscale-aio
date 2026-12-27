@@ -62,7 +62,7 @@ func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error
 						r.Delete("/", handle(s.deleteNode))
 					})
 
-					r.With(require(auth.ManageTags)).Put("/tags", handle(s.setNodeTags))
+					r.With(requireFor(auth.ManageTags, s.nodeOwner)).Put("/tags", handle(s.setNodeTags))
 					r.With(require(auth.ManageRoutes)).Put("/routes", handle(s.setNodeRoutes))
 					r.With(require(auth.ManageExpiry)).Put("/expiry", handle(s.setNodeExpiry))
 

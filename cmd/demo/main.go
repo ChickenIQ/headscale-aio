@@ -106,6 +106,10 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 		return !u.CanFor(auth.ViewKeys, accounts[auth.OwnerID(k.Owner)])
 	})
 
+	if !u.CanForAll(auth.ManageTags) {
+		d.tags = nil
+	}
+
 	pages := map[string]templ.Component{
 		"/aio/nodes": ui.Nodes(d.nodes, d.devices, d.tags),
 		"/aio/keys":  ui.Keys(keys, allowed(auth.CreateKeys), d.tags),
@@ -136,7 +140,7 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 
 	for _, n := range d.nodes {
 		device := d.devices[n.Id]
-		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags, u.CanFor(auth.ApproveDevices, accounts[auth.OwnerID(n.Owner)]))
+		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags, accounts[auth.OwnerID(n.Owner)])
 		if u.Can(auth.UseSSH) && device.SshEnabled != nil {
 			pages["/aio/nodes/"+n.Id+"/ssh"] = ui.SSH(&n, "root", "")
 		}
@@ -153,7 +157,7 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 
 	for _, o := range allowed(auth.ViewUsers) {
 		var apiKeys []v0.APIKey
-		if o.Can(auth.HaveAPIKeys) {
+		if o.Role == auth.Service {
 			apiKeys = d.apiKeys
 		}
 

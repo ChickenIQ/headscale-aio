@@ -231,10 +231,6 @@ func ownerKey(o v0.UserOrTags) string {
 	return u.Id
 }
 
-func ownerAccount(o v0.UserOrTags) auth.Account {
-	return auth.Account{ID: auth.OwnerID(o)}
-}
-
 func ownerSort(o v0.UserOrTags) string {
 	v := o.GetOrEmpty()
 	if u, err := v.User.Get(); err == nil {

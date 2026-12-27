@@ -16,10 +16,6 @@ func (h *Headscale) FetchNodes(ctx context.Context) ([]v0.Node, error) {
 	return h.v0.ListNodesAll(ctx, nil)
 }
 
-func (h *Headscale) FetchTags(ctx context.Context) ([]v0.Tag, error) {
-	return h.v0.ListTagsAll(ctx, nil)
-}
-
 func (h *Headscale) FetchNode(ctx context.Context, id string) (*v0.Node, error) {
 	return value(h.v0.GetNodeWithResponse(ctx, id))
 }
@@ -55,10 +51,6 @@ func (h *Headscale) SetNodeExpiry(ctx context.Context, id string, expires bool) 
 
 	expiry := time.Now().Add(cmp.Or(h.config.Node.Expiry, 180*24*time.Hour)).Format(time.RFC3339)
 	return h.updateNode(ctx, id, v0.UpdateNodeBody{Expiry: nullable.NewNullableWithValue(expiry)})
-}
-
-func (h *Headscale) SetNodeTags(ctx context.Context, id string, tags []string) error {
-	return check(h.v0.SetNodeTagsWithResponse(ctx, id, nil, v0.SetNodeTagsBody{Tags: append([]string{}, tags...)}))
 }
 
 func (h *Headscale) SetNodeRoutes(ctx context.Context, id string, routes []string) error {
@@ -111,8 +103,9 @@ func (h *Headscale) RegisterNode(ctx context.Context, authID, userID string) (*v
 	}
 
 	known := slices.ContainsFunc(nodes, func(m v0.Node) bool {
-		owner, _ := m.Owner.GetOrEmpty().User.Get()
-		return m.MachineKey == n.MachineKey && m.Approved && owner.Id == userID
+		o := m.Owner.GetOrEmpty()
+		owner, _ := o.User.Get()
+		return m.MachineKey == n.MachineKey && m.Approved && (owner.Id == userID || h.OwnsTags(userID, o.Tags))
 	})
 
 	// Until hs adds a better way

@@ -52,7 +52,7 @@ func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {
 
 	apiKeys = slices.DeleteFunc(apiKeys, func(k v0.APIKey) bool {
 		owner, _ := k.Owner.GetOrEmpty().User.Get()
-		return k.State != v0.APIKeyStateValid || (auth.Account{Role: roles[owner.Id]}).Can(auth.HaveAPIKeys)
+		return k.State != v0.APIKeyStateValid || roles[owner.Id] == auth.Service
 	})
 
 	joinKeys = slices.DeleteFunc(joinKeys, func(k v0.AuthKey) bool {
