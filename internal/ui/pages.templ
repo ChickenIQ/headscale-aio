@@ -867,7 +867,7 @@ templ Restarting() {
 			</div>
 			<script>
 				{
-					const poll = () => document.getElementById('restarting') && fetch('/aio/login').then(() => location.assign('/aio/config'), () => setTimeout(poll, 1000));
+					const poll = () => document.getElementById('restarting') && fetch('/aio/login').then(r => r.ok ? location.assign('/aio/config') : setTimeout(poll, 1000), () => setTimeout(poll, 1000));
 					setTimeout(poll, 2000);
 				}
 			</script>
