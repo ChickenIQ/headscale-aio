@@ -25,7 +25,7 @@
           build =
             pkg:
             pkgs.buildGoModule {
-              vendorHash = "sha256-agK4ljcf3+a4wMMFuv/Dd8NMmdD7cFOQQqQryas4qBo=";
+              vendorHash = "sha256-kg3OvWtdlpUTdMY61UMQbrBCZ5zt3P/lsSSbMTW9lbc=";
               nativeBuildInputs = [ pkgs.templ ];
               subPackages = [ "cmd/${pkg}" ];
               preBuild = "templ generate";

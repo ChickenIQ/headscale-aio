@@ -24,9 +24,9 @@ templ page(title string, header templ.Component) {
 			<meta name="turbo-prefetch" content="false"/>
 			<meta name="turbo-refresh-scroll" content="preserve"/>
 			<title>{ title } - headscale-aio</title>
-			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/basecoat.cdn.min.css" integrity="sha384-Xmc/bN9Q+O4kd7ZXS49ETwK7qlq1vc8609YvNvio5YzTxWxa/CGXnS4jPgHN3L3J" crossorigin="anonymous"/>
-			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.1/index.css" integrity="sha384-if8MdL2mPpInuz+gfwSqWsp0oVymAAWrxIgU35SlqXZzzjvGAQmx91Y+mMGGibpp" crossorigin="anonymous"/>
-			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.3.1/index.css" integrity="sha384-NST9F93++1eck4FnDE0yqyWiwNNfBoWDI9qHmFymatO15xmb9YIy6A3BP1wUJs2A" crossorigin="anonymous"/>
+			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.2/dist/basecoat.cdn.min.css" integrity="sha384-qwPwcTHoLToVmLD5lx+dK2RwIwf59/YD0flYXQi4DGrMinHpzEhl/SzXzQWc+Pbe" crossorigin="anonymous"/>
+			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@6.0.1/index.css" integrity="sha384-+VHK6oVscg/dUULhH3X83sLez/eiUdFasXoNYmKI031rAShokKAHvZLvvcxikLm0" crossorigin="anonymous"/>
+			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@6.0.1/index.css" integrity="sha384-vpRYUEX3XoZaRN7IUkJnUw+uYpgiyZJwkgTMFlfpU/VTSH/g1DkDRgD8nXdMfbFI" crossorigin="anonymous"/>
 			<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js" integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
 			<style type="text/tailwindcss">
 				@theme {
@@ -176,9 +176,9 @@ templ page(title string, header templ.Component) {
 					@keyframes appear { to { width: 0.875rem; height: 0.875rem; border-width: 2px; margin-inline-end: 0; opacity: 1; } }
 				}
 			</style>
-			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/basecoat.min.js" integrity="sha384-gYT2Gfpo9wLoQs5e4qLNg4hlne5rfcfgGxGyDet15u/S1pqbDkikEs4EW0PGizEv" crossorigin="anonymous" defer></script>
-			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/combobox.min.js" integrity="sha384-ROMC+YlRqm5vkeD7jJMrG9w+8xQV9DLWY/Wr/xFpSSO4dZ1tRkkq4gJ49fpBDTqp" crossorigin="anonymous" defer></script>
-			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.0/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.2/dist/js/basecoat.min.js" integrity="sha384-gYT2Gfpo9wLoQs5e4qLNg4hlne5rfcfgGxGyDet15u/S1pqbDkikEs4EW0PGizEv" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.2/dist/js/combobox.min.js" integrity="sha384-ROMC+YlRqm5vkeD7jJMrG9w+8xQV9DLWY/Wr/xFpSSO4dZ1tRkkq4gJ49fpBDTqp" crossorigin="anonymous" defer></script>
+			<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.5.2/dist/js/toast.min.js" integrity="sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un" crossorigin="anonymous" defer></script>
 			<script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.23/dist/turbo.es2017-umd.js" integrity="sha384-2ePXINFSJiSCWUJkjFJGYdr2kyM132s7uBi9k+JISp4P+AjN9DXn4H/1enWEHu36" crossorigin="anonymous" defer></script>
 			<script>
 				document.addEventListener('submit', e => window.Turbo || e.target.dataset.turbo === 'false' || e.preventDefault())
