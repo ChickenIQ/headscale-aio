@@ -5,8 +5,10 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/juanfont/headscale/client"
 	v2 "github.com/juanfont/headscale/gen/client/v2"
@@ -67,6 +69,22 @@ func (h *Headscale) Start(ctx context.Context) error {
 
 	h.v2, err = v2.NewClientWithResponses("http://headscale", v2.WithHTTPClient(httpClient))
 	return err
+}
+
+func (h *Headscale) WaitReady(ctx context.Context) error {
+	for {
+		rec := httptest.NewRecorder()
+		h.hs.ReadyHandler(rec, httptest.NewRequest(http.MethodGet, "/ready", nil))
+		if rec.Code == http.StatusOK {
+			return nil
+		}
+
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 }
 
 func (h *Headscale) Serve(ctx context.Context) error {

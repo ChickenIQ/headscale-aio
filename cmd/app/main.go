@@ -78,6 +78,10 @@ func serve(ctx context.Context, dataDir, addr string, a *auth.Store) error {
 	g, ctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return h.Serve(ctx) })
 	g.Go(func() error {
+		if err := h.WaitReady(ctx); err != nil {
+			return err
+		}
+
 		if !a.HasAdmin() {
 			return web.RunSetup(ctx, addr, h, a)
 		}
