@@ -66,7 +66,7 @@ func addSite(site string, u auth.User, pages, allPages map[string]templ.Componen
 
 func addPage(site, path string, u auth.User, page templ.Component) {
 	base := strings.Repeat("../", strings.Count(path, "/"))
-	insert := strings.NewReplacer("<head>", "<head>"+render(u, head(base)), "</body>", render(u, menu(site, path))+"</body>")
+	insert := strings.NewReplacer(`<meta charset="utf-8">`, `<meta charset="utf-8">`+render(u, head(base)), "</body>", render(u, menu(site, path))+"</body>")
 	write(site+path+"/index.html", insert.Replace(render(u, page)))
 }
 

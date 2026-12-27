@@ -12,7 +12,7 @@ import (
 
 templ heading(title, desc string) {
 	<div class="mb-6 flex min-h-9 flex-wrap items-center justify-between gap-4">
-		<div class="min-w-0 grow basis-48">
+		<div class="min-w-0 grow sm:basis-48">
 			<h1 class="text-2xl font-semibold tracking-tight wrap-break-word">
 				@email(title)
 			</h1>
@@ -27,7 +27,7 @@ templ heading(title, desc string) {
 }
 
 templ back(href, label string) {
-	<a href={ href } class="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
+	<a href={ href } class="mb-2 inline-flex items-center gap-1 self-start text-sm text-muted-foreground transition-colors hover:text-foreground">
 		@icon("") {
 			<path d="m15 18-6-6 6-6"></path>
 		}
@@ -58,7 +58,7 @@ templ ownerLabel(o v0.UserOrTags) {
 	} else {
 		<span class="inline-flex flex-wrap gap-1">
 			for _, t := range v.Tags {
-				<span class="mx-0 rounded-md border bg-muted px-1.5 py-0.5 font-mono text-xs after:hidden hover:border-muted-foreground" data-copy>{ t }</span>
+				<span class="mx-0 rounded-md border-2 bg-muted px-1.5 py-0.5 font-mono text-xs after:hidden hover:border-muted-foreground" data-copy>{ t }</span>
 			}
 		</span>
 	}
@@ -93,8 +93,7 @@ templ formCard(title, desc, toast string) {
 }
 
 templ details() {
-	<section class="grid gap-4 rounded-xl border bg-card p-5 max-sm:p-4">
-		@panelHeader("Details", "")
+	<section class="rounded-xl border-2 bg-card p-5 max-sm:p-4">
 		<dl class="grid grid-cols-2 gap-x-8 gap-y-4 text-sm wrap-break-word max-sm:gap-x-4 lg:grid-cols-3 [&_dd]:mt-1 [&_dd]:min-w-0 [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
 			{ children... }
 		</dl>
@@ -148,7 +147,7 @@ templ nameInput(label, value string) {
 }
 
 templ combobox(id, name, placeholder string, multiple bool, choices []choice, selected []string) {
-	<div class="combobox w-full min-w-0 flex-1">
+	<div class="combobox w-full min-w-0 flex-1" data-auto-highlight="true">
 		<input
 			id={ id }
 			type="text"
@@ -203,7 +202,7 @@ templ actionRow(title, desc string, badges ...templ.Component) {
 
 templ rows(tone string) {
 	<section
-		class="divide-y rounded-xl border bg-card"
+		class="divide-y rounded-xl border-2 bg-card"
 		if tone != "" {
 			data-tone={ tone }
 		}
@@ -232,50 +231,52 @@ templ confirmButton(title, text string, submit action) {
 }
 
 templ empty(title, desc string) {
-	<div class="rounded-xl border border-dashed px-6 py-12 text-center">
+	<div class="rounded-xl border-2 px-6 py-12 text-center">
 		<p class="font-medium">{ title }</p>
 		<p class="mt-1 text-sm text-muted-foreground">{ desc }</p>
 	</div>
 }
 
 templ filters(noun string, total int, fs ...filter) {
-	<div id={ "filters-" + noun } class="mb-4 flex flex-wrap items-center gap-2" data-filters data-noun={ noun } data-turbo-permanent>
-		<div class="relative max-sm:basis-full">
+	<div id={ "filters-" + noun } class="relative mb-4 flex flex-wrap items-center gap-2" data-filters data-noun={ noun } data-turbo-permanent>
+		<div class="relative max-sm:flex-1">
 			@icon("pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground") {
 				<circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
 			}
 			<input type="search" class="input w-64 pl-9 max-sm:w-full" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"/>
 		</div>
-		for _, f := range fs {
-			if len(f.Choices) > 0 {
-				<details name="filter" class="relative [&:has(:checked)>summary]:border-solid">
-					<summary class="btn list-none border-dashed" data-variant="outline">
-						{ f.Label }
-						<span data-n class="tabular-nums"></span>
-						@icon("text-muted-foreground") {
-							<path d="m6 9 6 6 6-6"></path>
-						}
-					</summary>
-					<div class="absolute top-full left-0 z-10 mt-1 grid max-h-80 min-w-44 gap-0.5 overflow-y-auto rounded-md border bg-popover p-1 shadow-lg">
-						if f.Search {
-							<input type="text" class="mb-1 border-b bg-transparent px-2 py-1.5 text-sm outline-none" placeholder={ "Search " + strings.ToLower(f.Label) + "s" } aria-label={ "Search " + f.Label } autocomplete="off" spellcheck="false" data-choices/>
-						}
-						for _, c := range f.Choices {
-							<label class="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm whitespace-nowrap hover:bg-accent">
-								<input type="checkbox" class="input" name={ f.Name } value={ c.Value }/>
-								{ c.Label }
-							</label>
-						}
-					</div>
-				</details>
+		<div class="grid auto-cols-fr grid-flow-col gap-2 max-sm:order-1 max-sm:basis-full sm:flex">
+			for _, f := range fs {
+				if len(f.Choices) > 0 {
+					<details name="filter" class="sm:relative">
+						<summary class="btn list-none max-sm:w-full max-sm:justify-start max-[359px]:gap-1 max-[359px]:px-1.5" data-variant="outline">
+							{ f.Label }
+							<span data-n class="tabular-nums"></span>
+							@icon("text-muted-foreground max-sm:ml-auto") {
+								<path d="m6 9 6 6 6-6"></path>
+							}
+						</summary>
+						<div class="absolute top-full left-0 z-10 mt-1 grid max-h-80 min-w-44 gap-0.5 overflow-y-auto rounded-2xl border-2 bg-popover p-1 shadow-lg max-sm:w-full">
+							if f.Search {
+								<input type="text" class="mb-1 border-b bg-transparent px-2 py-1.5 text-base outline-none sm:text-sm" placeholder={ "Search " + strings.ToLower(f.Label) + "s" } aria-label={ "Search " + f.Label } autocomplete="off" spellcheck="false" data-choices/>
+							}
+							for _, c := range f.Choices {
+								<label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm whitespace-nowrap hover:bg-accent">
+									<input type="checkbox" class="input" name={ f.Name } value={ c.Value }/>
+									{ c.Label }
+								</label>
+							}
+						</div>
+					</details>
+				}
 			}
-		}
-		<span class="ml-auto text-sm text-muted-foreground tabular-nums" data-count>{ count(total, noun) }</span>
+		</div>
+		<span class="ml-auto text-sm whitespace-nowrap text-muted-foreground tabular-nums" data-count>{ count(total, noun) }</span>
 	</div>
 }
 
 templ table(headers ...string) {
-	<div class="table-container rounded-xl border bg-card">
+	<div class="table-container rounded-xl border-2 bg-card">
 		<table class="table min-w-160 [&_td]:px-4 [&_td]:py-3 [&_td]:tabular-nums [&_th]:h-10 [&_th]:bg-muted/40 [&_th]:px-4 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground">
 			<thead>
 				<tr>
@@ -294,6 +295,7 @@ templ table(headers ...string) {
 				{ children... }
 			</tbody>
 		</table>
+		<p class="px-4 py-12 text-center text-sm text-muted-foreground" data-no-matches hidden>Nothing matches your filters.</p>
 	</div>
 }
 
@@ -307,7 +309,7 @@ templ dialog(trigger, variant, title string, submit action, alt *action) {
 			<section class="grid gap-4">
 				{ children... }
 			</section>
-			<p class="whitespace-pre-line wrap-break-word text-destructive first-letter:uppercase empty:hidden" role="alert" data-error></p>
+			<p class="rounded-lg border-2 border-destructive/25 px-3 py-2 text-sm whitespace-pre-line wrap-break-word first-letter:uppercase empty:hidden" role="alert" data-error></p>
 			<footer>
 				<button type="button" class="btn" data-variant="outline" commandfor={ submit.url } command="close">Cancel</button>
 				<button
@@ -350,7 +352,7 @@ templ daysField(value string) {
 }
 
 templ toggle(name, title, desc string) {
-	<label class="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/40">
+	<label class="flex cursor-pointer items-center gap-3 rounded-lg border-2 p-3 transition-colors hover:bg-muted/40">
 		<input type="checkbox" class="input shrink-0" name={ name } value="1"/>
 		<span class="grid gap-0.5">
 			<span class="text-sm font-medium">{ title }</span>
@@ -409,7 +411,7 @@ templ joinCommand(key string, tags []v0.Tag) {
 
 templ copyField(value string) {
 	<div class="flex w-full gap-2">
-		<input class="input font-mono text-xs" readonly value={ value } aria-label="Value to copy"/>
+		<input class="input font-mono text-base sm:text-[13px]" readonly value={ value } aria-label="Value to copy"/>
 		<button type="button" class="btn" data-variant="outline" onclick="this.previousElementSibling.select(); document.execCommand('copy'); this.textContent = 'Copied'">Copy</button>
 	</div>
 }

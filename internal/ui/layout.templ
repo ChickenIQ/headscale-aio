@@ -51,7 +51,7 @@ templ page(title string, header templ.Component) {
 					--foreground: #ededed;
 					--card: #0a0a0a;
 					--card-foreground: #ededed;
-					--popover: #111111;
+					--popover: #0a0a0a;
 					--popover-foreground: #ededed;
 					--primary: #ededed;
 					--primary-foreground: #0a0a0a;
@@ -66,29 +66,43 @@ templ page(title string, header templ.Component) {
 					--success: #30a46c;
 					--info: #0090ff;
 					--border: rgb(255 255 255 / 0.1);
-					--input: rgb(255 255 255 / 0.14);
-					--radius: 0.5rem;
+					--input: var(--border);
+					--radius: 0.375rem;
+					--radius-sm: 0.25rem;
+					--radius-md: var(--radius);
+					--radius-lg: var(--radius);
+					--radius-xl: var(--radius);
+					--radius-2xl: 0.75rem;
 				}
-				[data-tone=danger] { @apply border-2 border-destructive/40; }
-				[data-tooltip]::before { @apply border bg-popover font-sans font-normal text-foreground shadow-lg; }
+				[data-tone=danger] { @apply border-destructive/25; }
+				.card, .dialog > *, .combobox [data-popover] { --tw-ring-shadow: 0 0 0 2px var(--border); }
+				.btn[data-variant=outline], .badge, .input, select.select, .combobox-chips, .toast { @apply border-2; }
+				[data-tooltip]::before { @apply border-2 bg-popover font-sans font-normal text-foreground shadow-lg; }
 				.combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
-				nav.tabs { @apply h-11 p-0 sm:h-14; }
-				nav.tabs > a { @apply h-full px-3 font-normal; }
-				nav.tabs > a::after { @apply inset-x-3 bottom-0 rounded-full; }
+				.combobox [role=listbox] { max-height: 17rem; scrollbar-width: none; }
+				.dialog > *, .combobox [data-popover] { @apply rounded-2xl; }
+				.combobox [data-popover] { max-width: 100%; transition: none; }
+				.combobox [role=option] { @apply rounded-md whitespace-normal wrap-anywhere; }
+				.combobox-chips > input:first-child { @apply ps-1; }
+				.card { overflow: visible; }
+				nav.tabs { @apply h-11 p-0 max-md:gap-[clamp(0px,calc((100vw-320px)/5),1rem)] md:h-14; }
+				nav.tabs > a { @apply h-full px-1 font-normal max-md:border-0 md:px-3; }
+				nav.tabs > a::after { @apply inset-x-1 bottom-0 rounded-full md:inset-x-3; }
 				.badge { @apply h-auto rounded-md; }
-				.btn[data-variant=destructive] { @apply border-2 border-destructive/40 bg-transparent hover:bg-destructive/10; }
-				.badge[data-variant=destructive] { @apply border border-destructive/40 bg-transparent text-destructive; }
-				.badge[data-variant=warning] { @apply border border-warning/40 bg-transparent text-warning; }
-				.badge[data-variant=info] { @apply border border-info/40 bg-transparent text-info; }
+				.btn[data-variant=destructive] { @apply bg-[#b4232a] text-white hover:bg-[#b4232a]/80; }
+				.badge[data-variant=destructive] { @apply border-destructive/25 bg-transparent text-destructive; }
+				.badge[data-variant=warning] { @apply border-warning/25 bg-transparent text-warning; }
+				.badge[data-variant=info] { @apply border-info/25 bg-transparent text-info; }
 				.toaster .toast section { @apply cursor-text select-text; }
 				tbody tr:has(a) { cursor: pointer; }
+				tbody tr:has(a.sr-only:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
 				th[aria-sort=ascending] button::after { content: "↓"; }
 				th[aria-sort=descending] button::after { content: "↑"; }
 				select.select, select.select::picker(select) { appearance: base-select; }
 				select.select { align-items: center; }
 				select.select::picker-icon { display: none; }
-				select.select::picker(select) { @apply mt-1 rounded-md border bg-popover p-1 shadow-lg; width: anchor-size(width); position-try-order: normal; border-color: var(--border); }
-				select.select option { @apply rounded-sm px-1.5 py-1.5 text-sm whitespace-normal wrap-anywhere; }
+				select.select::picker(select) { @apply mt-1 rounded-2xl border-2 bg-popover p-1 shadow-lg; width: anchor-size(width); position-try-order: normal; border-color: var(--border); }
+				select.select option { @apply rounded-md px-1.5 py-1.5 text-sm whitespace-normal wrap-anywhere; }
 				select.select option:is(:hover, :focus-visible, :checked) { @apply bg-accent; }
 				select.select option::checkmark { display: none; }
 				.ace_editor.ace-basecoat {
@@ -112,16 +126,16 @@ templ page(title string, header templ.Component) {
 					& .ace_constant { color: #78a9ff; }
 					& :is(.ace_boolean, .ace_constant.ace_language) { color: var(--warning); }
 
-					& :is(.ace_mobile-menu, .ace_search) { background: var(--popover); border: 1px solid var(--border); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.5); font: 0.875rem/1.25rem var(--font-sans); }
-					& .ace_mobile-menu { color: var(--foreground); border-radius: 0.375rem; padding: 0.25rem; }
-					& .ace_mobile-button { padding: 0.375rem 0.5rem; border-radius: 0.25rem; }
+					& :is(.ace_mobile-menu, .ace_search) { background: var(--popover); border: 2px solid var(--border); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.5); font: 0.875rem/1.25rem var(--font-sans); }
+					& .ace_mobile-menu { color: var(--foreground); border-radius: var(--radius-2xl); padding: 0.25rem; }
+					& .ace_mobile-button { padding: 0.375rem 0.5rem; border-radius: var(--radius); }
 					& .ace_mobile-button:active { background: var(--accent); }
 
-					& .ace_search { top: 0.5rem; right: 0.5rem; display: grid; gap: 0.375rem; width: min(22rem, calc(100% - 1rem)); padding: 0.375rem; border-radius: 0.5rem; color: var(--muted-foreground); }
+					& .ace_search { top: 0.5rem; right: 0.5rem; display: grid; gap: 0.375rem; width: min(22rem, calc(100% - 1rem)); padding: 0.375rem; border-radius: var(--radius-2xl); color: var(--muted-foreground); }
 					& :is(.ace_search_form, .ace_replace_form, .ace_search_options) { display: flex; align-items: center; gap: 0.25rem; margin: 0; line-height: inherit; }
 					& .ace_search_form { margin-right: 2rem; }
-					& .ace_search_field { flex: 1; min-width: 0; height: 2rem; padding: 0 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--card); color: var(--foreground); box-sizing: border-box; }
-					& :is(.ace_searchbtn, .ace_button) { display: inline-flex; align-items: center; justify-content: center; height: 2rem; min-width: 2rem; margin: 0; padding: 0 0.5rem; border: 0; border-radius: 0.375rem; background: none; color: var(--foreground); opacity: 1; }
+					& .ace_search_field { flex: 1; min-width: 0; height: 2rem; padding: 0 0.5rem; border: 2px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); box-sizing: border-box; }
+					& :is(.ace_searchbtn, .ace_button) { display: inline-flex; align-items: center; justify-content: center; height: 2rem; min-width: 2rem; margin: 0; padding: 0 0.5rem; border: 0; border-radius: var(--radius); background: none; color: var(--foreground); opacity: 1; }
 					& :is(.ace_searchbtn, .ace_button):hover, & .ace_button.checked { background: var(--accent); }
 					& :is(.ace_searchbtn.prev, .ace_searchbtn.next)::after { border-color: var(--muted-foreground); }
 					& .ace_search_counter { float: none; margin-right: auto; padding: 0 0.25rem; font: inherit; }
@@ -146,7 +160,7 @@ templ page(title string, header templ.Component) {
 					.dialog > *, .dialog::backdrop { @apply duration-150; }
 					.dialog > * > header > h2 { @apply text-base wrap-anywhere; }
 					#secret > * { @apply transition-none; }
-					@media (max-height: 40rem) {
+					@media (max-height: 40rem), (max-width: 639px) and (max-height: 48rem) {
 						.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
 					}
 					form[aria-busy=true] button:not([type=button], [form]) { @apply pointer-events-none; }
@@ -176,7 +190,9 @@ templ page(title string, header templ.Component) {
 				})
 				let notice
 				document.addEventListener('turbo:submit-end', e => {
-					if (!e.detail.success || e.detail.fetchResponse.location.pathname === '/aio/login') return
+					if (!e.detail.success) return
+					forget()
+					if (e.detail.fetchResponse.location.pathname === '/aio/login') return
 					e.target.closest('dialog')?.close()
 					notice = e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast
 				})
@@ -199,6 +215,21 @@ templ page(title string, header templ.Component) {
 					dialog.returnValue = ''
 					dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true })
 					dialog.showModal()
+				})
+				const unsaved = () => [...document.querySelectorAll('.editor')].some(e => e.changed?.())
+				const forget = () => document.querySelectorAll('.editor').forEach(e => e.changed = null)
+				addEventListener('beforeunload', e => unsaved() && e.preventDefault())
+				const confirmLeave = async (e, leave) => {
+					if (!unsaved()) return
+					e.preventDefault()
+					const discard = await confirmDialog('Discard Changes?', { dataset: { text: 'Your edits haven’t been saved.' } }, { textContent: 'Discard', dataset: { variant: 'destructive' } })
+					if (!discard) return
+					forget()
+					leave()
+				}
+				document.addEventListener('turbo:before-visit', e => confirmLeave(e, () => Turbo.visit(e.detail.url)))
+				window.navigation?.addEventListener('navigate', e => {
+					if (e.navigationType === 'traverse' && e.cancelable) confirmLeave(e, () => navigation.traverseTo(e.destination.key))
 				})
 				let sorted = {}
 				const sortTable = (th, dir) => {
@@ -242,9 +273,26 @@ templ page(title string, header templ.Component) {
 					const match = tr => tr.textContent.toLowerCase().includes(q) && Object.entries(picked).every(([k, vs]) => vs.some(v => tr.dataset[k]?.split(' ').includes(v)))
 					rows.forEach(tr => tr.hidden = !match(tr))
 					const shown = rows.filter(tr => !tr.hidden).length
+					bar.nextElementSibling.querySelector('[data-no-matches]')?.toggleAttribute('hidden', shown || !rows.length)
 					const total = rows.length + ' ' + bar.dataset.noun + (rows.length === 1 ? '' : 's')
 					bar.querySelector('[data-count]').textContent = shown < rows.length ? shown + ' of ' + total : total
 				})
+				document.addEventListener('input', e => {
+					const box = e.target.closest('.combobox')
+					if (box?.value) box.dataset.last = box.value
+				}, true)
+				const settle = e => {
+					const box = e.target.closest?.('.combobox')
+					if (!box?.setValue) return
+					const multiple = Array.isArray(box.value)
+					if (multiple ? !e.target.value : box.value) return
+					if (e.type === 'keydown') e.preventDefault()
+					const pick = e.target.value ? box.querySelector('.active')?.dataset.value : null
+					box.setValue(multiple ? [...box.value, pick] : pick ?? box.dataset.last)
+					box.close()
+				}
+				document.addEventListener('focusout', settle, true)
+				document.addEventListener('keydown', e => e.key === 'Enter' && settle(e))
 				document.addEventListener('click', e => {
 					if (getSelection().toString()) return
 					const copy = e.target.closest('[data-copy]')
@@ -295,21 +343,21 @@ templ page(title string, header templ.Component) {
 templ nav(section string) {
 	{{ a := auth.CurrentUser(ctx) }}
 	if a.IsValid() {
-		<header class="sticky -top-14 z-20 border-b bg-background sm:top-0">
+		<header class="sticky -top-14 z-20 border-b bg-background md:top-0">
 			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
 				<a href="/aio/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
-				<div class="max-sm:hidden">
+				<div class="max-md:hidden">
 					@tabs(section)
 				</div>
 				<div class="ml-auto flex min-w-0 items-center gap-3">
 					if a.Can(auth.EditSettings) {
 						<a href="/aio/config" class="badge" data-variant="warning" data-server-url={ config(ctx).ServerURL } data-tooltip={ "Devices connect to " + config(ctx).ServerURL + ", not this address." } data-side="bottom" data-align="end" hidden>URL Mismatch</a>
 					}
-					<a href={ "/aio/users/" + a.ID } class="truncate text-sm text-muted-foreground hover:text-foreground max-md:hidden">{ a.Name }</a>
+					<a href={ "/aio/users/" + a.ID } class="truncate text-sm text-muted-foreground hover:text-foreground">{ a.Name }</a>
 					@logout()
 				</div>
 			</div>
-			<div class="overflow-x-auto px-1 sm:hidden">
+			<div class="overflow-x-auto px-3 sm:px-5 md:hidden">
 				@tabs(section)
 			</div>
 		</header>

@@ -133,7 +133,7 @@ func (s *server) findOwner(id string) (auth.Account, error) {
 }
 
 func (s *server) formOwner(r *http.Request) (auth.Account, error) {
-	return s.findOwner(formUserID(r))
+	return s.auth.Find(formUserID(r))
 }
 
 func (s *server) formRole(r *http.Request) (auth.Account, error) {

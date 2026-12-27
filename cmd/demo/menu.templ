@@ -126,7 +126,7 @@ templ head(base string) {
 templ menu(site, path string) {
 	<details name="filter" class="fixed bottom-4 left-4 z-30">
 		<summary class="btn list-none shadow-lg" data-variant="secondary" data-size="sm">Demo</summary>
-		<div class="absolute bottom-full left-0 mb-1 grid min-w-44 rounded-md border bg-popover p-1 shadow-lg">
+		<div class="absolute bottom-full left-0 mb-1 grid min-w-44 rounded-2xl border-2 bg-popover p-1 shadow-lg">
 			<p class="px-2 py-1.5 text-xs text-muted-foreground">View As</p>
 			for _, v := range views {
 				@menuLink("../"+v[0]+path, v[1], site == v[0])
@@ -140,5 +140,5 @@ templ menu(site, path string) {
 }
 
 templ menuLink(href, label string, current bool) {
-	<a href={ href } class={ "rounded-sm px-2 py-1 text-sm whitespace-nowrap hover:bg-accent", templ.KV("bg-accent", current) } data-turbo="false">{ label }</a>
+	<a href={ href } class={ "rounded-md px-2 py-1 text-sm whitespace-nowrap hover:bg-accent", templ.KV("bg-accent", current) } data-turbo="false">{ label }</a>
 }

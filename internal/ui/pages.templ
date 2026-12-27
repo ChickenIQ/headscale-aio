@@ -113,7 +113,7 @@ templ Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) {
 							<span class="font-medium whitespace-nowrap" data-copy>
 								{ n.Name }<span class="font-normal text-muted-foreground">{ strings.TrimPrefix(n.Fqdn, n.Name) }</span>
 							</span>
-							<div class="mt-1 flex flex-wrap items-center gap-1 empty:hidden">
+							<div class="mt-1 flex items-center gap-1 whitespace-nowrap empty:hidden lg:flex-wrap">
 								if os := distro(&n, &d); os != "" {
 									<span class="me-1 text-xs text-muted-foreground">{ os }</span>
 								}
@@ -143,7 +143,7 @@ templ Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) {
 								}
 							</div>
 						</td>
-						<td class="font-mono text-xs/5">
+						<td class="font-mono text-[13px]/5">
 							for _, addr := range n.Addresses {
 								<div>
 									<span class={ templ.KV("text-muted-foreground", strings.Contains(addr, ":")) } data-copy>{ addr }</span>
@@ -221,7 +221,7 @@ templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, approve bool) {
 				@detail("Owner") {
 					@ownerLabel(n.Owner)
 				}
-				@detail("Addresses", "font-mono text-xs/5") {
+				@detail("Addresses", "font-mono text-[13px]/5") {
 					{ strings.Join(n.Addresses, ", ") }
 				}
 				@detail("Hostname") {
@@ -230,7 +230,7 @@ templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, approve bool) {
 				@detail("OS") {
 					{ distro(n, d) }
 				}
-				@detail("Tailscale", "flex flex-wrap items-center gap-2 *:[text-box:trim-both_cap_alphabetic] [&_.btn]:[text-box:trim-both_cap_alphabetic]") {
+				@detail("Tailscale", "flex min-h-5 flex-wrap items-center gap-2 *:[text-box:trim-both_cap_alphabetic] [&_.btn]:[text-box:trim-both_cap_alphabetic]") {
 					<span>{ n.ClientVersion }</span>
 					if n.UpdateAvailable {
 						<form class="-my-0.5 flex" method="post" action={ "/aio/nodes/" + n.Id + "/update" } data-toast="Update started">
@@ -243,7 +243,7 @@ templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, approve bool) {
 						{ connectivity(d) }
 					}
 					if len(d.ClientConnectivity.Endpoints) > 0 {
-						@detail("Endpoints", "font-mono text-xs/5") {
+						@detail("Endpoints", "font-mono text-[13px]/5") {
 							{ strings.Join(d.ClientConnectivity.Endpoints, ", ") }
 						}
 					}
@@ -298,6 +298,7 @@ templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, approve bool) {
 							}
 						} else {
 							@settingForm("Tags", "Tagged nodes are owned by their tags instead of a user.", "/aio/nodes/"+n.Id+"/tags", "Tags updated", confirm) {
+								<label for="tags" class="sr-only">Tags</label>
 								@combobox("tags", "tags", "none", true, choices, current)
 							}
 						}
@@ -311,7 +312,7 @@ templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, approve bool) {
 									for _, r := range listed {
 										{{ stale := !slices.Contains(advertised, r) }}
 										<label
-											class={ "label font-mono text-xs max-sm:min-h-11", templ.KV("text-warning", stale) }
+											class={ "label font-mono text-[13px] max-sm:min-h-11", templ.KV("w-fit text-warning", stale) }
 											if stale {
 												data-tooltip="Not Advertised"
 											}
@@ -436,13 +437,13 @@ templ Keys(keys []v0.AuthKey, users []auth.User, tags []v0.Tag) {
 					<tr data-owner={ ownerKey(k.Owner) } data-status={ string(k.State) }>
 						<td class="whitespace-normal wrap-anywhere" data-sort={ k.Prefix }>
 							<a href={ "/aio/keys/" + k.Id } class="sr-only">{ cmp.Or(k.Description, k.Prefix) }</a>
-							<span class="font-mono" data-copy>{ k.Prefix }</span>
-							<div class="mt-1 flex flex-wrap items-center gap-1">
+							<span class="font-mono text-[13px]" data-copy>{ k.Prefix }</span>
+							<div class="mt-1 flex items-center gap-1 whitespace-nowrap lg:flex-wrap">
 								<span class="me-1 text-xs text-muted-foreground">{ usage(k) }</span>
 								@keyBadges(k)
 							</div>
 						</td>
-						<td class="whitespace-normal wrap-break-word text-muted-foreground" data-sort={ k.Description }>{ k.Description }</td>
+						<td class="min-w-48 whitespace-normal wrap-break-word text-muted-foreground" data-sort={ k.Description }>{ k.Description }</td>
 						<td class="whitespace-normal wrap-break-word" data-sort={ ownerSort(k.Owner) }>
 							@ownerLabel(k.Owner)
 						</td>
@@ -469,7 +470,7 @@ templ Key(k *v0.AuthKey, nodes []v0.Node) {
 				@detail("Owner") {
 					@ownerLabel(k.Owner)
 				}
-				@detail("Prefix", "font-mono text-xs/5") {
+				@detail("Prefix", "font-mono text-[13px]/5") {
 					<span data-copy>{ k.Prefix }</span>
 				}
 				@detail("Options", "flex flex-wrap items-center gap-1") {
@@ -591,7 +592,7 @@ templ User(u auth.User, apiKeys []v0.APIKey) {
 					for _, k := range apiKeys {
 						<div class="flex flex-wrap items-center justify-between gap-4 px-5 py-3 max-sm:px-4">
 							<div class="grid gap-1 text-sm">
-								<span class="font-mono">{ k.Prefix }</span>
+								<span class="font-mono text-[13px]">{ k.Prefix }</span>
 								<span class="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
 									@keyStatus(string(k.State), get(k.Expiry))
 									<span>Last used { strings.ToLower(since(get(k.LastSeen))) }</span>
@@ -630,28 +631,30 @@ templ Recovery(failure, config, policy string) {
 			@heading("Recovery", "") {
 				<button class="btn">Save & Restart</button>
 			}
-			<div class="group flex flex-1 flex-col overflow-hidden rounded-xl border bg-card">
-				<div class="grid grid-cols-[1fr_auto_1fr] items-center border-b bg-muted/40 px-4 py-1 text-xs text-muted-foreground">
-					<span class="font-mono max-sm:invisible">
+			<div class="group flex flex-1 flex-col overflow-hidden rounded-xl border-2 bg-card">
+				<div class="grid grid-cols-[1fr_auto_1fr] items-center border-b bg-muted/40 px-4 py-1 text-xs text-muted-foreground max-sm:px-3">
+					<span>
 						<span class="hidden group-has-[[value=Error]:checked]:inline">Text</span>
-						<span class="group-has-[[value=Error]:checked]:hidden">HuJSON</span>
+						<span class="hidden text-warning group-has-[:checked~[data-unsaved]:not([hidden])]:inline">Unsaved</span>
+						<span class="group-has-[[value=Error]:checked]:hidden group-has-[:checked~[data-unsaved]:not([hidden])]:hidden">HuJSON</span>
 					</span>
 					<div class="flex gap-1">
 						for _, name := range tabs {
-							<label class="cursor-pointer rounded-md px-2.5 py-1 font-mono hover:text-foreground has-checked:bg-accent has-checked:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-foreground/25">
+							<label class="cursor-pointer rounded-md px-2.5 py-1 max-[359px]:px-2 has-[[data-unsaved]:not([hidden])]:text-warning! hover:text-foreground has-checked:bg-accent has-checked:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-foreground/25">
 								<input type="radio" class="sr-only" name="tab" value={ name } autocomplete="off" checked?={ name == "Error" }/>
 								{ name }
+								<span class="sr-only" data-unsaved={ strings.ToLower(name) } hidden>Unsaved</span>
 							</label>
 						}
 					</div>
 					for _, name := range tabs {
-						<div class={ "hidden justify-self-end group-has-[[value=" + name + "]:checked]:block" }>
+						<div class={ "hidden justify-self-end max-sm:[&_span]:hidden group-has-[[value=" + name + "]:checked]:block" }>
 							@docsLink(name)
 						</div>
 					}
 				</div>
 				<div class="relative hidden min-h-80 flex-1 group-has-[[value=Error]:checked]:block">
-					<pre class="absolute inset-0 overflow-y-auto px-4 py-3 text-sm/5.5 wrap-break-word whitespace-pre-wrap">@highlightError(failure)</pre>
+					<pre class="absolute inset-0 overflow-auto px-4 py-3 text-sm/5.5">@highlightError(failure)</pre>
 				</div>
 				<div class="hidden flex-1 flex-col group-has-[[value=Config]:checked]:flex">
 					@codeArea("config", config)
@@ -671,7 +674,7 @@ templ recoveryHeader(badge bool) {
 			<span class="font-semibold tracking-tight">headscale-aio</span>
 			<div class="ml-auto flex items-center gap-3">
 				if badge {
-					<span class="badge" data-variant="destructive">Recovery Mode</span>
+					<span class="badge" data-variant="destructive">Recovery</span>
 				}
 				@logout()
 			</div>
@@ -694,9 +697,10 @@ templ editor(title, submit, data, msg string) {
 		@heading(title, "") {
 			<button class="btn">{ submit }</button>
 		}
-		<div class="flex flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+		<div class="flex flex-1 flex-col overflow-hidden rounded-xl border-2 bg-card">
 			<div class="flex items-center justify-between border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-				<span class="font-mono">HuJSON</span>
+				<span class="peer text-warning" data-unsaved="data" hidden>Unsaved</span>
+				<span class="hidden peer-[[hidden]]:inline">HuJSON</span>
 				@docsLink(title)
 			</div>
 			@codeArea("data", data)
@@ -706,9 +710,8 @@ templ editor(title, submit, data, msg string) {
 }
 
 templ docsLink(name string) {
-	<a href={ docs[name].url } target="_blank" rel="noreferrer" class="hover:text-foreground">
-		<span class="max-sm:hidden">{ docs[name].label }</span>
-		Docs ↗
+	<a href={ docs[name].url } target="_blank" rel="noreferrer" class="whitespace-nowrap hover:text-foreground">
+		<span>{ docs[name].label }</span> Docs ↗
 	</a>
 }
 
@@ -736,6 +739,9 @@ templ editorScript() {
 				editor.renderer.setPadding(12);
 				editor.renderer.setScrollMargin(8, 8);
 				area.form.addEventListener('submit', () => { area.value = editor.getValue() });
+				const saved = editor.getValue();
+				el.changed = () => editor.getValue() !== saved;
+				editor.on('change', () => { area.form.querySelector(`[data-unsaved=${area.name}]`).hidden = !el.changed?.() });
 				editor.commands.removeCommands(['gotoline', 'openCommandPallete', 'openCommandPalette', 'modeSelect', 'goToNextError', 'goToPreviousError', 'showSettingsMenu']);
 				let selected = [];
 				const mark = () => {
@@ -983,13 +989,13 @@ templ pendingRow(name, typ, label, problem string) {
 	<tr data-type={ typ }>
 		<td class="whitespace-normal wrap-break-word" data-sort={ name }>
 			if strings.HasSuffix(typ, "key") {
-				<span class="font-mono whitespace-nowrap" data-copy>{ name }</span>
+				<span class="font-mono text-[13px] whitespace-nowrap" data-copy>{ name }</span>
 			} else {
 				<span class="font-medium">{ name }</span>
 			}
 		</td>
 		<td>{ label }</td>
-		<td class="whitespace-normal text-muted-foreground">{ problem }</td>
+		<td class="min-w-lg whitespace-normal text-muted-foreground">{ problem }</td>
 		<td>
 			<div class="flex justify-end">
 				{ children... }

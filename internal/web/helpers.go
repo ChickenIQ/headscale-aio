@@ -78,11 +78,11 @@ func pathID(r *http.Request) string {
 }
 
 func formUserID(r *http.Request) string {
-	if id := r.FormValue("user"); id != "" {
-		return id
+	if !r.Form.Has("user") {
+		return caller(r).ID
 	}
 
-	return caller(r).ID
+	return r.FormValue("user")
 }
 
 func formExpiry(r *http.Request) (*time.Time, error) {
