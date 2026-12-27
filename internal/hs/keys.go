@@ -2,6 +2,7 @@ package hs
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"time"
 
@@ -81,7 +82,7 @@ func (h *Headscale) CreateInternalKey(ctx context.Context, userID string) (strin
 			continue
 		}
 
-		if err := h.DeleteKey(ctx, k.Id); err != nil {
+		if err := h.DeleteKey(ctx, k.Id); err != nil && !hasStatus(err, http.StatusNotFound) {
 			return "", err
 		}
 	}
@@ -96,7 +97,7 @@ func (h *Headscale) CreateInternalKey(ctx context.Context, userID string) (strin
 			continue
 		}
 
-		if err := h.DeleteNode(ctx, n.Id); err != nil {
+		if err := h.DeleteNode(ctx, n.Id); err != nil && !hasStatus(err, http.StatusNotFound) {
 			return "", err
 		}
 	}
