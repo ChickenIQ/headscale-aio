@@ -46,10 +46,32 @@
             ${build "demo"}/bin/demo -out $out
           '';
 
-          rootfs = pkgs.runCommand "headscale-aio-rootfs" { } ''
-            mkdir -p $out/etc/ssl/certs $out/var/lib/headscale $out/var/run/headscale
-            cp ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt $out/etc/ssl/certs/ca-certificates.crt
-          '';
+          images = pkgs.linkFarm "headscale-aio-images" (
+            pkgs.lib.genAttrs [ "amd64" "arm64" ] (
+              arch:
+              pkgs.dockerTools.buildLayeredImage {
+                includeStorePaths = false;
+                name = "headscale-aio";
+                architecture = arch;
+
+                fakeRootCommands = ''
+                  install -D ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt etc/ssl/certs/ca-certificates.crt
+                  install ${self.packages.${system}.release}/headscale-aio_linux_${arch} headscale-aio
+                  install -d -o 1000 -g 1000 var/lib/headscale
+                  install -d -m 1777 tmp
+                '';
+
+                config = {
+                  Entrypoint = [ "/headscale-aio" ];
+                  User = "1000:1000";
+                  Env = [
+                    "AIO_DATA=/var/lib/headscale"
+                    "AIO_ADDR=0.0.0.0:8080"
+                  ];
+                };
+              }
+            )
+          );
 
           release = (build "app").overrideAttrs {
             installPhase = "cd $out && sha256sum * > checksums.txt";

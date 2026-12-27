@@ -30,30 +30,20 @@ jobs:
           enable_kvm: false
 
       - name: Build
-        id: vars
         run: |
-          cp -r "$(nix build .#release --no-link --print-out-paths)" dist
-          cp -r "$(nix build .#rootfs --no-link --print-out-paths)" rootfs
-          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_OUTPUT
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/setup-buildx-action@v4
+          nix build .#release -o dist
+          nix build .#images -o images
 
       - name: Push image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: |
-            ${{ steps.vars.outputs.image }}:${{ env.RELEASE }}
-            ${{ github.event_name == 'release' && !github.event.release.prerelease && format('{0}:latest', steps.vars.outputs.image) || '' }}
+        env:
+          LATEST: ${{ github.event_name == 'release' && !github.event.release.prerelease }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          podman manifest create aio docker-archive:images/amd64 docker-archive:images/arm64
+          podman manifest push --all aio "docker://$image:$RELEASE"
+          if [ "$LATEST" = true ]; then podman manifest push --all aio "docker://$image:latest"; fi
 
       - name: Move unstable tag
         if: github.event_name != 'release'
