@@ -246,12 +246,19 @@ templ page(title string, header templ.Component) {
 					body.append(...rows)
 					sorted = { path: location.pathname, column: th.cellIndex, dir }
 				}
+				let filtered = {}
 				document.addEventListener('turbo:before-cache', () => document.querySelectorAll('#secret, .toast').forEach(e => e.remove()))
 				document.addEventListener('turbo:load', () => {
 					Turbo.config.forms.confirm = confirmDialog
 					if (notice) document.getElementById('toaster').toast({ category: 'success', title: notice })
 					notice = ''
 					document.querySelectorAll('[data-server-url]').forEach(b => b.hidden = URL.parse(b.dataset.serverUrl)?.origin === location.origin)
+					if (location.pathname === filtered.path && !location.search) history.replaceState(history.state, '', filtered.search)
+					const params = new URLSearchParams(location.search)
+					document.querySelectorAll('[data-filters]').forEach(bar => {
+						bar.querySelector('[type=search]').value = params.get('q') ?? ''
+						bar.querySelectorAll('[type=checkbox]').forEach(c => c.checked = params.getAll(c.name).includes(c.value))
+					})
 					document.querySelectorAll('[data-filters] [type=search]').forEach(s => s.dispatchEvent(new Event('input', { bubbles: true })))
 					if (sorted.path !== location.pathname) sorted = {}
 					const th = document.querySelectorAll('thead th')[sorted.column]
@@ -266,17 +273,23 @@ templ page(title string, header templ.Component) {
 						e.target.parentElement.querySelectorAll('label').forEach(l => l.hidden = !l.textContent.toLowerCase().includes(q))
 						return
 					}
-					const q = bar.querySelector('[type=search]').value.trim().toLowerCase()
+					const search = bar.querySelector('[type=search]')
+					const q = search.value.trim().toLowerCase()
 					const picked = {}
 					bar.querySelectorAll(':checked').forEach(c => (picked[c.name] ??= []).push(c.value))
 					bar.querySelectorAll('details').forEach(d => d.querySelector('[data-n]').textContent = d.querySelectorAll(':checked').length || '')
 					const rows = [...bar.nextElementSibling.querySelectorAll('tbody tr')]
-					const match = tr => tr.textContent.toLowerCase().includes(q) && Object.entries(picked).every(([k, vs]) => vs.some(v => tr.dataset[k]?.split(' ').includes(v)))
+					const text = tr => [...tr.querySelectorAll('dialog')].reduce((t, d) => t.replace(d.textContent, ''), tr.textContent).toLowerCase()
+					const match = tr => text(tr).includes(q) && Object.entries(picked).every(([k, vs]) => vs.some(v => tr.dataset[k]?.split(' ').includes(v)))
 					rows.forEach(tr => tr.hidden = !match(tr))
 					const shown = rows.filter(tr => !tr.hidden).length
 					bar.nextElementSibling.querySelector('[data-no-matches]')?.toggleAttribute('hidden', shown || !rows.length)
 					const total = rows.length + ' ' + bar.dataset.noun + (rows.length === 1 ? '' : 's')
 					bar.querySelector('[data-count]').textContent = shown < rows.length ? shown + ' of ' + total : total
+					const url = new URLSearchParams([...bar.querySelectorAll(':checked')].map(c => [c.name, c.value]))
+					if (search.value) url.set('q', search.value)
+					history.replaceState(history.state, '', url.size ? '?' + url : location.pathname)
+					filtered = { path: location.pathname, search: location.search }
 				})
 				document.addEventListener('input', e => {
 					const box = e.target.closest('.combobox')
