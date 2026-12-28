@@ -1,6 +1,7 @@
 package hs
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -31,12 +32,19 @@ func New(dataDir string) (*Headscale, error) {
 		"policy.hujson": "{}",
 	}
 
-	for name, data := range defaults {
+	for name, content := range defaults {
 		path := filepath.Join(dataDir, name)
-		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
-				return nil, err
-			}
+		data, err := os.ReadFile(path)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+
+		if len(bytes.TrimSpace(data)) > 0 {
+			continue
+		}
+
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			return nil, err
 		}
 	}
 
