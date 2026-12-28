@@ -60,6 +60,17 @@ func formatHuJson(data string) string {
 	return string(b)
 }
 
+func flatten(prefix string, m map[string]any, keys map[string]bool) {
+	for k, v := range m {
+		if child, ok := v.(map[string]any); ok {
+			flatten(prefix+k+".", child, keys)
+			continue
+		}
+
+		keys[prefix+k] = true
+	}
+}
+
 func PatchHuJson(data, path string, value any) (string, error) {
 	v, err := hujson.Parse([]byte(data))
 	if err != nil {

@@ -1,6 +1,7 @@
 package hs
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -55,14 +56,22 @@ func (h *Headscale) loadConfig(data string) (*types.Config, error) {
 		return nil, err
 	}
 
-	v, err := hujson.Parse([]byte(data))
+	std, err := hujson.Standardize([]byte(data))
 	if err != nil {
 		return nil, err
 	}
 
+	var raw map[string]any
+	if err := json.Unmarshal(std, &raw); err != nil {
+		return nil, err
+	}
+
+	keys := map[string]bool{}
+	flatten("", raw, keys)
+
 	var errs []error
 	for _, key := range slices.Sorted(maps.Keys(managed)) {
-		if v.Find("/"+strings.ReplaceAll(key, ".", "/")) != nil {
+		if keys[key] {
 			errs = append(errs, fmt.Errorf("%s is managed by aio", key))
 		}
 	}
@@ -77,19 +86,22 @@ func (h *Headscale) loadConfig(data string) (*types.Config, error) {
 
 func (h *Headscale) managed() map[string]string {
 	return map[string]string{
-		"derp.server.private_key_path": filepath.Join(h.dir, "derp.key"),
-		"noise.private_key_path":       filepath.Join(h.dir, "noise.key"),
-		"database.sqlite.path":         filepath.Join(h.dir, "hs.db"),
 		"policy.path":                  filepath.Join(h.dir, "policy.hujson"),
+		"noise.private_key_path":       filepath.Join(h.dir, "noise.key"),
+		"derp.server.private_key_path": filepath.Join(h.dir, "derp.key"),
 		"tailsql.state_dir":            filepath.Join(h.dir, "tailsql"),
-		"tls.acme.cache_dir":           filepath.Join(h.dir, "cache"),
 		"unix_socket":                  filepath.Join(h.dir, "hs.sock"),
-		"unix_socket_permission":       "0600",
+		"database.sqlite.path":         filepath.Join(h.dir, "hs.db"),
 		"listen_addr":                  "127.0.0.1:0",
 		"database.type":                "sqlite",
 		"check_updates":                "false",
+		"unix_socket_permission":       "0600",
 		"policy.mode":                  "file",
 		"oidc.issuer":                  `""`,
+		"tls.acme.hostname":            `""`,
+		"tls.acme.cache_dir":           filepath.Join(h.dir, "cache"),
+		"tls.cert_path":                `""`,
+		"tls.key_path":                 `""`,
 		"cli.api_key":                  `""`,
 	}
 }
