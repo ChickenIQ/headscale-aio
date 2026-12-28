@@ -206,6 +206,7 @@ templ page(title string, header templ.Component) {
 					if (e.newState === 'open') e.target.querySelector('[data-error]')?.replaceChildren()
 				}, true)
 				const confirmDialog = (title, form, submitter) => new Promise(resolve => {
+					if ('confirmFilled' in form.dataset && ![...new FormData(form).values()].some(v => v && v !== '[]')) return resolve(true)
 					const dialog = document.getElementById('confirm')
 					const ok = dialog.querySelector('[value=ok]')
 					dialog.querySelector('h2').textContent = title

@@ -826,7 +826,8 @@ templ SSH(n *v0.Node, user, key string) {
 
 			const answer = async method => {
 				const r = await fetch('/aio/ssh-check/' + checkID, { method, body: method === 'POST' ? new URLSearchParams(new FormData(check)) : null });
-				if (!r.ok) return check.token.setCustomValidity('Invalid token'), check.token.reportValidity();
+				const msg = !r.ok && new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('.card p')?.textContent;
+				if (msg) return check.token.setCustomValidity(msg), check.token.reportValidity();
 				dialog.close();
 				check.reset();
 				term.focus();
@@ -841,7 +842,6 @@ templ SSH(n *v0.Node, user, key string) {
 			document.fonts.ready.then(() => fit.fit());
 			new ResizeObserver(() => fit.fit()).observe(el);
 			term.onResize(({ rows, cols }) => session?.resize(rows, cols));
-			term.onData(d => session ? session.input(d) : d === '\r' && connect());
 
 			line('Starting...');
 			const dir = { mode: 0o40700, dev: 0, ino: 0, nlink: 1, uid: 0, gid: 0, rdev: 0, size: 0, blksize: 0, blocks: 0, atimeMs: 0, mtimeMs: 0, ctimeMs: 0 };
@@ -852,7 +852,10 @@ templ SSH(n *v0.Node, user, key string) {
 					go.run(instance);
 					return startNode(el.dataset.key);
 				})
-				.then(connect, err => line(String(err)));
+				.then(() => {
+					term.onData(d => session ? session.input(d) : d === '\r' && connect());
+					connect();
+				}, err => line(String(err)));
 		</script>
 	}
 }
@@ -977,7 +980,11 @@ templ Pending(users, unsupported []v0.User, accounts []auth.Account, joinKeys []
 				}
 				for _, k := range apiKeys {
 					{{ owner, _ := k.Owner.GetOrEmpty().User.Get() }}
-					@pendingRow(k.Prefix, "api-key", "API Key", "Owned by “"+owner.Name+"” ("+capitalize(cmp.Or(string(roles[owner.Id]), "no role"))+"). Only service accounts should have API keys.") {
+					{{ who := "Has no owner." }}
+					if owner.Id != "" {
+						{{ who = "Owned by “" + owner.Name + "” (" + capitalize(cmp.Or(string(roles[owner.Id]), "no role")) + ")." }}
+					}
+					@pendingRow(k.Prefix, "api-key", "API Key", who+" Only service accounts should have API keys.") {
 						@dialog("Remediate", "outline", "Revoke "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/pending/api-keys/" + k.Id, "API key revoked"}, nil) {
 							Anything using it stops working.
 						}

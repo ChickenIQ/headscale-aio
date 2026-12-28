@@ -132,6 +132,7 @@ templ settingForm(title, desc, action, toast, confirm string) {
 		if confirm != "" {
 			data-turbo-confirm={ "Save " + title + "?" }
 			data-text={ confirm }
+			data-confirm-filled
 		}
 	>
 		@panelHeader(title, desc)
@@ -202,7 +203,7 @@ templ actionRow(title, desc string, badges ...templ.Component) {
 
 templ rows(tone string) {
 	<section
-		class="divide-y rounded-xl border-2 bg-card"
+		class="divide-y rounded-xl border-2 bg-card not-has-[>*]:hidden"
 		if tone != "" {
 			data-tone={ tone }
 		}
