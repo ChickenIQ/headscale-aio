@@ -23,10 +23,6 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	keys = slices.DeleteFunc(keys, func(k v0.AuthKey) bool {
-		return !a.CanFor(auth.ViewKeys, accounts[hs.OwnerID(k.Owner)]) && !s.hs.OwnsTags(a.Id, k.Owner.GetOrEmpty().Tags)
-	})
-
 	rank := func(k v0.AuthKey) int {
 		if k.State == v0.AuthKeyStateValid {
 			return 0
@@ -62,8 +58,13 @@ func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
 		return id != k.Id
 	})
 
+	owner, err := s.findTagOwner(r, k.Owner)
+	if err != nil {
+		return err
+	}
+
 	slices.SortStableFunc(nodes, byStatus)
-	return render(w, r, ui.Key(k, nodes))
+	return render(w, r, ui.Key(k, nodes, owner))
 }
 
 func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {

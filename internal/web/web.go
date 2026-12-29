@@ -93,7 +93,7 @@ func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error
 				r.With(requireFor(auth.CreateKeys, s.formOwner)).Post("/", handle(s.createKey))
 
 				r.Route("/{id}", func(r chi.Router) {
-					r.With(requireFor(auth.ViewKeys, s.keyOwner)).Get("/", handle(s.keyPage))
+					r.Get("/", handle(s.keyPage))
 					r.With(requireFor(auth.RevokeKeys, s.keyOwner)).Delete("/", handle(s.revokeKey))
 				})
 			})

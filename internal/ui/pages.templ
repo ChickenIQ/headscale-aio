@@ -431,7 +431,7 @@ templ Keys(keys []v0.AuthKey, users []v0.User, tags []v0.Tag) {
 		if len(keys) == 0 && a.Can(auth.CreateKeys) {
 			@empty("No Keys Yet", "Create a key to add devices without logging in on them.")
 		} else if len(keys) == 0 {
-			@empty("No Keys Yet", "Keys for your account show up here.")
+			@empty("No Keys Yet", "Keys show up here once someone creates one.")
 		} else {
 			@filters("key", len(keys), ownerFilter(keys, func(k v0.AuthKey) v0.UserOrTags { return k.Owner }),
 				filter{"status", "Status", choices("valid", "used", "expired", "revoked"), false})
@@ -460,7 +460,7 @@ templ Keys(keys []v0.AuthKey, users []v0.User, tags []v0.Tag) {
 	}
 }
 
-templ Key(k *v0.AuthKey, nodes []v0.Node) {
+templ Key(k *v0.AuthKey, nodes []v0.Node, owner auth.User) {
 	{{ title := cmp.Or(k.Description, k.Prefix) }}
 	@layout(title, "/aio/keys") {
 		@back("/aio/keys", "Keys")
@@ -510,7 +510,7 @@ templ Key(k *v0.AuthKey, nodes []v0.Node) {
 					}
 				}
 			}
-			if auth.CurrentUser(ctx).Can(auth.RevokeKeys) && k.State == v0.AuthKeyStateValid {
+			if auth.CurrentUser(ctx).CanFor(auth.RevokeKeys, owner) && k.State == v0.AuthKeyStateValid {
 				@danger("Revoke Key", "It can’t be used to join anymore. Nodes that already joined are not affected. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"})
 			}
 		</div>

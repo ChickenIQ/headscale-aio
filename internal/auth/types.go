@@ -46,9 +46,8 @@ type Permission int
 const (
 	LogIn Permission = iota
 	View
-	ViewKeys
-	ViewUsers
 	UseSSH
+	ViewUsers
 	RegisterDevices
 	CreateKeys
 	ManageNodes
@@ -77,7 +76,7 @@ const (
 var grants = map[Role]map[Permission]Scope{
 	Service: {},
 	Admin:   everything(),
-	Viewer:  {LogIn: Own, ApproveSSH: Own, View: Everyone, ViewKeys: Own, ViewUsers: Own},
+	Viewer:  {LogIn: Own, ApproveSSH: Own, View: Everyone, ViewUsers: Own},
 	Member:  {RegisterDevices: Own, CreateKeys: Own, ManageNodes: Own, RevokeKeys: Own, ManageTags: Own},
 	Manager: {UseSSH: Everyone, ApproveDevices: Own | LowerRoles | SameRole, ManageUsers: LowerRoles, ViewUsers: LowerRoles},
 }

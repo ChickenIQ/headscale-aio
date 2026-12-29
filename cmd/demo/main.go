@@ -110,17 +110,13 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 		return slices.DeleteFunc(slices.Clone(users), func(o v0.User) bool { return !u.CanFor(p, accounts[o.Id]) })
 	}
 
-	keys := slices.DeleteFunc(slices.Clone(d.keys), func(k v0.AuthKey) bool {
-		return !u.CanFor(auth.ViewKeys, accounts[hs.OwnerID(k.Owner)])
-	})
-
 	if !u.CanForAll(auth.ManageTags) {
 		d.tags = nil
 	}
 
 	pages := map[string]templ.Component{
 		"/aio/nodes": ui.Nodes(d.nodes, d.devices, d.tags),
-		"/aio/keys":  ui.Keys(keys, allowed(auth.CreateKeys), d.tags),
+		"/aio/keys":  ui.Keys(d.keys, allowed(auth.CreateKeys), d.tags),
 		"/aio/users": ui.Users(users, accounts),
 		"/aio/ssh-check/demo": ui.SSHCheck(&v0.AuthRequest{
 			Id:          "demo",
@@ -154,13 +150,13 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 		}
 	}
 
-	for _, k := range keys {
+	for _, k := range d.keys {
 		nodes := slices.DeleteFunc(slices.Clone(d.nodes), func(n v0.Node) bool {
 			id, _ := n.AuthKeyId.Get()
 			return id != k.Id
 		})
 
-		pages["/aio/keys/"+k.Id] = ui.Key(&k, nodes)
+		pages["/aio/keys/"+k.Id] = ui.Key(&k, nodes, accounts[hs.OwnerID(k.Owner)])
 	}
 
 	for _, o := range allowed(auth.ViewUsers) {
