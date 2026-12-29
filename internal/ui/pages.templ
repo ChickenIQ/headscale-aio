@@ -904,7 +904,7 @@ templ Secret(secret string) {
 						{ children... }
 					</section>
 					<footer>
-						<a href="" class="btn" data-turbo-action="replace">Done</a>
+						<a href="" class="btn" data-turbo-action="replace" data-done>Done</a>
 					</footer>
 					<script>document.getElementById('secret').showModal()</script>
 				</div>
@@ -928,7 +928,7 @@ templ Pending(users, unsupported []v0.User, accounts []auth.User, joinKeys []v0.
 		@heading("Pending", "")
 		{{ total := len(users) + len(unsupported) + len(accounts) + len(joinKeys) + len(apiKeys) }}
 		if total == 0 {
-			@empty("Nothing Pending", "Every user has a role and only what aio supports, every join key has an owner with a role, and every API key belongs to a service account.")
+			@empty("Nothing Pending", "Nothing needs fixing. Yet...")
 		} else {
 			@filters("item", total, filter{"type", "Type", []choice{{"unassigned", "Unassigned"}, {"orphaned", "Orphaned"}, {"unsupported", "Unsupported"}, {"join-key", "Join Key"}, {"api-key", "API Key"}}, false})
 			@table("Name", "Type", "Problem", "") {

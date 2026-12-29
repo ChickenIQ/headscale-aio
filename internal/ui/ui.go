@@ -328,24 +328,19 @@ func joined(n *v0.Node) string {
 
 func unsupportedFields(u v0.User) string {
 	var fields []string
-	for _, f := range []struct{ value, name string }{{u.Email, "an email"}, {u.DisplayName, "a display name"}, {u.ProfilePicUrl, "a profile picture"}} {
+	for _, f := range []struct{ value, name string }{{u.Email, "email"}, {u.DisplayName, "display name"}, {u.ProfilePicUrl, "profile picture"}} {
 		if f.value != "" {
 			fields = append(fields, f.name)
 		}
 	}
 
 	var text []string
-	if n := len(fields); n > 0 {
-		list := fields[n-1]
-		if n > 1 {
-			list = strings.Join(fields[:n-1], ", ") + " and " + list
-		}
-
-		text = append(text, "Has "+list+", which aio doesn’t use.")
+	if len(fields) > 0 {
+		text = append(text, "Unused fields: "+strings.Join(fields, ", ")+".")
 	}
 
 	if u.Provider != v0.UserProviderLocal {
-		text = append(text, "Comes from "+strings.ToUpper(string(u.Provider))+", which aio doesn’t support.")
+		text = append(text, strings.ToUpper(string(u.Provider))+" user.")
 	}
 
 	return strings.Join(text, " ")
