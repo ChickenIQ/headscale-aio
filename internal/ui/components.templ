@@ -193,8 +193,8 @@ templ combobox(id, name, placeholder string, multiple bool, choices []choice, se
 }
 
 templ actionRow(title, desc string, badges ...templ.Component) {
-	<div class="flex flex-wrap items-center justify-between gap-4 p-5 max-sm:p-4">
-		<div class="min-w-0 grow basis-60 max-sm:basis-full">
+	<div class="flex items-center justify-between gap-4 p-5 max-sm:p-4">
+		<div class="min-w-0 grow">
 			@panelHeader(title, desc, badges...)
 		</div>
 		{ children... }
@@ -272,7 +272,7 @@ templ filters(noun string, total int, fs ...filter) {
 				}
 			}
 		</div>
-		<span class="ml-auto text-sm whitespace-nowrap text-muted-foreground tabular-nums" data-count>{ count(total, noun) }</span>
+		<span class="ml-auto text-sm whitespace-nowrap text-muted-foreground tabular-nums max-sm:ml-2" data-count>{ count(total, noun) }</span>
 	</div>
 }
 

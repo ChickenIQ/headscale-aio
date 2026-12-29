@@ -85,8 +85,8 @@ templ page(title string, header templ.Component) {
 				.combobox [role=option] { @apply rounded-md whitespace-normal wrap-anywhere; }
 				.combobox-chips > input:first-child { @apply ps-1; }
 				.card { overflow: visible; }
-				nav.tabs { @apply h-11 p-0 max-md:gap-[clamp(0px,calc((100vw-320px)/5),1rem)] md:h-14; }
-				nav.tabs > a { @apply h-full px-1 font-normal max-md:border-0 md:px-3; }
+				nav.tabs { @apply h-11 p-0 max-md:w-full max-md:gap-[clamp(0px,calc((100vw-320px)/5),1rem)] md:h-14; }
+				nav.tabs > a { @apply h-full px-1 font-normal max-md:flex-1 max-md:border-0 md:px-3; }
 				nav.tabs > a::after { @apply inset-x-1 bottom-0 rounded-full md:inset-x-3; }
 				.badge { @apply h-auto rounded-md; }
 				.btn[data-variant=destructive] { @apply bg-[#b4232a] text-white hover:bg-[#b4232a]/80; }
@@ -153,6 +153,7 @@ templ page(title string, header templ.Component) {
 					}
 				}
 				@layer components {
+					[data-tooltip]:not(:hover, :focus-visible)::before { @apply hidden; }
 					[data-copy] { @apply -mx-1 cursor-pointer rounded px-1 hover:bg-muted; }
 					[data-copy]::after { content: ""; @apply ms-1 inline-block size-3 align-[-1px] bg-current opacity-0; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='14' height='14' x='8' y='8' rx='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/></svg>") center / contain no-repeat; }
 					[data-copy]:hover::after { @apply opacity-100; }
@@ -378,12 +379,12 @@ templ nav(section string) {
 	{{ a := auth.CurrentUser(ctx) }}
 	if a.IsValid() {
 		<header class="sticky -top-14 z-20 border-b bg-background md:top-0">
-			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
-				<a href="/aio/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
+			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+				<a href="/aio/" class="shrink-0 justify-self-start font-semibold tracking-tight">headscale-aio</a>
 				<div class="max-md:hidden">
 					@tabs(section)
 				</div>
-				<div class="ml-auto flex min-w-0 items-center gap-3">
+				<div class="ml-auto flex min-w-0 items-center gap-3 justify-self-end">
 					if a.Can(auth.EditSettings) {
 						<a href="/aio/config" class="badge" data-variant="warning" data-server-url={ config(ctx).ServerURL } data-tooltip={ "Devices connect to " + config(ctx).ServerURL + ", not this address." } data-side="bottom" data-align="end" hidden>URL Mismatch</a>
 					}

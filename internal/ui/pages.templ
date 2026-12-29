@@ -108,12 +108,12 @@ templ Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) {
 				for _, n := range nodes {
 					{{ d := devices[n.Id] }}
 					<tr data-owner={ ownerKey(n.Owner) } data-status={ status(n) } data-route={ routeKinds(n.AdvertisedRoutes) }>
-						<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
+						<td data-sort={ n.Name }>
 							<a href={ "/aio/nodes/" + n.Id } class="sr-only">{ n.Name }</a>
-							<span class="font-medium whitespace-nowrap" data-copy>
+							<span class="font-medium" data-copy>
 								{ n.Name }<span class="font-normal text-muted-foreground">{ strings.TrimPrefix(n.Fqdn, n.Name) }</span>
 							</span>
-							<div class="mt-1 flex items-center gap-1 whitespace-nowrap empty:hidden lg:flex-wrap">
+							<div class="mt-1 flex items-center gap-1 empty:hidden lg:flex-wrap">
 								if os := distro(&n, &d); os != "" {
 									<span class="me-1 text-xs text-muted-foreground">{ os }</span>
 								}
@@ -150,7 +150,7 @@ templ Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) {
 								</div>
 							}
 						</td>
-						<td class="whitespace-normal wrap-break-word" data-sort={ ownerSort(n.Owner) }>
+						<td data-sort={ ownerSort(n.Owner) }>
 							@ownerLabel(n.Owner)
 						</td>
 						<td data-sort={ stamp(get(n.LastSeen)) }>
@@ -438,16 +438,16 @@ templ Keys(keys []v0.AuthKey, users []v0.User, tags []v0.Tag) {
 			@table("Key", "Description", "Owner", "Expires") {
 				for _, k := range keys {
 					<tr data-owner={ ownerKey(k.Owner) } data-status={ string(k.State) }>
-						<td class="whitespace-normal wrap-anywhere" data-sort={ k.Prefix }>
+						<td data-sort={ k.Prefix }>
 							<a href={ "/aio/keys/" + k.Id } class="sr-only">{ cmp.Or(k.Description, k.Prefix) }</a>
 							<span class="font-mono text-[13px]" data-copy>{ k.Prefix }</span>
-							<div class="mt-1 flex items-center gap-1 whitespace-nowrap lg:flex-wrap">
+							<div class="mt-1 flex items-center gap-1 lg:flex-wrap">
 								<span class="me-1 text-xs text-muted-foreground">{ usage(k) }</span>
 								@keyBadges(k)
 							</div>
 						</td>
-						<td class="min-w-48 whitespace-normal wrap-break-word text-muted-foreground" data-sort={ k.Description }>{ k.Description }</td>
-						<td class="whitespace-normal wrap-break-word" data-sort={ ownerSort(k.Owner) }>
+						<td class="text-muted-foreground" data-sort={ k.Description }>{ k.Description }</td>
+						<td data-sort={ ownerSort(k.Owner) }>
 							@ownerLabel(k.Owner)
 						</td>
 						<td class="text-muted-foreground" data-sort={ stamp(get(k.Expiry)) }>
@@ -498,11 +498,11 @@ templ Key(k *v0.AuthKey, nodes []v0.Node, owner auth.User) {
 				@table("Node", "Owner", "Last Seen") {
 					for _, n := range nodes {
 						<tr>
-							<td class="whitespace-normal wrap-anywhere" data-sort={ n.Name }>
+							<td data-sort={ n.Name }>
 								<a href={ "/aio/nodes/" + n.Id } class="sr-only">{ n.Name }</a>
 								<span class="font-medium" data-copy>{ n.Name }</span>
 							</td>
-							<td class="whitespace-normal wrap-break-word">
+							<td>
 								@ownerLabel(n.Owner)
 							</td>
 							<td class="text-muted-foreground" data-sort={ stamp(get(n.LastSeen)) }>{ since(get(n.LastSeen)) }</td>
@@ -544,7 +544,7 @@ templ Users(users []v0.User, accounts map[string]auth.User) {
 			for _, u := range selfFirst(users, a.Id) {
 				{{ acc := accounts[u.Id] }}
 				<tr data-role={ string(acc.Role) }>
-					<td class="w-1/3 whitespace-normal wrap-break-word" data-sort={ u.Name }>
+					<td class="w-1/3" data-sort={ u.Name }>
 						if a.CanFor(auth.ViewUsers, acc) {
 							<a href={ "/aio/users/" + u.Id } class="sr-only">{ u.Name }</a>
 						}
@@ -1004,15 +1004,15 @@ templ Pending(users, unsupported []v0.User, accounts []auth.User, joinKeys []v0.
 
 templ pendingRow(name, typ, label, problem string) {
 	<tr data-type={ typ }>
-		<td class="whitespace-normal wrap-break-word" data-sort={ name }>
+		<td data-sort={ name }>
 			if strings.HasSuffix(typ, "key") {
-				<span class="font-mono text-[13px] whitespace-nowrap" data-copy>{ name }</span>
+				<span class="font-mono text-[13px]" data-copy>{ name }</span>
 			} else {
 				<span class="font-medium">{ name }</span>
 			}
 		</td>
 		<td>{ label }</td>
-		<td class="min-w-lg whitespace-normal text-muted-foreground">{ problem }</td>
+		<td class="text-muted-foreground">{ problem }</td>
 		<td>
 			<div class="flex justify-end">
 				{ children... }

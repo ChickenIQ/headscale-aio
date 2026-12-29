@@ -323,7 +323,7 @@ func joined(n *v0.Node) string {
 		return method
 	}
 
-	return method + " - " + by.LoginName
+	return method + " (" + by.LoginName + ")"
 }
 
 func unsupportedFields(u v0.User) string {
