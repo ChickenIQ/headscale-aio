@@ -30,15 +30,16 @@ type server struct {
 func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error {
 	s := &server{auth: a, hs: h}
 
-	r := newRouter(a)
+	r := newRouter()
+	r.Use(a.LoadAndSave)
 	r.Use(s.configLoader)
-	r.Use(sessionLoader(s.sessionUser))
+	r.Use(sessionLoader(s.auth.FromSession))
 
 	r.Route("/aio", func(r chi.Router) {
 		r.Get("/*", redirectTo("/aio/nodes"))
 
 		r.Group(func(r chi.Router) {
-			r.Use(rateLimiter(h.Config()))
+			r.Use(rateLimiter(h.RunningConfig()))
 			r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, ui.Login()) }))
 			r.Post("/login", handle(s.login))
 		})
@@ -103,14 +104,14 @@ func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error
 
 				r.Route("/{id}", func(r chi.Router) {
 					r.Group(func(r chi.Router) {
-						r.Use(requireFor(auth.ViewUsers, s.pathAccount))
+						r.Use(requireFor(auth.ViewUsers, s.pathUser))
 
 						r.Get("/", handle(s.userPage))
 						r.Post("/token", handle(s.resetToken))
 					})
 
 					r.Group(func(r chi.Router) {
-						r.Use(requireFor(auth.ManageUsers, s.pathAccount))
+						r.Use(requireFor(auth.ManageUsers, s.pathUser))
 
 						r.With(requireFor(auth.ManageUsers, s.formRole)).Put("/role", handle(s.setUserRole))
 						r.Put("/name", handle(s.renameUser))
@@ -193,11 +194,10 @@ func newMux(aio http.Handler) *http.ServeMux {
 	return m
 }
 
-func newRouter(a *auth.Store) *chi.Mux {
+func newRouter() *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(http.NewCrossOriginProtection().Handler)
 	r.Use(contextDetacher)
-	r.Use(a.LoadAndSave)
 	r.Use(formParser)
 
 	return r

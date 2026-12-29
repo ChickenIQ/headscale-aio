@@ -5,13 +5,12 @@ import (
 	"time"
 
 	"github.com/alexedwards/scs/v2"
-	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"gorm.io/gorm"
 )
 
 var (
-	ErrLastAdmin   = errors.New("cannot remove the last admin")
 	ErrFixedRole   = errors.New("service accounts keep their role")
+	ErrLastAdmin   = errors.New("cannot remove the last admin")
 	ErrNoUser      = errors.New("user not found")
 	errUnknownRole = errors.New("unknown role")
 )
@@ -21,16 +20,11 @@ type Store struct {
 	db *gorm.DB
 }
 
-type Account struct {
-	ID       string
-	LastSeen time.Time
+type User struct {
+	Id       string `gorm:"primaryKey"`
 	Hash     string
 	Role     Role
-}
-
-type User struct {
-	Account
-	v0.User
+	LastSeen time.Time
 }
 
 type ctxKey struct{}

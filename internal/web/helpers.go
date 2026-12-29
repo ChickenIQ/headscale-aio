@@ -79,7 +79,7 @@ func pathID(r *http.Request) string {
 
 func formUserID(r *http.Request) string {
 	if !r.Form.Has("user") {
-		return caller(r).ID
+		return caller(r).Id
 	}
 
 	return r.FormValue("user")
@@ -107,7 +107,7 @@ func (s *server) formTags(r *http.Request) ([]string, error) {
 	}
 
 	a := caller(r)
-	if len(tags) > 0 && !a.CanForAll(auth.ManageTags) && !s.hs.OwnsTags(a.ID, tags) {
+	if len(tags) > 0 && !a.CanForAll(auth.ManageTags) && !s.hs.OwnsTags(a.Id, tags) {
 		return nil, errDenied
 	}
 

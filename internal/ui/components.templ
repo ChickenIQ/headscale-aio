@@ -446,7 +446,7 @@ templ statusDot(s string) {
 	</span>
 }
 
-templ userSelect(users []auth.User, selected string) {
+templ userSelect(users []v0.User, selected string) {
 	@field("User", "user") {
 		@combobox("user", "user", "Search users", false, userChoices(users), []string{selected})
 	}
@@ -455,7 +455,7 @@ templ userSelect(users []auth.User, selected string) {
 templ roleSelect(id string, selected auth.Role, withService bool) {
 	<select id={ id } name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
 		for _, r := range []auth.Role{auth.Admin, auth.Manager, auth.Member, auth.Viewer, auth.Service} {
-			if (withService || r != auth.Service) && auth.CurrentUser(ctx).CanFor(auth.ManageUsers, auth.Account{Role: r}) {
+			if (withService || r != auth.Service) && auth.CurrentUser(ctx).CanFor(auth.ManageUsers, auth.User{Role: r}) {
 				<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
 			}
 		}

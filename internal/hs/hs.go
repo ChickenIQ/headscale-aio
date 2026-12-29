@@ -1,108 +1,106 @@
 package hs
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"time"
 
+	"github.com/chickeniq/headscale-aio/internal/store"
 	"github.com/juanfont/headscale/client"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
 	"github.com/juanfont/headscale/hscontrol/types"
 )
 
-func New(dataDir string) (*Headscale, error) {
-	dataDir, err := filepath.Abs(dataDir)
-	if err != nil {
+func New(ctx context.Context, st *store.Store) (*Headscale, error) {
+	h := &Headscale{Store: st, ready: make(chan struct{}), stopped: make(chan struct{})}
+
+	var err error
+	if h.config, err = st.LoadConfig(); err != nil {
 		return nil, err
-	}
-
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
-		return nil, err
-	}
-
-	defaults := map[string]string{
-		"config.hujson": `{"server_url": "http://127.0.0.1"}`,
-		"policy.hujson": "{}",
-	}
-
-	for name, content := range defaults {
-		path := filepath.Join(dataDir, name)
-		data, err := os.ReadFile(path)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
-
-		if len(bytes.TrimSpace(data)) > 0 {
-			continue
-		}
-
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			return nil, err
-		}
-	}
-
-	return &Headscale{dir: dataDir}, nil
-}
-
-func (h *Headscale) Start(ctx context.Context) error {
-	data, err := h.ReadConfig()
-	if err != nil {
-		return err
-	}
-
-	if h.config, err = h.loadConfig(data); err != nil {
-		return err
 	}
 
 	if h.hs, err = hscontrol.NewHeadscale(ctx, h.config); err != nil {
-		return err
+		return nil, err
 	}
 
 	if h.v0, err = client.New(client.Options{Socket: h.config.UnixSocket}); err != nil {
-		return err
+		return nil, err
 	}
 
-	httpClient := &http.Client{Transport: &http.Transport{
+	if h.v2, err = v2.NewClientWithResponses("http://headscale", v2.WithHTTPClient(&http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			if err := h.waitReady(ctx); err != nil {
+				return nil, err
+			}
+
 			return new(net.Dialer).DialContext(ctx, "unix", h.config.UnixSocket)
 		},
-	}}
-
-	h.v2, err = v2.NewClientWithResponses("http://headscale", v2.WithHTTPClient(httpClient))
-	return err
-}
-
-func (h *Headscale) WaitReady(ctx context.Context) error {
-	for {
-		rec := httptest.NewRecorder()
-		h.hs.ReadyHandler(rec, httptest.NewRequest(http.MethodGet, "/ready", nil))
-		if rec.Code == http.StatusOK {
-			return nil
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(50 * time.Millisecond):
-		}
+	}})); err != nil {
+		return nil, err
 	}
+
+	return h, nil
 }
 
 func (h *Headscale) Serve(ctx context.Context) error {
+	defer close(h.stopped)
+
+	go func() {
+		for {
+			rec := httptest.NewRecorder()
+			h.hs.ReadyHandler(rec, httptest.NewRequest(http.MethodGet, "/ready", nil))
+			if rec.Code == http.StatusOK {
+				close(h.ready)
+				return
+			}
+
+			select {
+			case <-h.stopped:
+				return
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+	}()
+
 	return h.hs.Serve(ctx)
 }
 
 func (h *Headscale) HTTPHandler() http.Handler {
-	return h.hs.HTTPHandler()
+	handler := h.hs.HTTPHandler()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := h.waitReady(r.Context()); err != nil {
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			return
+		}
+
+		handler.ServeHTTP(w, r)
+	})
 }
 
-func (h *Headscale) Config() types.Config {
+func (h *Headscale) waitReady(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-h.stopped:
+		return errors.New("headscale stopped")
+	case <-h.ready:
+		return nil
+	}
+}
+
+func (h *Headscale) WritePolicy(ctx context.Context, data string) error {
+	if err := check(h.v0.SetPolicyWithResponse(ctx, &v0.SetPolicyParams{DryRun: new(true)}, v0.SetPolicyBody{Policy: data})); err != nil {
+		return err
+	}
+
+	return h.Store.WritePolicy(data)
+}
+
+func (h *Headscale) RunningConfig() types.Config {
 	return *h.config
 }

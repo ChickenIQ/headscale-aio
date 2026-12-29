@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"flag"
 	"log"
 	"os"
 	"os/signal"
@@ -12,29 +11,32 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/store"
 	"github.com/chickeniq/headscale-aio/internal/web"
 	"golang.org/x/sync/errgroup"
 )
 
 func main() {
-	dataDir := flag.String("data", os.Getenv("AIO_DATA"), "data directory")
-	addr := flag.String("addr", cmp.Or(os.Getenv("AIO_ADDR"), "127.0.0.1:8080"), "listen address")
-	flag.Parse()
-
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx, *dataDir, *addr); err != nil {
+	if err := run(ctx); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(ctx context.Context, dataDir, addr string) error {
+func run(ctx context.Context) error {
+	dataDir, addr := os.Getenv("AIO_DATA"), cmp.Or(os.Getenv("AIO_ADDR"), "127.0.0.1:8080")
 	if dataDir == "" {
-		return errors.New("a data directory is required: set -data or AIO_DATA")
+		return errors.New("a data directory is required: set AIO_DATA")
 	}
 
-	a, err := auth.New(dataDir)
+	st, err := store.New(dataDir)
+	if err != nil {
+		return err
+	}
+
+	a, err := auth.New(st)
 	if err != nil {
 		return err
 	}
@@ -42,13 +44,8 @@ func run(ctx context.Context, dataDir, addr string) error {
 	runCtx, stop := signal.NotifyContext(ctx, web.RestartSignal)
 	defer stop()
 
-	if failure := serve(runCtx, dataDir, addr, a); failure != nil && runCtx.Err() == nil {
-		h, err := hs.New(dataDir)
-		if err != nil {
-			return err
-		}
-
-		if err := web.RunRecovery(runCtx, addr, h, a, failure); err != nil {
+	if failure := serve(runCtx, addr, st, a); failure != nil && runCtx.Err() == nil {
+		if err := web.RunRecovery(runCtx, addr, st, a, failure); err != nil {
 			return err
 		}
 	}
@@ -65,24 +62,16 @@ func run(ctx context.Context, dataDir, addr string) error {
 	return syscall.Exec(exe, os.Args, os.Environ())
 }
 
-func serve(ctx context.Context, dataDir, addr string, a *auth.Store) error {
-	h, err := hs.New(dataDir)
+func serve(ctx context.Context, addr string, st *store.Store, a *auth.Store) error {
+	h, err := hs.New(ctx, st)
 	if err != nil {
-		return err
-	}
-
-	if err := h.Start(ctx); err != nil {
 		return err
 	}
 
 	g, ctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return h.Serve(ctx) })
 	g.Go(func() error {
-		if err := h.WaitReady(ctx); err != nil {
-			return err
-		}
-
-		if !a.HasAdmin() {
+		if !a.HasAdmin() || os.Getenv("AIO_FORCE_SETUP") == "true" {
 			return web.RunSetup(ctx, addr, h, a)
 		}
 

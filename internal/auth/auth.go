@@ -2,37 +2,20 @@ package auth
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/alexedwards/scs/gormstore"
 	"github.com/alexedwards/scs/v2"
-	"github.com/glebarez/sqlite"
-	"github.com/juanfont/headscale/hscontrol/db/sqliteconfig"
-	"gorm.io/gorm"
+	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
-func New(dataDir string) (*Store, error) {
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+func New(st *store.Store) (*Store, error) {
+	db := st.DB()
+	if err := db.AutoMigrate(&User{}); err != nil {
 		return nil, err
 	}
 
-	dsn, err := sqliteconfig.Default(filepath.Join(dataDir, "aio.db")).ToURL()
-	if err != nil {
-		return nil, err
-	}
-
-	db, err := gorm.Open(sqlite.Open(dsn))
-	if err != nil {
-		return nil, err
-	}
-
-	if err := db.AutoMigrate(&Account{}); err != nil {
-		return nil, err
-	}
-
-	store, err := gormstore.New(db)
+	sessions, err := gormstore.New(db)
 	if err != nil {
 		return nil, err
 	}
@@ -42,12 +25,12 @@ func New(dataDir string) (*Store, error) {
 	sm.HashTokenInStore = true
 	sm.Cookie.Secure = true
 	sm.Cookie.Path = "/aio"
-	sm.Store = store
+	sm.Store = sessions
 
 	return &Store{SessionManager: sm, db: db}, nil
 }
 
-func (s *Store) FromSession(ctx context.Context) (Account, error) {
+func (s *Store) FromSession(ctx context.Context) (User, error) {
 	return s.FromHash(s.GetString(ctx, "hash"))
 }
 

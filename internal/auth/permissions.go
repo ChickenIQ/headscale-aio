@@ -1,20 +1,20 @@
 package auth
 
-func (a Account) Can(p Permission) bool {
+func (a User) Can(p Permission) bool {
 	return a.scope(p) != 0
 }
 
-func (a Account) CanForAll(p Permission) bool {
+func (a User) CanForAll(p Permission) bool {
 	return a.scope(p)&Everyone != 0
 }
 
-func (a Account) CanFor(p Permission, owner Account) bool {
+func (a User) CanFor(p Permission, owner User) bool {
 	s := a.scope(p)
 
 	switch {
 	case s&Everyone != 0:
 		return true
-	case owner.ID != "" && owner.ID == a.ID:
+	case owner.Id != "" && owner.Id == a.Id:
 		return s&Own != 0
 	case !owner.Role.IsValid():
 		return false
@@ -27,7 +27,7 @@ func (a Account) CanFor(p Permission, owner Account) bool {
 	return false
 }
 
-func (a Account) scope(p Permission) Scope {
+func (a User) scope(p Permission) Scope {
 	var s Scope
 	for role, perms := range grants {
 		if role == a.Role || role.rank() > 0 && a.Role.rank() >= role.rank() {
@@ -38,8 +38,8 @@ func (a Account) scope(p Permission) Scope {
 	return s
 }
 
-func (a Account) IsValid() bool {
-	return a.ID != "" && a.Role.IsValid()
+func (a User) IsValid() bool {
+	return a.Id != "" && a.Role.IsValid()
 }
 
 func (r Role) IsValid() bool {

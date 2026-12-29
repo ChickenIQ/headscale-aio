@@ -6,12 +6,12 @@ import (
 	"gorm.io/gorm"
 )
 
-func (s *Store) Create(id string, role Role) (Account, string, error) {
+func (s *Store) Create(id string, role Role) (User, string, error) {
 	if !role.IsValid() {
-		return Account{}, "", errUnknownRole
+		return User{}, "", errUnknownRole
 	}
 
-	a := Account{ID: id, Role: role}
+	a := User{Id: id, Role: role}
 	var token string
 	if a.Can(LogIn) {
 		token, a.Hash = newToken()
@@ -20,21 +20,21 @@ func (s *Store) Create(id string, role Role) (Account, string, error) {
 	return a, token, s.db.Create(&a).Error
 }
 
-func (s *Store) FromHash(hash string) (Account, error) {
+func (s *Store) FromHash(hash string) (User, error) {
 	if hash == "" {
-		return Account{}, ErrNoUser
+		return User{}, ErrNoUser
 	}
 
 	a, err := find(s.db, "hash = ?", hash)
 	if err != nil {
-		return Account{}, err
+		return User{}, err
 	}
 
 	if time.Since(a.LastSeen) < time.Minute {
 		return a, nil
 	}
 
-	return a, update(s.db, a.ID, "last_seen", time.Now())
+	return a, update(s.db, a.Id, "last_seen", time.Now())
 }
 
 func (s *Store) Delete(id string) error {
@@ -43,7 +43,7 @@ func (s *Store) Delete(id string) error {
 			return ErrLastAdmin
 		}
 
-		return tx.Delete(&Account{ID: id}).Error
+		return tx.Delete(&User{Id: id}).Error
 	})
 }
 
@@ -79,13 +79,13 @@ func (s *Store) Move(id, newID string) error {
 	return update(s.db, id, "id", newID)
 }
 
-func (s *Store) Find(id string) (Account, error) {
+func (s *Store) Find(id string) (User, error) {
 	return find(s.db, "id = ?", id)
 }
 
-func (s *Store) List() ([]Account, error) {
-	var accounts []Account
-	return accounts, s.db.Find(&accounts).Error
+func (s *Store) List() ([]User, error) {
+	var users []User
+	return users, s.db.Find(&users).Error
 }
 
 func (s *Store) HasAdmin() bool {

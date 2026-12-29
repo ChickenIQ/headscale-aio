@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	"github.com/go-chi/httprate"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -63,7 +64,7 @@ func require(p auth.Permission) func(http.Handler) http.Handler {
 	return requireFor(p, nil)
 }
 
-func requireFor(p auth.Permission, owner func(*http.Request) (auth.Account, error)) func(http.Handler) http.Handler {
+func requireFor(p auth.Permission, owner func(*http.Request) (auth.User, error)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			u := caller(r)
@@ -119,26 +120,26 @@ func rateLimiter(cfg types.Config) func(http.Handler) http.Handler {
 
 func (s *server) configLoader(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(ui.WithConfig(r.Context(), s.hs.Config())))
+		next.ServeHTTP(w, r.WithContext(ui.WithConfig(r.Context(), s.hs.RunningConfig())))
 	})
 }
 
-func (s *server) findOwner(id string) (auth.Account, error) {
+func (s *server) findOwner(id string) (auth.User, error) {
 	a, err := s.auth.Find(id)
 	if errors.Is(err, auth.ErrNoUser) {
-		return auth.Account{}, nil
+		return auth.User{}, nil
 	}
 
 	return a, err
 }
 
-func (s *server) findTagOwner(r *http.Request, o v0.UserOrTags) (auth.Account, error) {
+func (s *server) findTagOwner(r *http.Request, o v0.UserOrTags) (auth.User, error) {
 	a := caller(r)
-	if s.hs.OwnsTags(a.ID, o.GetOrEmpty().Tags) {
-		return a.Account, nil
+	if s.hs.OwnsTags(a.Id, o.GetOrEmpty().Tags) {
+		return a, nil
 	}
 
-	return s.findOwner(auth.OwnerID(o))
+	return s.findOwner(hs.OwnerID(o))
 }
 
 func (s *server) fetchTags(r *http.Request) ([]v0.Tag, error) {
@@ -147,67 +148,67 @@ func (s *server) fetchTags(r *http.Request) ([]v0.Tag, error) {
 		return s.hs.FetchTags(r.Context())
 	}
 
-	return s.hs.FetchOwnedTags(r.Context(), a.ID)
+	return s.hs.FetchOwnedTags(r.Context(), a.Id)
 }
 
-func (s *server) formOwner(r *http.Request) (auth.Account, error) {
+func (s *server) formOwner(r *http.Request) (auth.User, error) {
 	return s.auth.Find(formUserID(r))
 }
 
-func (s *server) formRole(r *http.Request) (auth.Account, error) {
+func (s *server) formRole(r *http.Request) (auth.User, error) {
 	role := auth.Role(r.FormValue("role"))
 	if !role.IsValid() {
-		return auth.Account{}, errDenied
+		return auth.User{}, errDenied
 	}
 
-	return auth.Account{Role: role}, nil
+	return auth.User{Role: role}, nil
 }
 
-func (s *server) pathAccount(r *http.Request) (auth.Account, error) {
+func (s *server) pathUser(r *http.Request) (auth.User, error) {
 	return s.auth.Find(pathID(r))
 }
 
-func (s *server) nodeOwner(r *http.Request) (auth.Account, error) {
+func (s *server) nodeOwner(r *http.Request) (auth.User, error) {
 	n, err := s.hs.FetchNode(r.Context(), pathID(r))
 	if err != nil {
-		return auth.Account{}, err
+		return auth.User{}, err
 	}
 
 	return s.findTagOwner(r, n.Owner)
 }
 
-func (s *server) keyOwner(r *http.Request) (auth.Account, error) {
+func (s *server) keyOwner(r *http.Request) (auth.User, error) {
 	k, err := s.hs.FetchKey(r.Context(), pathID(r))
 	if err != nil {
-		return auth.Account{}, err
+		return auth.User{}, err
 	}
 
 	return s.findTagOwner(r, k.Owner)
 }
 
-func (s *server) registrationOwner(r *http.Request) (auth.Account, error) {
+func (s *server) registrationOwner(r *http.Request) (auth.User, error) {
 	if _, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), v0.AuthRequestKindRegistration); err != nil {
-		return auth.Account{}, err
+		return auth.User{}, err
 	}
 
-	return caller(r).Account, nil
+	return caller(r), nil
 }
 
-func (s *server) sshCheckOwner(r *http.Request) (auth.Account, error) {
+func (s *server) sshCheckOwner(r *http.Request) (auth.User, error) {
 	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), v0.AuthRequestKindSshCheck)
 	if err != nil {
-		return auth.Account{}, err
+		return auth.User{}, err
 	}
 
 	src, err := req.Source.Get()
 	if err != nil {
-		return auth.Account{}, err
+		return auth.User{}, err
 	}
 
 	n, err := s.hs.FetchNode(r.Context(), src.Id)
 	if err != nil {
-		return auth.Account{}, err
+		return auth.User{}, err
 	}
 
-	return s.findOwner(auth.OwnerID(n.Owner))
+	return s.findOwner(hs.OwnerID(n.Owner))
 }

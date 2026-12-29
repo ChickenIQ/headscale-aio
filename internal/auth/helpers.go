@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"gorm.io/gorm"
 )
 
@@ -18,13 +17,8 @@ func Hash(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func OwnerID(o v0.UserOrTags) string {
-	u, _ := o.GetOrEmpty().User.Get()
-	return u.Id
-}
-
 func update(db *gorm.DB, id, column string, value any) error {
-	res := db.Model(&Account{ID: id}).Update(column, value)
+	res := db.Model(&User{Id: id}).Update(column, value)
 	if res.Error == nil && res.RowsAffected == 0 {
 		return ErrNoUser
 	}
@@ -32,15 +26,15 @@ func update(db *gorm.DB, id, column string, value any) error {
 	return res.Error
 }
 
-func find(db *gorm.DB, conds ...any) (Account, error) {
-	var a Account
+func find(db *gorm.DB, conds ...any) (User, error) {
+	var a User
 	res := db.Limit(1).Find(&a, conds...)
 	if res.Error != nil {
-		return Account{}, res.Error
+		return User{}, res.Error
 	}
 
 	if res.RowsAffected == 0 {
-		return Account{}, ErrNoUser
+		return User{}, ErrNoUser
 	}
 
 	return a, nil

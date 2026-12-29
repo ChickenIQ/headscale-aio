@@ -73,7 +73,7 @@ func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
 		return back(w, r)
 	}
 
-	key, err := s.hs.CreateInternalKey(r.Context(), a.ID)
+	key, err := s.hs.CreateInternalKey(r.Context(), a.Id)
 	if err != nil {
 		return err
 	}
@@ -178,12 +178,12 @@ func (s *server) registerPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	users, err := s.fetchUsers(r.Context())
+	users, accounts, err := s.fetchUsers(r.Context())
 	if err != nil {
 		return err
 	}
 
-	users = slices.DeleteFunc(users, func(u auth.User) bool { return !caller(r).CanFor(auth.RegisterDevices, u.Account) })
+	users = slices.DeleteFunc(users, func(u v0.User) bool { return !caller(r).CanFor(auth.RegisterDevices, accounts[u.Id]) })
 	return render(w, r, ui.Register(req, users))
 }
 
@@ -206,12 +206,12 @@ func (s *server) sshCheckPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) approveSSHCheck(w http.ResponseWriter, r *http.Request) error {
-	a, err := s.formAccount(r)
+	a, err := s.tokenUser(r)
 	if err != nil {
 		return err
 	}
 
-	if a.ID != caller(r).ID {
+	if a.Id != caller(r).Id {
 		return errToken
 	}
 

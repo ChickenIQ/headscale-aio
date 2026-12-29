@@ -110,7 +110,7 @@ func (h *Headscale) RegisterNode(ctx context.Context, authID, userID string) (*v
 
 	// Until hs adds a better way
 	// https://github.com/juanfont/headscale/issues/3953
-	if !h.Config().Node.DeviceApproval || known {
+	if !h.RunningConfig().Node.DeviceApproval || known {
 		return n, nil
 	}
 

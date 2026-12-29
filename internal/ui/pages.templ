@@ -41,13 +41,13 @@ templ Setup() {
 	}
 }
 
-templ Register(req *v0.AuthRequest, users []auth.User) {
+templ Register(req *v0.AuthRequest, users []v0.User) {
 	@layout("Add Device", "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@centered() {
 			@formCard("Add "+req.Hostname+"?", joinText(ctx), "Device added") {
 				if len(users) > 1 {
-					@userSelect(users, a.ID)
+					@userSelect(users, a.Id)
 				}
 				<div class="grid grid-cols-2 gap-2">
 					<button class="btn" data-variant="outline" form="reject">Reject</button>
@@ -172,7 +172,7 @@ templ Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) {
 	}
 }
 
-templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, owner auth.Account) {
+templ Node(n *v0.Node, d *v2.Device, tags []v0.Tag, owner auth.User) {
 	@layout(n.Name, "/aio/nodes") {
 		{{ a := auth.CurrentUser(ctx) }}
 		{{ manage := a.CanFor(auth.ManageNodes, owner) }}
@@ -402,7 +402,7 @@ templ approvalRow(n *v0.Node, approve bool) {
 	}
 }
 
-templ Keys(keys []v0.AuthKey, users []auth.User, tags []v0.Tag) {
+templ Keys(keys []v0.AuthKey, users []v0.User, tags []v0.Tag) {
 	@layout("Keys", "/aio/keys") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@heading("Keys", "") {
@@ -410,7 +410,7 @@ templ Keys(keys []v0.AuthKey, users []auth.User, tags []v0.Tag) {
 				@dialog("Create Key", "primary", "Create a Key", action{"Create Key", "", "post", "/aio/keys", ""}, nil) {
 					@textField("Description", "description", "")
 					if len(users) > 1 {
-						@userSelect(users, a.ID)
+						@userSelect(users, a.Id)
 					}
 					if choices := tagChoices(tags, nil); len(choices) > 0 {
 						@field("Tags (overrides user)", "tags") {
@@ -526,7 +526,7 @@ templ keyBadges(k v0.AuthKey) {
 	}
 }
 
-templ Users(users []auth.User) {
+templ Users(users []v0.User, accounts map[string]auth.User) {
 	@layout("Users", "/aio/users") {
 		{{ a := auth.CurrentUser(ctx) }}
 		@heading("Users", "") {
@@ -541,54 +541,60 @@ templ Users(users []auth.User) {
 		}
 		@filters("user", len(users), filter{"role", "Role", choices("admin", "manager", "member", "viewer", "service"), false})
 		@table("Username", "Role", "Nodes", "Last Seen") {
-			for _, u := range users {
-				<tr data-role={ string(u.Role) }>
+			for _, u := range selfFirst(users, a.Id) {
+				{{ acc := accounts[u.Id] }}
+				<tr data-role={ string(acc.Role) }>
 					<td class="w-1/3 whitespace-normal wrap-break-word" data-sort={ u.Name }>
-						if a.CanFor(auth.ViewUsers, u.Account) {
-							<a href={ "/aio/users/" + u.ID } class="sr-only">{ u.Name }</a>
+						if a.CanFor(auth.ViewUsers, acc) {
+							<a href={ "/aio/users/" + u.Id } class="sr-only">{ u.Name }</a>
 						}
 						<span class="font-medium" data-copy>
 							@email(u.Name)
 						</span>
 					</td>
-					<td class="capitalize">{ string(u.Role) }</td>
+					<td class="capitalize">
+						{ string(acc.Role) }
+						if u.Id == a.Id {
+							<span class="text-muted-foreground normal-case">(you)</span>
+						}
+					</td>
 					<td>{ strconv.FormatInt(u.NodeCount, 10) }</td>
-					<td class="text-muted-foreground" data-sort={ stamp(u.LastSeen) }>{ since(u.LastSeen) }</td>
+					<td class="text-muted-foreground" data-sort={ stamp(acc.LastSeen) }>{ since(acc.LastSeen) }</td>
 				</tr>
 			}
 		}
 	}
 }
 
-templ User(u auth.User, apiKeys []v0.APIKey) {
+templ User(u v0.User, acc auth.User, apiKeys []v0.APIKey) {
 	@layout(u.Name, "/aio/users") {
-		{{ manage := auth.CurrentUser(ctx).CanFor(auth.ManageUsers, u.Account) }}
+		{{ manage := auth.CurrentUser(ctx).CanFor(auth.ManageUsers, acc) }}
 		@back("/aio/users", "Users")
 		@heading(u.Name, "")
 		<div class="grid gap-4">
 			if manage {
 				@rows("") {
-					@settingForm("Username", "Used in the policy as <username>@.", "/aio/users/"+u.ID+"/name", "User renamed", "") {
+					@settingForm("Username", "Used in the policy as <username>@.", "/aio/users/"+u.Id+"/name", "User renamed", "") {
 						@nameInput("Username", u.Name)
 					}
-					if u.Role != auth.Service {
-						@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/aio/users/"+u.ID+"/role", "Role updated", "") {
-							@roleSelect("role", u.Role, false)
+					if acc.Role != auth.Service {
+						@settingForm("Role", "Viewers only look, members manage their own nodes and keys, managers also manage users, admins manage everything.", "/aio/users/"+u.Id+"/role", "Role updated", "") {
+							@roleSelect("role", acc.Role, false)
 						}
 					}
 				}
 			}
-			if u.Can(auth.LogIn) {
+			if acc.Can(auth.LogIn) {
 				@rows("") {
 					@actionRow("Login Token", "Create a new token to log in with. Their current token stops working.") {
-						@confirmButton("Create a New Token for "+u.Name+"?", "Their current token stops working.", action{"New Token", "outline", "post", "/aio/users/" + u.ID + "/token", ""})
+						@confirmButton("Create a New Token for "+u.Name+"?", "Their current token stops working.", action{"New Token", "outline", "post", "/aio/users/" + u.Id + "/token", ""})
 					}
 				}
 			}
-			if u.Role == auth.Service {
+			if acc.Role == auth.Service {
 				@rows("") {
 					@actionRow("API Keys", "Full access to headscale’s API, for scripts and tools.") {
-						@dialog("Create API Key", "outline", "Create an API Key", action{"Create API Key", "", "post", "/aio/users/" + u.ID + "/api-keys", ""}, nil) {
+						@dialog("Create API Key", "outline", "Create an API Key", action{"Create API Key", "", "post", "/aio/users/" + u.Id + "/api-keys", ""}, nil) {
 							@daysField("90")
 						}
 					}
@@ -602,14 +608,14 @@ templ User(u auth.User, apiKeys []v0.APIKey) {
 								</span>
 							</div>
 							if k.State == v0.APIKeyStateValid {
-								@confirmButton("Revoke "+k.Prefix+"?", "Anything using it stops working.", action{"Revoke", "ghost", "delete", "/aio/users/" + u.ID + "/api-keys/" + k.Id, "API key revoked"})
+								@confirmButton("Revoke "+k.Prefix+"?", "Anything using it stops working.", action{"Revoke", "ghost", "delete", "/aio/users/" + u.Id + "/api-keys/" + k.Id, "API key revoked"})
 							}
 						</div>
 					}
 				}
 			}
 			if manage {
-				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", action{"Delete", "destructive", "delete", "/aio/users/" + u.ID, "User deleted"})
+				@danger("Delete User", "Their nodes are deleted too. This cannot be undone.", "Delete "+u.Name+"?", action{"Delete", "destructive", "delete", "/aio/users/" + u.Id, "User deleted"})
 			}
 		</div>
 	}
@@ -917,7 +923,7 @@ templ Error(msg string) {
 	}
 }
 
-templ Pending(users, unsupported []v0.User, accounts []auth.Account, joinKeys []v0.AuthKey, apiKeys []v0.APIKey, roles map[string]auth.Role) {
+templ Pending(users, unsupported []v0.User, accounts []auth.User, joinKeys []v0.AuthKey, apiKeys []v0.APIKey, roles map[string]auth.Role) {
 	@layout("Pending", "/aio/pending") {
 		@heading("Pending", "")
 		{{ total := len(users) + len(unsupported) + len(accounts) + len(joinKeys) + len(apiKeys) }}
@@ -958,11 +964,12 @@ templ Pending(users, unsupported []v0.User, accounts []auth.Account, joinKeys []
 					}
 				}
 				for _, a := range accounts {
-					@pendingRow("User #"+a.ID, "orphaned", "Orphaned", capitalize(string(a.Role))+" account without a headscale user.") {
-						@dialog("Remediate", "outline", "Recreate User #"+a.ID+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.ID + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.ID, "Account deleted"}) {
+					{{ name := "User #" + a.Id }}
+					@pendingRow(name, "orphaned", "Orphaned", capitalize(string(a.Role))+" account without a headscale user.") {
+						@dialog("Remediate", "outline", "Recreate "+name+"?", action{"Recreate", "", "post", "/aio/pending/accounts/" + a.Id + "/user", "User recreated"}, &action{"Delete Account", "destructive", "delete", "/aio/pending/accounts/" + a.Id, "Account deleted"}) {
 							<p class="text-sm text-muted-foreground">Recreating keeps the account’s role and token. Deleting makes its token stop working.</p>
-							@field("Username", "search-name-"+a.ID) {
-								<input id={ "search-name-" + a.ID } class="input" type="text" name="name" autocomplete="off" spellcheck="false"/>
+							@field("Username", "search-name-"+a.Id) {
+								<input id={ "search-name-" + a.Id } class="input" type="text" name="name" autocomplete="off" spellcheck="false"/>
 							}
 						}
 					}

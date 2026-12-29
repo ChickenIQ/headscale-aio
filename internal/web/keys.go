@@ -13,14 +13,9 @@ import (
 
 func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 	a := caller(r)
-	all, err := s.fetchUsers(r.Context())
+	users, accounts, err := s.fetchUsers(r.Context())
 	if err != nil {
 		return err
-	}
-
-	owners := map[string]auth.Account{}
-	for _, u := range all {
-		owners[u.ID] = u.Account
 	}
 
 	keys, err := s.hs.FetchKeys(r.Context())
@@ -29,7 +24,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	keys = slices.DeleteFunc(keys, func(k v0.AuthKey) bool {
-		return !a.CanFor(auth.ViewKeys, owners[auth.OwnerID(k.Owner)]) && !s.hs.OwnsTags(a.ID, k.Owner.GetOrEmpty().Tags)
+		return !a.CanFor(auth.ViewKeys, accounts[hs.OwnerID(k.Owner)]) && !s.hs.OwnsTags(a.Id, k.Owner.GetOrEmpty().Tags)
 	})
 
 	rank := func(k v0.AuthKey) int {
@@ -41,8 +36,7 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	slices.SortStableFunc(keys, func(a, b v0.AuthKey) int { return rank(a) - rank(b) })
-
-	users := slices.DeleteFunc(all, func(u auth.User) bool { return !a.CanFor(auth.CreateKeys, u.Account) })
+	users = slices.DeleteFunc(users, func(u v0.User) bool { return !a.CanFor(auth.CreateKeys, accounts[u.Id]) })
 
 	tags, err := s.fetchTags(r)
 	if err != nil {
@@ -94,10 +88,10 @@ func (s *server) createKey(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	userID := new(owner.ID)
+	userID := new(owner.Id)
 	var keyTags *[]string
 	if len(tags) > 0 {
-		userID, keyTags, owner = nil, &tags, a.Account
+		userID, keyTags, owner = nil, &tags, a
 	}
 
 	body := v0.CreateAuthKeyBody{

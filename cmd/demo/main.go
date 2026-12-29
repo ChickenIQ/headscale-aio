@@ -12,6 +12,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -37,7 +38,7 @@ func main() {
 
 	d := newData()
 	admin := d.users[0]
-	fresh := data{users: []auth.User{user("1", "admin", auth.Admin, 0, 0)}}
+	fresh := data{users: []auth.User{user("1", auth.Admin, 0)}, names: map[string]string{"1": "admin"}}
 	allPages := sitePages(d, admin)
 
 	addSite("fresh", admin, sitePages(fresh, admin), allPages, "not found")
@@ -93,17 +94,24 @@ func write(name, content string) {
 }
 
 func sitePages(d data, u auth.User) map[string]templ.Component {
-	accounts := map[string]auth.Account{}
-	for _, o := range d.users {
-		accounts[o.ID] = o.Account
+	nodes := map[string]int64{}
+	for _, n := range d.nodes {
+		nodes[hs.OwnerID(n.Owner)]++
 	}
 
-	allowed := func(p auth.Permission) []auth.User {
-		return slices.DeleteFunc(slices.Clone(d.users), func(o auth.User) bool { return !u.CanFor(p, o.Account) })
+	accounts := map[string]auth.User{}
+	var users []v0.User
+	for _, o := range d.users {
+		accounts[o.Id] = o
+		users = append(users, v0.User{Id: o.Id, Name: d.names[o.Id], NodeCount: nodes[o.Id]})
+	}
+
+	allowed := func(p auth.Permission) []v0.User {
+		return slices.DeleteFunc(slices.Clone(users), func(o v0.User) bool { return !u.CanFor(p, accounts[o.Id]) })
 	}
 
 	keys := slices.DeleteFunc(slices.Clone(d.keys), func(k v0.AuthKey) bool {
-		return !u.CanFor(auth.ViewKeys, accounts[auth.OwnerID(k.Owner)])
+		return !u.CanFor(auth.ViewKeys, accounts[hs.OwnerID(k.Owner)])
 	})
 
 	if !u.CanForAll(auth.ManageTags) {
@@ -113,7 +121,7 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 	pages := map[string]templ.Component{
 		"/aio/nodes": ui.Nodes(d.nodes, d.devices, d.tags),
 		"/aio/keys":  ui.Keys(keys, allowed(auth.CreateKeys), d.tags),
-		"/aio/users": ui.Users(d.users),
+		"/aio/users": ui.Users(users, accounts),
 		"/aio/ssh-check/demo": ui.SSHCheck(&v0.AuthRequest{
 			Id:          "demo",
 			Source:      nullable.NewNullableWithValue(v0.SSHCheckNodeReference{Name: "thinkpad"}),
@@ -140,7 +148,7 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 
 	for _, n := range d.nodes {
 		device := d.devices[n.Id]
-		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags, accounts[auth.OwnerID(n.Owner)])
+		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags, accounts[hs.OwnerID(n.Owner)])
 		if u.Can(auth.UseSSH) && device.SshEnabled != nil {
 			pages["/aio/nodes/"+n.Id+"/ssh"] = ui.SSH(&n, "root", "")
 		}
@@ -157,11 +165,11 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 
 	for _, o := range allowed(auth.ViewUsers) {
 		var apiKeys []v0.APIKey
-		if o.Role == auth.Service {
+		if accounts[o.Id].Role == auth.Service {
 			apiKeys = d.apiKeys
 		}
 
-		pages["/aio/users/"+o.ID] = ui.User(o, apiKeys)
+		pages["/aio/users/"+o.Id] = ui.User(o, accounts[o.Id], apiKeys)
 	}
 
 	return pages

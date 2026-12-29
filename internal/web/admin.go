@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/hs"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
@@ -34,15 +35,15 @@ func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {
 
 	roles := map[string]auth.Role{}
 	for _, a := range accounts {
-		roles[a.ID] = a.Role
+		roles[a.Id] = a.Role
 	}
 
 	unsupported := slices.DeleteFunc(slices.Clone(users), func(u v0.User) bool {
 		return u.Email == "" && u.DisplayName == "" && u.ProfilePicUrl == "" && u.Provider == v0.UserProviderLocal
 	})
 
-	accounts = slices.DeleteFunc(accounts, func(a auth.Account) bool {
-		return slices.ContainsFunc(users, func(u v0.User) bool { return u.Id == a.ID })
+	accounts = slices.DeleteFunc(accounts, func(a auth.User) bool {
+		return slices.ContainsFunc(users, func(u v0.User) bool { return u.Id == a.Id })
 	})
 
 	users = slices.DeleteFunc(users, func(u v0.User) bool {
@@ -56,7 +57,7 @@ func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	joinKeys = slices.DeleteFunc(joinKeys, func(k v0.AuthKey) bool {
-		owner := auth.OwnerID(k.Owner)
+		owner := hs.OwnerID(k.Owner)
 		_, ok := roles[owner]
 		return k.State != v0.AuthKeyStateValid || owner == "" || ok
 	})
@@ -65,11 +66,12 @@ func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) createAccount(w http.ResponseWriter, r *http.Request) error {
-	if _, err := s.hs.FetchUser(r.Context(), pathID(r)); err != nil {
+	hu, err := s.hs.FetchUser(r.Context(), pathID(r))
+	if err != nil {
 		return err
 	}
 
-	a, token, err := s.auth.Create(pathID(r), auth.Role(r.FormValue("role")))
+	a, token, err := s.auth.Create(hu.Id, auth.Role(r.FormValue("role")))
 	if err != nil {
 		return err
 	}

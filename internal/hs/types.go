@@ -3,6 +3,7 @@ package hs
 import (
 	"errors"
 
+	"github.com/chickeniq/headscale-aio/internal/store"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol"
@@ -21,5 +22,8 @@ type Headscale struct {
 	v0     *v0.ClientWithResponses
 	hs     *hscontrol.Headscale
 	config *types.Config
-	dir    string
+
+	ready   chan struct{}
+	stopped chan struct{}
+	*store.Store
 }

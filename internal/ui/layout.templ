@@ -367,7 +367,6 @@ templ nav(section string) {
 					if a.Can(auth.EditSettings) {
 						<a href="/aio/config" class="badge" data-variant="warning" data-server-url={ config(ctx).ServerURL } data-tooltip={ "Devices connect to " + config(ctx).ServerURL + ", not this address." } data-side="bottom" data-align="end" hidden>URL Mismatch</a>
 					}
-					<a href={ "/aio/users/" + a.ID } class="truncate text-sm text-muted-foreground hover:text-foreground">{ a.Name }</a>
 					@logout()
 				</div>
 			</div>

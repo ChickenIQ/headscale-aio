@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/dustin/go-humanize"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	v2 "github.com/juanfont/headscale/gen/client/v2"
@@ -269,10 +268,19 @@ func count(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
-func userChoices(users []auth.User) []choice {
+func selfFirst(users []v0.User, id string) []v0.User {
+	i := slices.IndexFunc(users, func(u v0.User) bool { return u.Id == id })
+	if i <= 0 {
+		return users
+	}
+
+	return slices.Concat(users[i:i+1], users[:i], users[i+1:])
+}
+
+func userChoices(users []v0.User) []choice {
 	choices := make([]choice, len(users))
 	for i, u := range users {
-		choices[i] = choice{u.ID, u.Name}
+		choices[i] = choice{u.Id, u.Name}
 	}
 
 	return choices

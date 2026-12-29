@@ -9,10 +9,11 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/ui"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) error {
-	a, err := s.formAccount(r)
+	a, err := s.tokenUser(r)
 	if err != nil {
 		return err
 	}
@@ -32,40 +33,44 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
 	return redirect(w, r, "/aio/login")
 }
 
-func (s *server) formAccount(r *http.Request) (auth.Account, error) {
+func (s *server) tokenUser(r *http.Request) (auth.User, error) {
 	acc, err := s.auth.FromHash(auth.Hash(strings.TrimSpace(r.FormValue("token"))))
 	if errors.Is(err, auth.ErrNoUser) {
-		return auth.Account{}, errToken
+		return auth.User{}, errToken
 	}
 
 	return acc, err
 }
 
 func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
-	users, err := s.fetchUsers(r.Context())
+	users, accounts, err := s.fetchUsers(r.Context())
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, ui.Users(users))
+	return render(w, r, ui.Users(users, accounts))
 }
 
 func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
-	u, err := s.fetchUser(r.Context(), pathID(r))
+	a, err := s.auth.Find(pathID(r))
 	if err != nil {
 		return err
 	}
 
-	if u.Role != auth.Service {
-		return render(w, r, ui.User(u, nil))
-	}
-
-	apiKeys, err := s.hs.FetchAPIKeys(r.Context(), u.ID)
+	u, err := s.hs.FetchUser(r.Context(), a.Id)
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, ui.User(u, apiKeys))
+	var apiKeys []v0.APIKey
+	if a.Role == auth.Service {
+		apiKeys, err = s.hs.FetchAPIKeys(r.Context(), a.Id)
+		if err != nil {
+			return err
+		}
+	}
+
+	return render(w, r, ui.User(*u, a, apiKeys))
 }
 
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
@@ -75,7 +80,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if !a.Can(auth.LogIn) {
-		return redirect(w, r, "/aio/users/"+a.ID)
+		return redirect(w, r, "/aio/users/"+a.Id)
 	}
 
 	return render(w, r, ui.Secret(token))
@@ -113,7 +118,7 @@ func (s *server) resetToken(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if id == caller(r).ID {
+	if id == caller(r).Id {
 		if err := s.auth.Renew(r.Context(), auth.Hash(token)); err != nil {
 			return err
 		}
@@ -162,55 +167,32 @@ func (s *server) revokeAPIKey(w http.ResponseWriter, r *http.Request) error {
 	return redirect(w, r, "/aio/users/"+pathID(r))
 }
 
-func (s *server) fetchUsers(ctx context.Context) ([]auth.User, error) {
-	accounts, err := s.auth.List()
+func (s *server) fetchUsers(ctx context.Context) ([]v0.User, map[string]auth.User, error) {
+	list, err := s.auth.List()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	hsUsers, err := s.hs.FetchUsers(ctx)
+	users, err := s.hs.FetchUsers(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	var users []auth.User
-	for _, hu := range hsUsers {
-		i := slices.IndexFunc(accounts, func(a auth.Account) bool { return a.ID == hu.Id })
-		if i >= 0 {
-			users = append(users, auth.User{Account: accounts[i], User: hu})
-		}
+	accounts := map[string]auth.User{}
+	for _, a := range list {
+		accounts[a.Id] = a
 	}
 
-	return users, nil
+	return slices.DeleteFunc(users, func(u v0.User) bool {
+		_, ok := accounts[u.Id]
+		return !ok
+	}), accounts, nil
 }
 
-func (s *server) fetchUser(ctx context.Context, id string) (auth.User, error) {
-	a, err := s.auth.Find(id)
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	hu, err := s.hs.FetchUser(ctx, id)
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	return auth.User{Account: a, User: *hu}, nil
-}
-
-func (s *server) sessionUser(ctx context.Context) (auth.User, error) {
-	a, err := s.auth.FromSession(ctx)
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	return s.fetchUser(ctx, a.ID)
-}
-
-func (s *server) addUser(ctx context.Context, name string, role auth.Role) (auth.Account, string, error) {
+func (s *server) addUser(ctx context.Context, name string, role auth.Role) (auth.User, string, error) {
 	hu, err := s.hs.CreateUser(ctx, name)
 	if err != nil {
-		return auth.Account{}, "", err
+		return auth.User{}, "", err
 	}
 
 	return s.auth.Create(hu.Id, role)
