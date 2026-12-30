@@ -12,7 +12,7 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/juanfont/headscale/hscontrol/types"
@@ -27,10 +27,10 @@ var (
 )
 
 var replies = map[string]string{
-	"invalid":    render(auth.User{}, ui.ErrorToast("name is not a valid username: at least 2 characters, starting with a letter or a digit")),
-	"key":        render(auth.User{}, ui.KeySecret("hskey-auth-demo-not-a-real-key")),
-	"token":      render(auth.User{}, ui.Secret("hsaio_DEMO-NOT-A-REAL-TOKEN")),
-	"restarting": render(auth.User{}, ui.Restarting()),
+	"invalid":    render(auth.Account{}, ui.ErrorToast("name is not a valid username: at least 2 characters, starting with a letter or a digit")),
+	"key":        render(auth.Account{}, ui.KeySecret("hskey-auth-demo-not-a-real-key")),
+	"token":      render(auth.Account{}, ui.Secret("hsaio_DEMO-NOT-A-REAL-TOKEN")),
+	"restarting": render(auth.Account{}, ui.Restarting()),
 }
 
 func main() {
@@ -38,12 +38,14 @@ func main() {
 
 	d := newData()
 	admin := d.users[0]
-	fresh := data{users: []auth.User{user("1", auth.Admin, 0)}, names: map[string]string{"1": "admin"}}
+	fresh := data{users: []auth.Account{user("1", auth.Admin, 0)}, names: map[string]string{"1": "admin"}}
 	allPages := sitePages(d, admin)
 
 	addSite("fresh", admin, sitePages(fresh, admin), allPages, "not found")
+	seen := map[auth.Role]bool{}
 	for _, u := range d.users {
-		if u.Can(auth.LogIn) {
+		if !seen[u.Role] {
+			seen[u.Role] = true
 			addSite(string(u.Role), u, sitePages(d, u), allPages, "not allowed")
 		}
 	}
@@ -51,9 +53,9 @@ func main() {
 	write("index.html", `<meta http-equiv="refresh" content="0; url=admin/aio/nodes/"/>`)
 }
 
-func addSite(site string, u auth.User, pages, allPages map[string]templ.Component, missing string) {
-	addPage(site, "/aio/login", auth.User{}, ui.Login())
-	addPage(site, "/aio/setup", auth.User{}, ui.Setup())
+func addSite(site string, u auth.Account, pages, allPages map[string]templ.Component, missing string) {
+	addPage(site, "/aio/login", auth.Account{}, ui.Login())
+	addPage(site, "/aio/setup", auth.Account{}, ui.Setup())
 
 	for path := range allPages {
 		page, ok := pages[path]
@@ -65,15 +67,15 @@ func addSite(site string, u auth.User, pages, allPages map[string]templ.Componen
 	}
 }
 
-func addPage(site, path string, u auth.User, page templ.Component) {
+func addPage(site, path string, u auth.Account, page templ.Component) {
 	base := strings.Repeat("../", strings.Count(path, "/"))
 	insert := strings.NewReplacer(`<meta charset="utf-8">`, `<meta charset="utf-8">`+render(u, head(base)), "</body>", render(u, menu(site, path))+"</body>")
 	write(site+path+"/index.html", insert.Replace(render(u, page)))
 }
 
-func render(u auth.User, c templ.Component) string {
+func render(u auth.Account, c templ.Component) string {
 	cfg := types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}}
-	html, err := templ.ToGoHTML(ui.WithConfig(auth.WithUser(context.Background(), u), cfg), c)
+	html, err := templ.ToGoHTML(ui.WithConfig(auth.WithAccount(context.Background(), u), cfg), c)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -93,31 +95,25 @@ func write(name, content string) {
 	}
 }
 
-func sitePages(d data, u auth.User) map[string]templ.Component {
+func sitePages(d data, u auth.Account) map[string]templ.Component {
 	nodes := map[string]int64{}
 	for _, n := range d.nodes {
-		nodes[hs.OwnerID(n.Owner)]++
+		nodes[n.Owner.GetOrEmpty().User.GetOrEmpty().Id]++
 	}
 
-	accounts := map[string]auth.User{}
-	var users []v0.User
+	var users []backend.User
 	for _, o := range d.users {
-		accounts[o.Id] = o
-		users = append(users, v0.User{Id: o.Id, Name: d.names[o.Id], NodeCount: nodes[o.Id]})
+		users = append(users, backend.User{Id: o.Id, User: v0.User{Id: o.Id, Name: d.names[o.Id], NodeCount: nodes[o.Id]}, Account: o})
 	}
 
-	allowed := func(p auth.Permission) []v0.User {
-		return slices.DeleteFunc(slices.Clone(users), func(o v0.User) bool { return !u.CanFor(p, accounts[o.Id]) })
-	}
-
-	if !u.CanForAll(auth.ManageTags) {
+	if !u.AtLeast(auth.Admin) {
 		d.tags = nil
 	}
 
 	pages := map[string]templ.Component{
 		"/aio/nodes": ui.Nodes(d.nodes, d.devices, d.tags),
-		"/aio/keys":  ui.Keys(d.keys, allowed(auth.CreateKeys), d.tags),
-		"/aio/users": ui.Users(users, accounts),
+		"/aio/keys":  ui.Keys(d.keys, users, d.tags),
+		"/aio/users": ui.Users(users),
 		"/aio/ssh-check/demo": ui.SSHCheck(&v0.AuthRequest{
 			Id:          "demo",
 			Source:      nullable.NewNullableWithValue(v0.SSHCheckNodeReference{Name: "thinkpad"}),
@@ -128,24 +124,24 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 		"/aio/error":       ui.Error("not found"),
 	}
 
-	if u.Can(auth.RegisterDevices) {
-		pages["/aio/register/demo"] = ui.Register(&v0.AuthRequest{Id: "demo", Hostname: "john-laptop"}, allowed(auth.RegisterDevices))
+	if u.AtLeast(auth.Member) {
+		pages["/aio/register/demo"] = ui.Register(&v0.AuthRequest{Id: "demo", Hostname: "john-laptop"}, users)
 	}
 
-	if u.Can(auth.EditSettings) {
+	if u.AtLeast(auth.Admin) {
 		pages["/aio/recovery"] = ui.Recovery(configFailure, brokenConfig, policy)
 		pages["/aio/config"] = ui.Config(config)
 		pages["/aio/policy"] = ui.Policy(policy)
 	}
 
-	if u.Can(auth.RemediatePending) {
-		pages["/aio/pending"] = ui.Pending(d.unassigned, d.unsupported, d.orphaned, d.joinKeys, d.memberAPIKeys, map[string]auth.Role{"3": auth.Member})
+	if u.AtLeast(auth.Admin) {
+		pages["/aio/pending"] = ui.Pending(ui.PendingItems{Users: d.unassigned, Unsupported: d.unsupported, Orphans: d.orphaned, JoinKeys: d.joinKeys, APIKeys: d.memberAPIKeys, Accounts: map[string]auth.Account{"3": {Id: "3", Role: auth.Member}}})
 	}
 
 	for _, n := range d.nodes {
 		device := d.devices[n.Id]
-		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags, accounts[hs.OwnerID(n.Owner)])
-		if u.Can(auth.UseSSH) && device.SshEnabled != nil {
+		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags)
+		if u.AtLeast(auth.Admin) && device.SshEnabled != nil {
 			pages["/aio/nodes/"+n.Id+"/ssh"] = ui.SSH(&n, "root", "")
 		}
 	}
@@ -156,16 +152,16 @@ func sitePages(d data, u auth.User) map[string]templ.Component {
 			return id != k.Id
 		})
 
-		pages["/aio/keys/"+k.Id] = ui.Key(&k, nodes, accounts[hs.OwnerID(k.Owner)])
+		pages["/aio/keys/"+k.Id] = ui.Key(&k, nodes)
 	}
 
-	for _, o := range allowed(auth.ViewUsers) {
+	for _, o := range users {
 		var apiKeys []v0.APIKey
-		if accounts[o.Id].Role == auth.Service {
+		if o.AtLeast(auth.Admin) && u.AtLeast(auth.Admin) {
 			apiKeys = d.apiKeys
 		}
 
-		pages["/aio/users/"+o.Id] = ui.User(o, accounts[o.Id], apiKeys)
+		pages["/aio/users/"+o.Id] = ui.User(o.User, o.Account, apiKeys)
 	}
 
 	return pages

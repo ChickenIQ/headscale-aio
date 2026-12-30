@@ -72,7 +72,7 @@ const (
 )
 
 type data struct {
-	users         []auth.User
+	users         []auth.Account
 	names         map[string]string
 	nodes         []v0.Node
 	devices       map[string]v2.Device
@@ -81,7 +81,7 @@ type data struct {
 	apiKeys       []v0.APIKey
 	unassigned    []v0.User
 	unsupported   []v0.User
-	orphaned      []auth.User
+	orphaned      []auth.Account
 	joinKeys      []v0.AuthKey
 	memberAPIKeys []v0.APIKey
 }
@@ -93,12 +93,12 @@ func newData() data {
 	d := data{
 		devices: map[string]v2.Device{},
 		tags:    []v0.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}},
-		users: []auth.User{
+		users: []auth.Account{
 			user("1", auth.Admin, 0),
-			user("2", auth.Manager, 20*time.Minute),
+			user("2", auth.Member, 20*time.Minute),
 			user("3", auth.Member, 3*time.Hour),
 			user("4", auth.Viewer, 9*day),
-			user("5", auth.Service, never),
+			user("5", auth.Admin, never),
 		},
 		names: map[string]string{"1": "admin", "2": "jane", "3": "john", "4": "guest", "5": "deploy"},
 		nodes: []v0.Node{
@@ -133,7 +133,7 @@ func newData() data {
 			{Id: "7", Name: "intern", Provider: "oidc", DisplayName: "Intern"},
 			{Id: "9", Name: "partner", Provider: "oidc"},
 		},
-		orphaned:      []auth.User{{Id: "8", Role: auth.Member}},
+		orphaned:      []auth.Account{{Id: "8", Role: auth.Member}},
 		joinKeys:      []v0.AuthKey{key(6, "5ce21b90f7a3", owned("6", "contractor"), v0.AuthKeyStateValid, "", 2*day)},
 		memberAPIKeys: []v0.APIKey{apiKey(3, "d19a6f3c80b5", john, v0.APIKeyStateValid, 30*day, 2*day)},
 	}
@@ -163,8 +163,8 @@ func newData() data {
 	return d
 }
 
-func user(id string, role auth.Role, seen time.Duration) auth.User {
-	u := auth.User{Id: id, Role: role}
+func user(id string, role auth.Role, seen time.Duration) auth.Account {
+	u := auth.Account{Id: id, Role: role}
 	if seen != never {
 		u.LastSeen = now.Add(-seen)
 	}

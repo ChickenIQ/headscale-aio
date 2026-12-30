@@ -10,7 +10,7 @@ import (
 	"syscall"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/store"
 	"github.com/chickeniq/headscale-aio/internal/web"
 	"golang.org/x/sync/errgroup"
@@ -62,20 +62,20 @@ func run(ctx context.Context) error {
 	return syscall.Exec(exe, os.Args, os.Environ())
 }
 
-func serve(ctx context.Context, addr string, st *store.Store, a *auth.Store) error {
-	h, err := hs.New(ctx, st)
+func serve(ctx context.Context, addr string, st *store.Store, a *auth.Auth) error {
+	b, err := backend.New(ctx, st, a)
 	if err != nil {
 		return err
 	}
 
 	g, ctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return h.Serve(ctx) })
+	g.Go(func() error { return b.Serve(ctx) })
 	g.Go(func() error {
 		if !a.HasAdmin() || os.Getenv("AIO_FORCE_SETUP") == "true" {
-			return web.RunSetup(ctx, addr, h, a)
+			return web.RunSetup(ctx, addr, b)
 		}
 
-		return web.Run(ctx, addr, h, a)
+		return web.Run(ctx, addr, b)
 	})
 
 	return g.Wait()

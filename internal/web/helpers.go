@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/ui"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func handle(fn handler) http.HandlerFunc {
@@ -27,7 +29,7 @@ func handle(fn handler) http.HandlerFunc {
 func render(w http.ResponseWriter, r *http.Request, component templ.Component, opts ...func(*templ.ComponentHandler)) error {
 	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
 
@@ -39,25 +41,38 @@ func render(w http.ResponseWriter, r *http.Request, component templ.Component, o
 	return nil
 }
 
+func static(component templ.Component) http.HandlerFunc {
+	return handle(func(w http.ResponseWriter, r *http.Request) error {
+		return render(w, r, component)
+	})
+}
+
 func wantsStream(r *http.Request) bool {
 	return r.Method != http.MethodGet && strings.Contains(r.Header.Get("Accept"), streamType)
 }
 
-func redirect(w http.ResponseWriter, r *http.Request, url string) error {
-	http.Redirect(w, r, url, http.StatusSeeOther)
+func redirect(w http.ResponseWriter, r *http.Request, to string) error {
+	http.Redirect(w, r, to, http.StatusSeeOther)
 	return nil
 }
 
-func redirectTo(url string) http.HandlerFunc {
-	return http.RedirectHandler(url, http.StatusFound).ServeHTTP
+func redirectTo(to string) http.HandlerFunc {
+	return http.RedirectHandler(to, http.StatusFound).ServeHTTP
 }
 
-func back(w http.ResponseWriter, r *http.Request) error {
-	return redirect(w, r, path.Dir(r.URL.Path))
-}
+func done(w http.ResponseWriter, r *http.Request) error {
+	up := path.Dir(r.URL.Path)
+	u, err := url.Parse(r.Referer())
+	if err != nil {
+		return redirect(w, r, up)
+	}
 
-func stay(w http.ResponseWriter, r *http.Request) error {
-	return redirect(w, r, r.URL.Path)
+	from := path.Clean(u.Path)
+	if !strings.HasPrefix(from, "/aio/") || (r.Method == http.MethodDelete && from == r.URL.Path) {
+		return redirect(w, r, up)
+	}
+
+	return redirect(w, r, from)
 }
 
 func restart(w http.ResponseWriter, r *http.Request) error {
@@ -69,17 +84,9 @@ func sendRestart() {
 	syscall.Kill(os.Getpid(), RestartSignal)
 }
 
-func caller(r *http.Request) auth.User {
-	return auth.CurrentUser(r.Context())
-}
-
-func pathID(r *http.Request) string {
-	return r.PathValue("id")
-}
-
 func formUserID(r *http.Request) string {
 	if !r.Form.Has("user") {
-		return caller(r).Id
+		return auth.CurrentAccount(r.Context()).Id
 	}
 
 	return r.FormValue("user")
@@ -98,7 +105,7 @@ func formExpiry(r *http.Request) (*time.Time, error) {
 	return new(time.Now().Add(time.Duration(min(days, 36500)) * 24 * time.Hour)), nil
 }
 
-func (s *server) formTags(r *http.Request) ([]string, error) {
+func formTags(r *http.Request) ([]string, error) {
 	var tags []string
 	if v := r.FormValue("tags"); v != "" {
 		if err := json.Unmarshal([]byte(v), &tags); err != nil {
@@ -106,10 +113,22 @@ func (s *server) formTags(r *http.Request) ([]string, error) {
 		}
 	}
 
-	a := caller(r)
-	if len(tags) > 0 && !a.CanForAll(auth.ManageTags) && !s.hs.OwnsTags(a.Id, tags) {
-		return nil, errDenied
+	return tags, nil
+}
+
+func byStatus(a, b v0.Node) int {
+	rank := func(n v0.Node) int {
+		switch {
+		case n.Expired:
+			return 3
+		case !n.Approved:
+			return 0
+		case n.ConnectedToControl:
+			return 1
+		}
+
+		return 2
 	}
 
-	return tags, nil
+	return rank(a) - rank(b)
 }

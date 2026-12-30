@@ -6,46 +6,37 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"syscall"
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	"github.com/go-chi/chi/v5"
 )
 
-const (
-	RestartSignal = syscall.SIGUSR1
-	streamType    = "text/vnd.turbo-stream.html"
-)
-
-type handler func(http.ResponseWriter, *http.Request) error
-
-type server struct {
-	hs   *hs.Headscale
-	auth *auth.Store
-}
-
-func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error {
-	s := &server{auth: a, hs: h}
+func Run(ctx context.Context, addr string, b *backend.Backend) error {
+	s := &server{backend: b}
 
 	r := newRouter()
-	r.Use(a.LoadAndSave)
-	r.Use(s.configLoader)
-	r.Use(sessionLoader(s.auth.FromSession))
+	r.Use(b.Auth().LoadAndSave)
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(ui.WithConfig(r.Context(), b.RunningConfig())))
+		})
+	})
+	r.Use(loadAccount(b.Auth()))
 
 	r.Route("/aio", func(r chi.Router) {
 		r.Get("/*", redirectTo("/aio/nodes"))
 
 		r.Group(func(r chi.Router) {
-			r.Use(rateLimiter(h.RunningConfig()))
-			r.Get("/login", handle(func(w http.ResponseWriter, r *http.Request) error { return render(w, r, ui.Login()) }))
+			r.Use(rateLimit(b.RunningConfig()))
+			r.Get("/login", static(ui.Login()))
 			r.Post("/login", handle(s.login))
 		})
 
 		r.Group(func(r chi.Router) {
-			r.Use(require(auth.View))
+			r.Use(require(auth.Viewer))
 			r.Post("/logout", handle(s.logout))
 
 			r.Route("/nodes", func(r chi.Router) {
@@ -53,36 +44,25 @@ func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error
 
 				r.Route("/{id}", func(r chi.Router) {
 					r.Get("/", handle(s.nodePage))
-
-					r.Group(func(r chi.Router) {
-						r.Use(requireFor(auth.ManageNodes, s.nodeOwner))
-
-						r.Put("/name", handle(s.renameNode))
-						r.Post("/expire", handle(s.expireNode))
-						r.Post("/update", handle(s.updateNodeClient))
-						r.Delete("/", handle(s.deleteNode))
-					})
-
-					r.With(requireFor(auth.ManageTags, s.nodeOwner)).Put("/tags", handle(s.setNodeTags))
-					r.With(require(auth.ManageRoutes)).Put("/routes", handle(s.setNodeRoutes))
-					r.With(require(auth.ManageExpiry)).Put("/expiry", handle(s.setNodeExpiry))
-
-					r.With(require(auth.UseSSH)).Get("/ssh", handle(s.sshPage))
-					r.With(requireFor(auth.ApproveDevices, s.nodeOwner)).Put("/approval", handle(s.setNodeApproval))
+					r.Put("/name", handle(s.renameNode))
+					r.Post("/expire", handle(s.expireNode))
+					r.Post("/update", handle(s.updateNodeClient))
+					r.Delete("/", handle(s.deleteNode))
+					r.Put("/tags", handle(s.setNodeTags))
+					r.Put("/routes", handle(s.setNodeRoutes))
+					r.Put("/expiry", handle(s.setNodeExpiry))
+					r.Get("/ssh", handle(s.sshPage))
+					r.Put("/approval", handle(s.setNodeApproval))
 				})
 			})
 
 			r.Route("/register/{id}", func(r chi.Router) {
-				r.Use(requireFor(auth.RegisterDevices, s.registrationOwner))
-
 				r.Get("/", handle(s.registerPage))
-				r.With(requireFor(auth.RegisterDevices, s.formOwner)).Post("/", handle(s.registerNode))
+				r.Post("/", handle(s.registerNode))
 				r.Delete("/", handle(s.rejectRequest))
 			})
 
 			r.Route("/ssh-check/{id}", func(r chi.Router) {
-				r.Use(requireFor(auth.ApproveSSH, s.sshCheckOwner))
-
 				r.Get("/", handle(s.sshCheckPage))
 				r.Post("/", handle(s.approveSSHCheck))
 				r.Delete("/", handle(s.rejectRequest))
@@ -90,69 +70,44 @@ func Run(ctx context.Context, addr string, h *hs.Headscale, a *auth.Store) error
 
 			r.Route("/keys", func(r chi.Router) {
 				r.Get("/", handle(s.keysPage))
-				r.With(requireFor(auth.CreateKeys, s.formOwner)).Post("/", handle(s.createKey))
+				r.Post("/", handle(s.createKey))
 
 				r.Route("/{id}", func(r chi.Router) {
 					r.Get("/", handle(s.keyPage))
-					r.With(requireFor(auth.RevokeKeys, s.keyOwner)).Delete("/", handle(s.revokeKey))
+					r.Delete("/", handle(s.revokeKey))
 				})
 			})
 
 			r.Route("/users", func(r chi.Router) {
 				r.Get("/", handle(s.usersPage))
-				r.With(requireFor(auth.ManageUsers, s.formRole)).Post("/", handle(s.createUser))
+				r.Post("/", handle(s.createUser))
 
 				r.Route("/{id}", func(r chi.Router) {
-					r.Group(func(r chi.Router) {
-						r.Use(requireFor(auth.ViewUsers, s.pathUser))
-
-						r.Get("/", handle(s.userPage))
-						r.Post("/token", handle(s.resetToken))
-					})
-
-					r.Group(func(r chi.Router) {
-						r.Use(requireFor(auth.ManageUsers, s.pathUser))
-
-						r.With(requireFor(auth.ManageUsers, s.formRole)).Put("/role", handle(s.setUserRole))
-						r.Put("/name", handle(s.renameUser))
-						r.Delete("/", handle(s.deleteUser))
-					})
-
-					r.Group(func(r chi.Router) {
-						r.Use(require(auth.ManageAPIKeys))
-
-						r.Post("/api-keys", handle(s.createAPIKey))
-						r.Delete("/api-keys/{key}", handle(s.revokeAPIKey))
-					})
+					r.Get("/", handle(s.userPage))
+					r.Post("/token", handle(s.resetToken))
+					r.Put("/role", handle(s.setUserRole))
+					r.Put("/name", handle(s.renameUser))
+					r.Delete("/", handle(s.deleteUser))
+					r.Post("/api-keys", handle(s.createAPIKey))
 				})
 			})
 
+			r.Delete("/api-keys/{id}", handle(s.revokeAPIKey))
+
 			r.Route("/pending", func(r chi.Router) {
-				r.Use(require(auth.RemediatePending))
-
 				r.Get("/", handle(s.pendingPage))
-				r.With(requireFor(auth.ManageUsers, s.formRole)).Post("/users/{id}/account", handle(s.createAccount))
-				r.Delete("/users/{id}", handle(s.deletePendingUser))
-				r.Delete("/users/{id}/profile", handle(s.clearUserProfile))
-				r.Post("/accounts/{id}/user", handle(s.recreateUser))
-				r.Delete("/accounts/{id}", handle(s.deletePendingAccount))
-				r.Delete("/keys/{id}", handle(s.revokePendingKey))
-				r.Delete("/api-keys/{id}", handle(s.revokePendingAPIKey))
+				r.Post("/users/{id}", handle(s.fixUser))
 			})
 
-			r.Group(func(r chi.Router) {
-				r.Use(require(auth.EditSettings))
-
-				r.Get("/policy", handle(s.policyPage))
-				r.Put("/policy", handle(s.savePolicy))
-				r.Get("/config", handle(s.configPage))
-				r.Put("/config", handle(s.saveConfig))
-			})
+			r.Get("/policy", handle(s.policyPage))
+			r.Put("/policy", handle(s.savePolicy))
+			r.Get("/config", handle(s.configPage))
+			r.Put("/config", handle(s.saveConfig))
 		})
 	})
 
 	m := newMux(r)
-	m.Handle("/", h.HTTPHandler())
+	m.Handle("/", b.HTTPHandler())
 	m.Handle("GET /{$}", redirectTo("/aio/nodes"))
 	m.Handle("GET /admin", redirectTo("/aio/nodes"))
 
@@ -197,8 +152,7 @@ func newMux(aio http.Handler) *http.ServeMux {
 func newRouter() *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(http.NewCrossOriginProtection().Handler)
-	r.Use(contextDetacher)
-	r.Use(formParser)
+	r.Use(prepare)
 
 	return r
 }

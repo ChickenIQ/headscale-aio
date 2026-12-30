@@ -9,9 +9,9 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/store"
 )
 
-func New(st *store.Store) (*Store, error) {
+func New(st *store.Store) (*Auth, error) {
 	db := st.DB()
-	if err := db.AutoMigrate(&User{}); err != nil {
+	if err := db.AutoMigrate(&Account{}); err != nil {
 		return nil, err
 	}
 
@@ -27,27 +27,32 @@ func New(st *store.Store) (*Store, error) {
 	sm.Cookie.Path = "/aio"
 	sm.Store = sessions
 
-	return &Store{SessionManager: sm, db: db}, nil
+	return &Auth{db: db, SessionManager: sm}, nil
 }
 
-func (s *Store) FromSession(ctx context.Context) (User, error) {
-	return s.FromHash(s.GetString(ctx, "hash"))
-}
+func (s *Auth) Login(ctx context.Context, token string) error {
+	a, err := s.AccountFromToken(token)
+	if err != nil {
+		return err
+	}
 
-func (s *Store) Renew(ctx context.Context, hash string) error {
 	if err := s.RenewToken(ctx); err != nil {
 		return err
 	}
 
-	s.Put(ctx, "hash", hash)
+	s.Put(ctx, "hash", a.Hash)
 	return nil
 }
 
-func WithUser(ctx context.Context, u User) context.Context {
-	return context.WithValue(ctx, ctxKey{}, u)
+func (s *Auth) FromSession(ctx context.Context) (Account, error) {
+	return s.fromHash(s.GetString(ctx, "hash"))
 }
 
-func CurrentUser(ctx context.Context) User {
-	u, _ := ctx.Value(ctxKey{}).(User)
-	return u
+func WithAccount(ctx context.Context, a Account) context.Context {
+	return context.WithValue(ctx, ctxKey{}, a)
+}
+
+func CurrentAccount(ctx context.Context) Account {
+	a, _ := ctx.Value(ctxKey{}).(Account)
+	return a
 }

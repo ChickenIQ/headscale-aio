@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/dustin/go-humanize"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	v2 "github.com/juanfont/headscale/gen/client/v2"
@@ -157,6 +159,15 @@ type choice struct{ Value, Label string }
 
 type action struct{ label, variant, method, url, toast string }
 
+type PendingItems struct {
+	Users       []v0.User
+	Unsupported []v0.User
+	Orphans     []auth.Account
+	JoinKeys    []v0.AuthKey
+	APIKeys     []v0.APIKey
+	Accounts    map[string]auth.Account
+}
+
 var joinFlags = []choice{
 	{"--ssh", "Tailscale SSH"},
 	{"--advertise-exit-node", "Exit Node"},
@@ -268,8 +279,8 @@ func count(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
-func selfFirst(users []v0.User, id string) []v0.User {
-	i := slices.IndexFunc(users, func(u v0.User) bool { return u.Id == id })
+func selfFirst(users []backend.User, id string) []backend.User {
+	i := slices.IndexFunc(users, func(u backend.User) bool { return u.Id == id })
 	if i <= 0 {
 		return users
 	}
@@ -277,10 +288,12 @@ func selfFirst(users []v0.User, id string) []v0.User {
 	return slices.Concat(users[i:i+1], users[:i], users[i+1:])
 }
 
-func userChoices(users []v0.User) []choice {
-	choices := make([]choice, len(users))
-	for i, u := range users {
-		choices[i] = choice{u.Id, u.Name}
+func userChoices(a auth.Account, users []backend.User) []choice {
+	var choices []choice
+	for _, u := range users {
+		if a.CanAccess(u.Id) {
+			choices = append(choices, choice{u.Id, u.Name})
+		}
 	}
 
 	return choices

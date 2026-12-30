@@ -9,22 +9,23 @@ import (
 )
 
 var (
-	ErrFixedRole   = errors.New("service accounts keep their role")
 	ErrLastAdmin   = errors.New("cannot remove the last admin")
-	ErrNoUser      = errors.New("user not found")
-	errUnknownRole = errors.New("unknown role")
+	ErrToken       = errors.New("invalid token")
+	ErrUnknownRole = errors.New("unknown role")
+	ErrDenied      = errors.New("not allowed")
+	ErrNotFound    = errors.New("not found")
 )
 
-type Store struct {
+type Auth struct {
 	*scs.SessionManager
 	db *gorm.DB
 }
 
-type User struct {
-	Id       string `gorm:"primaryKey"`
+type Account struct {
+	LastSeen time.Time
 	Hash     string
 	Role     Role
-	LastSeen time.Time
+	Id       string `gorm:"primaryKey"`
 }
 
 type ctxKey struct{}
@@ -32,51 +33,9 @@ type ctxKey struct{}
 type Role string
 
 const (
-	Viewer  Role = "viewer"
-	Member  Role = "member"
-	Manager Role = "manager"
-	Admin   Role = "admin"
-	Service Role = "service"
+	Viewer Role = "viewer"
+	Member Role = "member"
+	Admin  Role = "admin"
 )
 
-var ranks = map[Role]int{Viewer: 1, Member: 2, Manager: 3, Admin: 4}
-
-type Permission int
-
-const (
-	LogIn Permission = iota
-	View
-	UseSSH
-	ViewUsers
-	RegisterDevices
-	CreateKeys
-	ManageNodes
-	RevokeKeys
-	ApproveDevices
-	ManageUsers
-	ManageTags
-	ManageRoutes
-	ManageExpiry
-	ManageAPIKeys
-	EditSettings
-	ApproveSSH
-	RemediatePending
-	permissionCount
-)
-
-type Scope int
-
-const (
-	Own Scope = 1 << iota
-	LowerRoles
-	SameRole
-	Everyone
-)
-
-var grants = map[Role]map[Permission]Scope{
-	Service: {},
-	Admin:   everything(),
-	Viewer:  {LogIn: Own, ApproveSSH: Own, View: Everyone, ViewUsers: Own},
-	Member:  {RegisterDevices: Own, CreateKeys: Own, ManageNodes: Own, RevokeKeys: Own, ManageTags: Own},
-	Manager: {UseSSH: Everyone, ApproveDevices: Own | LowerRoles | SameRole, ManageUsers: LowerRoles, ViewUsers: LowerRoles},
-}
+var ranks = map[Role]int{Viewer: 1, Member: 2, Admin: 3}

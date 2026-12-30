@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
@@ -446,18 +447,16 @@ templ statusDot(s string) {
 	</span>
 }
 
-templ userSelect(users []v0.User, selected string) {
+templ userSelect(users []backend.User, selected string) {
 	@field("User", "user") {
-		@combobox("user", "user", "Search users", false, userChoices(users), []string{selected})
+		@combobox("user", "user", "Search users", false, userChoices(auth.CurrentAccount(ctx), users), []string{selected})
 	}
 }
 
-templ roleSelect(id string, selected auth.Role, withService bool) {
+templ roleSelect(id string, selected auth.Role) {
 	<select id={ id } name="role" class="select min-h-9 w-full min-w-0 flex-1" aria-label="Role">
-		for _, r := range []auth.Role{auth.Admin, auth.Manager, auth.Member, auth.Viewer, auth.Service} {
-			if (withService || r != auth.Service) && auth.CurrentUser(ctx).CanFor(auth.ManageUsers, auth.User{Role: r}) {
-				<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
-			}
+		for _, r := range []auth.Role{auth.Admin, auth.Member, auth.Viewer} {
+			<option value={ string(r) } selected?={ r == selected }>{ capitalize(string(r)) }</option>
 		}
 	</select>
 }

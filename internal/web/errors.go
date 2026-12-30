@@ -10,16 +10,9 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/hs"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-)
-
-var (
-	errLimited = errors.New("too many requests, try again later")
-	errInvalid = errors.New("invalid input")
-	errToken   = errors.New("invalid token")
-	errDenied  = errors.New("not allowed")
 )
 
 var updateRefusedReasons = map[string]string{
@@ -45,17 +38,17 @@ func errorStatus(err error) int {
 	}
 
 	switch {
-	case errors.Is(err, errToken):
+	case errors.Is(err, auth.ErrToken):
 		return http.StatusUnauthorized
-	case errors.Is(err, errDenied):
+	case errors.Is(err, auth.ErrDenied):
 		return http.StatusForbidden
-	case errors.Is(err, errInvalid):
-		return http.StatusBadRequest
 	case errors.Is(err, errLimited):
 		return http.StatusTooManyRequests
-	case errors.Is(err, hs.ErrNotFound), errors.Is(err, auth.ErrNoUser):
+	case errors.Is(err, auth.ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, hs.ErrNameTaken), errors.Is(err, auth.ErrLastAdmin), errors.Is(err, auth.ErrFixedRole):
+	case errors.Is(err, errInvalid), errors.Is(err, auth.ErrUnknownRole):
+		return http.StatusBadRequest
+	case errors.Is(err, backend.ErrNameTaken), errors.Is(err, auth.ErrLastAdmin):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError

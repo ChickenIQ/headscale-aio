@@ -12,25 +12,36 @@ import (
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
-	"github.com/chickeniq/headscale-aio/internal/hs"
-	"github.com/chickeniq/headscale-aio/internal/ui"
 	"github.com/go-chi/httprate"
-	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/realclientip/realclientip-go"
 )
 
-func contextDetacher(next http.Handler) http.Handler {
+func loadAccount(a *auth.Auth) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ac, err := a.FromSession(r.Context())
+			if errors.Is(err, auth.ErrNotFound) {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			if err != nil {
+				renderError(w, r, err)
+				return
+			}
+
+			next.ServeHTTP(w, r.WithContext(auth.WithAccount(r.Context(), ac)))
+		})
+	}
+}
+
+func prepare(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		defer cancel()
 
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
-}
-
-func formParser(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = r.WithContext(ctx)
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		if err := r.ParseForm(); err != nil {
 			renderError(w, r, fmt.Errorf("%w: %w", errInvalid, err))
@@ -41,51 +52,17 @@ func formParser(next http.Handler) http.Handler {
 	})
 }
 
-func sessionLoader(fetch func(context.Context) (auth.User, error)) func(http.Handler) http.Handler {
+func require(min auth.Role) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			u, err := fetch(r.Context())
-			if errors.Is(err, auth.ErrNoUser) {
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			if err != nil {
-				renderError(w, r, err)
-				return
-			}
-
-			next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), u)))
-		})
-	}
-}
-
-func require(p auth.Permission) func(http.Handler) http.Handler {
-	return requireFor(p, nil)
-}
-
-func requireFor(p auth.Permission, owner func(*http.Request) (auth.User, error)) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			u := caller(r)
-			if !u.IsValid() {
+			u := auth.CurrentAccount(r.Context())
+			if !u.AtLeast(auth.Viewer) {
 				http.Redirect(w, r, "/aio/login", http.StatusSeeOther)
 				return
 			}
 
-			allowed := u.Can(p)
-			if owner != nil {
-				o, err := owner(r)
-				if err != nil {
-					renderError(w, r, err)
-					return
-				}
-
-				allowed = u.CanFor(p, o)
-			}
-
-			if !allowed {
-				renderError(w, r, errDenied)
+			if !u.AtLeast(min) {
+				renderError(w, r, auth.ErrDenied)
 				return
 			}
 
@@ -94,7 +71,7 @@ func requireFor(p auth.Permission, owner func(*http.Request) (auth.User, error))
 	}
 }
 
-func rateLimiter(cfg types.Config) func(http.Handler) http.Handler {
+func rateLimit(cfg types.Config) func(http.Handler) http.Handler {
 	limit := cfg.API.RateLimit
 	if limit.Requests <= 0 {
 		return func(next http.Handler) http.Handler { return next }
@@ -116,99 +93,4 @@ func rateLimiter(cfg types.Config) func(http.Handler) http.Handler {
 		ip, _, _ = strings.Cut(ip, "%")
 		return httprate.CanonicalizeIP(ip), nil
 	}, httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) { renderError(w, r, errLimited) }))
-}
-
-func (s *server) configLoader(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(ui.WithConfig(r.Context(), s.hs.RunningConfig())))
-	})
-}
-
-func (s *server) findOwner(id string) (auth.User, error) {
-	a, err := s.auth.Find(id)
-	if errors.Is(err, auth.ErrNoUser) {
-		return auth.User{}, nil
-	}
-
-	return a, err
-}
-
-func (s *server) findTagOwner(r *http.Request, o v0.UserOrTags) (auth.User, error) {
-	a := caller(r)
-	if s.hs.OwnsTags(a.Id, o.GetOrEmpty().Tags) {
-		return a, nil
-	}
-
-	return s.findOwner(hs.OwnerID(o))
-}
-
-func (s *server) fetchTags(r *http.Request) ([]v0.Tag, error) {
-	a := caller(r)
-	if a.CanForAll(auth.ManageTags) {
-		return s.hs.FetchTags(r.Context())
-	}
-
-	return s.hs.FetchOwnedTags(r.Context(), a.Id)
-}
-
-func (s *server) formOwner(r *http.Request) (auth.User, error) {
-	return s.auth.Find(formUserID(r))
-}
-
-func (s *server) formRole(r *http.Request) (auth.User, error) {
-	role := auth.Role(r.FormValue("role"))
-	if !role.IsValid() {
-		return auth.User{}, errDenied
-	}
-
-	return auth.User{Role: role}, nil
-}
-
-func (s *server) pathUser(r *http.Request) (auth.User, error) {
-	return s.auth.Find(pathID(r))
-}
-
-func (s *server) nodeOwner(r *http.Request) (auth.User, error) {
-	n, err := s.hs.FetchNode(r.Context(), pathID(r))
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	return s.findTagOwner(r, n.Owner)
-}
-
-func (s *server) keyOwner(r *http.Request) (auth.User, error) {
-	k, err := s.hs.FetchKey(r.Context(), pathID(r))
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	return s.findTagOwner(r, k.Owner)
-}
-
-func (s *server) registrationOwner(r *http.Request) (auth.User, error) {
-	if _, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), v0.AuthRequestKindRegistration); err != nil {
-		return auth.User{}, err
-	}
-
-	return caller(r), nil
-}
-
-func (s *server) sshCheckOwner(r *http.Request) (auth.User, error) {
-	req, err := s.hs.FetchAuthRequest(r.Context(), pathID(r), v0.AuthRequestKindSshCheck)
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	src, err := req.Source.Get()
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	n, err := s.hs.FetchNode(r.Context(), src.Id)
-	if err != nil {
-		return auth.User{}, err
-	}
-
-	return s.findOwner(hs.OwnerID(n.Owner))
 }
