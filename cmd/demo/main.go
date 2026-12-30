@@ -38,16 +38,31 @@ func main() {
 
 	d := newData()
 	admin := d.users[0]
-	fresh := data{users: []auth.Account{user("1", auth.Admin, 0)}, names: map[string]string{"1": "admin"}}
 	allPages := sitePages(d, admin)
 
-	addSite("fresh", admin, sitePages(fresh, admin), allPages, "not found")
 	seen := map[auth.Role]bool{}
 	for _, u := range d.users {
-		if !seen[u.Role] {
-			seen[u.Role] = true
-			addSite(string(u.Role), u, sitePages(d, u), allPages, "not allowed")
+		if seen[u.Role] {
+			continue
 		}
+
+		seen[u.Role] = true
+		pages := sitePages(d, u)
+		addSite(string(u.Role), u, pages, allPages, "not allowed")
+
+		fresh := data{users: []auth.Account{admin}, names: d.names}
+		if u.Id != admin.Id {
+			fresh.users = append(fresh.users, u)
+		}
+
+		freshPages := sitePages(fresh, u)
+		for path := range pages {
+			if _, ok := freshPages[path]; !ok {
+				freshPages[path] = ui.Error("not found")
+			}
+		}
+
+		addSite(string(u.Role)+"-fresh", u, freshPages, allPages, "not allowed")
 	}
 
 	write("index.html", `<meta http-equiv="refresh" content="0; url=admin/aio/nodes/"/>`)

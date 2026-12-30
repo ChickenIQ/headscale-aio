@@ -1,22 +1,24 @@
 package main
 
+import "strings"
+
 var views = [][2]string{
 	{"admin", "Admin"},
 	{"member", "Member"},
 	{"viewer", "Viewer"},
-	{"fresh", "Fresh Install"},
 }
 
 var screens = [][2]string{
 	{"/aio/nodes", "Home"},
-	{"/aio/setup", "Set Up"},
 	{"/aio/login", "Log In"},
-	{"/aio/register/demo", "Add Device"},
+	{"/aio/setup", "Set Up"},
+	{"/aio/error", "Not Found"},
 	{"/aio/ssh-check/demo", "Allow SSH"},
+	{"/aio/register/demo", "Add Device"},
+	{"/aio/unavailable", "Unavailable"},
+	{"/aio/nodes", "Fresh Install"},
 	{"/aio/nodes/2/ssh", "SSH Terminal"},
 	{"/aio/recovery", "Recovery Mode"},
-	{"/aio/unavailable", "headscale Is Down"},
-	{"/aio/error", "Error"},
 }
 
 templ head(base string) {
@@ -47,7 +49,7 @@ templ head(base string) {
 			if (/^users$|\/(token|api-keys|account)$/.test(path)) return stream('token')
 			if (/^(login|ssh-check)/.test(path)) return redirect('nodes')
 			if (path === 'logout') return redirect('login')
-			if (path.startsWith('register/')) return redirect(post && !base.endsWith('/fresh/aio/') ? 'nodes/1' : 'nodes')
+			if (path.startsWith('register/')) return redirect(post && !base.endsWith('-fresh/aio/') ? 'nodes/1' : 'nodes')
 			if (path.startsWith('pending/')) return redirect('pending')
 			if (/^(policy|keys)/.test(path)) return redirect(path)
 			return redirect(path.replace(/(\/api-keys)?\/[^/]*$/, ''))
@@ -123,21 +125,30 @@ templ head(base string) {
 }
 
 templ menu(site, path string) {
+	{{ role, fresh := strings.CutSuffix(site, "-fresh") }}
 	<details name="filter" class="fixed bottom-4 left-4 z-30">
 		<summary class="btn list-none shadow-lg" data-variant="secondary" data-size="sm">Demo</summary>
-		<div class="absolute bottom-full left-0 mb-1 grid min-w-44 rounded-2xl border-2 bg-popover p-1 shadow-lg">
+		<div class="absolute bottom-full left-0 mb-1 grid min-w-44 gap-0.5 rounded-2xl border-2 bg-popover p-1 shadow-lg">
 			<p class="px-2 py-1.5 text-xs text-muted-foreground">View As</p>
 			for _, v := range views {
-				@menuLink("../"+v[0]+path, v[1], site == v[0])
+				@menuLink("../"+v[0]+site[len(role):]+path, v[1], role == v[0])
 			}
+			<hr class="-mx-1 my-1"/>
 			<p class="px-2 py-1.5 text-xs text-muted-foreground">Screens</p>
 			for _, s := range screens {
-				@menuLink(s[0], s[1], path == s[0])
+				switch s[1] {
+					case "Home":
+						@menuLink("../"+role+s[0], s[1], !fresh && path == s[0])
+					case "Fresh Install":
+						@menuLink("../"+role+"-fresh"+s[0], s[1], fresh && path == s[0])
+					default:
+						@menuLink(s[0], s[1], path == s[0])
+				}
 			}
 		</div>
 	</details>
 }
 
 templ menuLink(href, label string, current bool) {
-	<a href={ href } class={ "rounded-md px-2 py-1 text-sm whitespace-nowrap hover:bg-accent", templ.KV("bg-accent", current) } data-turbo="false">{ label }</a>
+	<a href={ href } class={ "rounded-md px-2 py-1 text-sm whitespace-nowrap", templ.KV("bg-accent font-medium", current), templ.KV("text-muted-foreground hover:bg-accent/50 hover:text-foreground", !current) } data-turbo="false">{ label }</a>
 }
