@@ -379,12 +379,12 @@ templ nav(section string) {
 	{{ a := auth.CurrentAccount(ctx) }}
 	if a.AtLeast(auth.Viewer) {
 		<header class="sticky -top-14 z-20 border-b bg-background md:top-0">
-			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-				<a href="/aio/" class="shrink-0 justify-self-start font-semibold tracking-tight">headscale-aio</a>
+			<div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
+				<a href="/aio/" class="shrink-0 font-semibold tracking-tight">headscale-aio</a>
 				<div class="max-md:hidden">
 					@tabs(section)
 				</div>
-				<div class="ml-auto flex min-w-0 items-center gap-3 justify-self-end">
+				<div class="ml-auto flex min-w-0 items-center gap-3">
 					if a.AtLeast(auth.Admin) {
 						<a href="/aio/config" class="badge" data-variant="warning" data-server-url={ config(ctx).ServerURL } data-tooltip={ "Devices connect to " + config(ctx).ServerURL + ", not this address." } data-side="bottom" data-align="end" hidden>URL Mismatch</a>
 					}
