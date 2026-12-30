@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -50,7 +51,36 @@ func RunSetup(ctx context.Context, addr string, b *backend.Backend) error {
 			return err
 		}
 
-		secret, err := b.SetupAdmin(r.Context(), strings.TrimSpace(r.FormValue("name")))
+		ctx := auth.WithAccount(r.Context(), auth.Account{Role: auth.Admin})
+		users, err := b.FetchUsers(ctx)
+		if err != nil {
+			return err
+		}
+
+		id := ""
+		name := strings.TrimSpace(r.FormValue("name"))
+		if i := slices.IndexFunc(users, func(u backend.User) bool { return u.User.Id != "" && u.Name == name }); i >= 0 {
+			id = users[i].Id
+		}
+
+		if id == "" {
+			a, _, err := b.CreateUser(ctx, name, auth.Admin)
+			if err != nil {
+				return err
+			}
+
+			id = a.Id
+		}
+
+		if _, err := b.FixUser(ctx, id, name, auth.Admin); err != nil {
+			return err
+		}
+
+		if err := b.SetUserRole(ctx, id, auth.Admin); err != nil {
+			return err
+		}
+
+		secret, err := b.ResetToken(ctx, id)
 		if err != nil {
 			return err
 		}

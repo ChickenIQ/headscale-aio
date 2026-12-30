@@ -945,7 +945,7 @@ templ Pending(p PendingItems) {
 				for _, u := range p.Unsupported {
 					{{ name := cmp.Or(u.Name, u.LoginName) }}
 					@pendingRow(name, "unsupported", "Unsupported", unsupportedFields(u)) {
-						{{ clear := action{"Clear Profile", "", "post", "/aio/pending/users/" + u.Id + "#profile", "Profile cleared"} }}
+						{{ clear := action{"Clear Profile", "", "post", "/aio/pending/users/" + u.Id, "Profile cleared"} }}
 						{{ del := action{"Delete User", "destructive", "delete", "/aio/users/" + u.Id, "User deleted"} }}
 						if u.Provider == v0.UserProviderLocal {
 							@dialog("Remediate", "outline", "Clear "+name+"’s Profile?", clear, nil) {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -68,7 +67,12 @@ func (b *Backend) CreateUser(ctx context.Context, name string, role auth.Role) (
 		return auth.Account{}, "", auth.ErrDenied
 	}
 
-	return b.createUser(ctx, name, role)
+	hu, err := b.createHsUser(ctx, name)
+	if err != nil {
+		return auth.Account{}, "", err
+	}
+
+	return b.auth.CreateAccount(hu.Id, role)
 }
 
 func (b *Backend) RenameUser(ctx context.Context, id, name string) error {
@@ -162,40 +166,6 @@ func (b *Backend) FixUser(ctx context.Context, id, name string, role auth.Role) 
 
 	_, token, err := b.auth.CreateAccount(hu.Id, role)
 	return token, err
-}
-
-func (b *Backend) SetupAdmin(ctx context.Context, name string) (string, error) {
-	users, err := b.v0.ListUsersAll(ctx, nil)
-	if err != nil {
-		return "", err
-	}
-
-	i := slices.IndexFunc(users, func(u v0.User) bool { return u.Name == name })
-	if i < 0 {
-		_, token, err := b.createUser(ctx, name, auth.Admin)
-		return token, err
-	}
-
-	id := users[i].Id
-	if _, err := b.auth.FindAccount(id); errors.Is(err, auth.ErrNotFound) {
-		_, token, err := b.auth.CreateAccount(id, auth.Admin)
-		return token, err
-	}
-
-	if err := b.auth.SetAccountRole(id, auth.Admin); err != nil {
-		return "", err
-	}
-
-	return b.auth.RotateAccountToken(id)
-}
-
-func (b *Backend) createUser(ctx context.Context, name string, role auth.Role) (auth.Account, string, error) {
-	hu, err := b.createHsUser(ctx, name)
-	if err != nil {
-		return auth.Account{}, "", err
-	}
-
-	return b.auth.CreateAccount(hu.Id, role)
 }
 
 func (b *Backend) deleteHsUser(ctx context.Context, id string) error {
