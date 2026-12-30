@@ -34,25 +34,27 @@ templ head(base string) {
 		const stream = (name, status = 200, done = location.href) => new Response(replies[name].replace('href=""', `href="${done}"`), { status, headers: { 'Content-Type': 'text/vnd.turbo-stream.html' } })
 
 		window.fetch = async (input, init = {}) => {
-			const { method = 'GET', body } = init
+			const { body } = init
+			const method = (init.method ?? 'GET').toUpperCase()
 			const url = new URL(input, document.baseURI).href
 			if (url.endsWith('.wasm')) return new Response()
-			if (method.toUpperCase() === 'GET') return realFetch(input, init)
+			if (method === 'GET') return realFetch(input, init)
 
 			const path = url.slice(base.length).replace(/\/$/, '')
-			const post = method.toUpperCase() === 'POST'
+			const post = method === 'POST'
 			if (path.startsWith('ssh-check/')) answerSSH?.(post)
 			if (body?.get('name') === '') return stream('invalid', 422)
 			if (/^(config|recovery)/.test(path)) return stream('restarting')
 			if (path === 'keys') return stream('key')
 			if (path === 'setup') return stream('token', 200, base + 'nodes/')
-			if (/^users$|\/(token|api-keys|account)$/.test(path)) return stream('token')
+			if (/^users$|\/(token|api-keys)$/.test(path) || (path.startsWith('pending/') && body?.get('role'))) return stream('token')
 			if (/^(login|ssh-check)/.test(path)) return redirect('nodes')
 			if (path === 'logout') return redirect('login')
 			if (path.startsWith('register/')) return redirect(post && !base.endsWith('-fresh/aio/') ? 'nodes/1' : 'nodes')
-			if (path.startsWith('pending/')) return redirect('pending')
-			if (/^(policy|keys)/.test(path)) return redirect(path)
-			return redirect(path.replace(/(\/api-keys)?\/[^/]*$/, ''))
+
+			const here = location.pathname.slice(new URL(base).pathname.length).replace(/\/$/, '')
+			if (method === 'DELETE' && here === path) return redirect(path.replace(/\/[^/]*$/, ''))
+			return redirect(here)
 		}
 
 		Object.defineProperty(window, 'Go', { get: () => class { run() {} }, set() {} })
