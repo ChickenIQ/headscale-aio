@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/dustin/go-humanize"
@@ -18,7 +17,10 @@ import (
 	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oapi-codegen/nullable"
+	g "maragu.dev/gomponents"
 )
+
+type Page func(ctx context.Context) g.Node
 
 type configKey struct{}
 
@@ -47,17 +49,17 @@ var errorColors = []struct {
 	{regexp.MustCompile(`line \d+, column \d+|\w+\.hujson:\d+:\d+`), "text-warning"},
 }
 
-func highlightError(s string) templ.Component {
+func highlightError(s string) g.Node {
 	s = html.EscapeString(s)
 	for _, c := range errorColors {
 		s = c.pattern.ReplaceAllString(s, `<span class="`+c.color+`">$0</span>`)
 	}
 
-	return templ.Raw(s)
+	return g.Raw(s)
 }
 
-func joinText(ctx context.Context) string {
-	if config(ctx).Node.DeviceApproval {
+func joinText(approval bool) string {
+	if approval {
 		return "It will join your tailnet once an admin approves it."
 	}
 

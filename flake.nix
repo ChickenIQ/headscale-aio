@@ -26,9 +26,7 @@
             pkg:
             pkgs.buildGoModule {
               vendorHash = "sha256-kg3OvWtdlpUTdMY61UMQbrBCZ5zt3P/lsSSbMTW9lbc=";
-              nativeBuildInputs = [ pkgs.templ ];
               subPackages = [ "cmd/${pkg}" ];
-              preBuild = "templ generate";
               name = "headscale-aio";
               env.CGO_ENABLED = 0;
               proxyVendor = true;

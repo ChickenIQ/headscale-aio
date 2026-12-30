@@ -10,13 +10,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oapi-codegen/nullable"
+	g "maragu.dev/gomponents"
 )
 
 var (
@@ -68,7 +68,7 @@ func main() {
 	write("index.html", `<meta http-equiv="refresh" content="0; url=admin/aio/nodes/"/>`)
 }
 
-func addSite(site string, u auth.Account, pages, allPages map[string]templ.Component, missing string) {
+func addSite(site string, u auth.Account, pages, allPages map[string]ui.Page, missing string) {
 	addPage(site, "/aio/login", auth.Account{}, ui.Login())
 	addPage(site, "/aio/setup", auth.Account{}, ui.Setup())
 
@@ -82,21 +82,25 @@ func addSite(site string, u auth.Account, pages, allPages map[string]templ.Compo
 	}
 }
 
-func addPage(site, path string, u auth.Account, page templ.Component) {
+func addPage(site, path string, u auth.Account, page ui.Page) {
 	base := strings.Repeat("../", strings.Count(path, "/"))
-	insert := strings.NewReplacer(`<meta charset="utf-8">`, `<meta charset="utf-8">`+render(u, head(base)), "</body>", render(u, menu(site, path))+"</body>")
+	insert := strings.NewReplacer(`<meta charset="utf-8">`, `<meta charset="utf-8">`+renderNode(head(base)), "</body>", renderNode(menu(site, path))+"</body>")
 	write(site+path+"/index.html", insert.Replace(render(u, page)))
 }
 
-func render(u auth.Account, c templ.Component) string {
+func render(u auth.Account, page ui.Page) string {
 	cfg := types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}}
-	html, err := templ.ToGoHTML(ui.WithConfig(auth.WithAccount(context.Background(), u), cfg), c)
-	if err != nil {
+	s := renderNode(page(ui.WithConfig(auth.WithAccount(context.Background(), u), cfg)))
+	return toast.ReplaceAllString(s, `data-toast="$1 (demo, nothing is saved)"`)
+}
+
+func renderNode(n g.Node) string {
+	var b strings.Builder
+	if err := n.Render(&b); err != nil {
 		log.Fatal(err)
 	}
 
-	s := href.ReplaceAllString(relative.Replace(string(html)), `href="$1/"`)
-	return toast.ReplaceAllString(s, `data-toast="$1 (demo, nothing is saved)"`)
+	return href.ReplaceAllString(relative.Replace(b.String()), `href="$1/"`)
 }
 
 func write(name, content string) {
@@ -110,7 +114,7 @@ func write(name, content string) {
 	}
 }
 
-func sitePages(d data, u auth.Account) map[string]templ.Component {
+func sitePages(d data, u auth.Account) map[string]ui.Page {
 	nodes := map[string]int64{}
 	for _, n := range d.nodes {
 		nodes[n.Owner.GetOrEmpty().User.GetOrEmpty().Id]++
@@ -125,7 +129,7 @@ func sitePages(d data, u auth.Account) map[string]templ.Component {
 		d.tags = nil
 	}
 
-	pages := map[string]templ.Component{
+	pages := map[string]ui.Page{
 		"/aio/nodes": ui.Nodes(d.nodes, d.devices, d.tags),
 		"/aio/keys":  ui.Keys(d.keys, users, d.tags),
 		"/aio/users": ui.Users(users),

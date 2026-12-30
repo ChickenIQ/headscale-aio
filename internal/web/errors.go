@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/ui"
@@ -23,13 +22,13 @@ var updateRefusedReasons = map[string]string{
 }
 
 func renderError(w http.ResponseWriter, r *http.Request, err error) {
-	msg, status := errorMessage(err), templ.WithStatus(errorStatus(err))
+	msg, status := errorMessage(err), errorStatus(err)
 	if wantsStream(r) {
-		render(w, r, ui.ErrorToast(msg), status)
+		renderStatus(w, r, status, ui.ErrorToast(msg))
 		return
 	}
 
-	render(w, r, ui.Error(msg), status)
+	renderStatus(w, r, status, ui.Error(msg))
 }
 
 func errorStatus(err error) int {

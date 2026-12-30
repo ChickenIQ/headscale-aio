@@ -3,7 +3,6 @@ module github.com/chickeniq/headscale-aio
 go 1.27.5
 
 require (
-	github.com/a-h/templ v0.3.1118
 	github.com/alexedwards/scs/gormstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/dustin/go-humanize v1.1.0
@@ -17,6 +16,7 @@ require (
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sync v0.25.0
 	gorm.io/gorm v1.31.2
+	maragu.dev/gomponents v1.4.0
 	tailscale.com v1.107.0-pre.0.20261221195949-d8f26741e3e1
 )
 

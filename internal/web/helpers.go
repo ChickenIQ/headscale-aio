@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,7 +13,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/a-h/templ"
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -26,7 +26,17 @@ func handle(fn handler) http.HandlerFunc {
 	}
 }
 
-func render(w http.ResponseWriter, r *http.Request, component templ.Component, opts ...func(*templ.ComponentHandler)) error {
+func render(w http.ResponseWriter, r *http.Request, page ui.Page) error {
+	return renderStatus(w, r, http.StatusOK, page)
+}
+
+func renderStatus(w http.ResponseWriter, r *http.Request, status int, page ui.Page) error {
+	var buf bytes.Buffer
+	if err := page(r.Context()).Render(&buf); err != nil {
+		return err
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "same-origin")
@@ -34,16 +44,17 @@ func render(w http.ResponseWriter, r *http.Request, component templ.Component, o
 	w.Header().Set("X-Frame-Options", "DENY")
 
 	if wantsStream(r) {
-		opts = append(opts, templ.WithContentType(streamType))
+		w.Header().Set("Content-Type", streamType)
 	}
 
-	templ.Handler(component, opts...).ServeHTTP(w, r)
+	w.WriteHeader(status)
+	buf.WriteTo(w)
 	return nil
 }
 
-func static(component templ.Component) http.HandlerFunc {
+func static(page ui.Page) http.HandlerFunc {
 	return handle(func(w http.ResponseWriter, r *http.Request) error {
-		return render(w, r, component)
+		return render(w, r, page)
 	})
 }
 
