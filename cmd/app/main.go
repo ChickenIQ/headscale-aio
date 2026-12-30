@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"context"
-	"errors"
 	"log"
 	"os"
 	"os/signal"
@@ -26,10 +25,7 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	dataDir, addr := os.Getenv("AIO_DATA"), cmp.Or(os.Getenv("AIO_ADDR"), "127.0.0.1:8080")
-	if dataDir == "" {
-		return errors.New("a data directory is required: set AIO_DATA")
-	}
+	dataDir, addr := cmp.Or(os.Getenv("AIO_DATA"), "/var/lib/headscale-aio"), cmp.Or(os.Getenv("AIO_ADDR"), "127.0.0.1:8080")
 
 	st, err := store.New(dataDir)
 	if err != nil {

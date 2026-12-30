@@ -57,7 +57,7 @@
                 fakeRootCommands = ''
                   install -D ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt etc/ssl/certs/ca-certificates.crt
                   install ${self.packages.${system}.release}/headscale-aio_linux_${arch} headscale-aio
-                  install -d -o 1000 -g 1000 var/lib/headscale
+                  install -d -o 1000 -g 1000 var/lib/headscale-aio
                   install -d -m 1777 tmp
                 '';
 
@@ -65,7 +65,7 @@
                   Entrypoint = [ "/headscale-aio" ];
                   User = "1000:1000";
                   Env = [
-                    "AIO_DATA=/var/lib/headscale"
+                    "AIO_DATA=/var/lib/headscale-aio"
                     "AIO_ADDR=0.0.0.0:8080"
                   ];
                 };

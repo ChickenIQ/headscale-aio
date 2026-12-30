@@ -14,7 +14,7 @@ services:
     network_mode: service:caddy
     restart: unless-stopped
     volumes:
-      - headscale:/var/lib/headscale
+      - headscale:/var/lib/headscale-aio
     environment:
       HEADSCALE_TRUSTED_PROXIES: 127.0.0.1/32
       AIO_ADDR: 127.0.0.1:8080

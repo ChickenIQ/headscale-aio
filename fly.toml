@@ -1,18 +1,20 @@
-[build]
-  image = "ghcr.io/chickeniq/headscale-aio:latest"
-
-[http_service]
-  auto_stop_machines = "off"
-  min_machines_running = 1
-  internal_port = 8080
-  force_https = true
-
-[mounts]
-  source = "data"
-  destination = "/var/lib/headscale"
+app = "headscale-aio"
 
 [[vm]]
   memory = "256mb"
+
+[http_service]
+  force_https = true
+  internal_port = 8080
+  min_machines_running = 1
+  auto_stop_machines = "off"
+
+[mounts]
+  source = "data"
+  destination = "/var/lib/headscale-aio"
+
+[build]
+  image = "ghcr.io/chickeniq/headscale-aio:latest"
 
 [env]
   HEADSCALE_TRUSTED_PROXIES = "172.16.0.0/12 66.241.124.0/23 2a09:8280:1::/48"
