@@ -149,8 +149,7 @@ func nodeRow(n backend.Node) g.Node {
 func Node(n backend.Node, tags []v0.Tag) Page {
 	return func(ctx context.Context) g.Node {
 		a := auth.CurrentAccount(ctx)
-		admin := a.AtLeast(auth.Admin)
-		manage := a.AtLeast(auth.Member) && a.CanAccess(n.Owner.GetOrEmpty().User.GetOrEmpty().Id)
+		admin, manage := a.AtLeast(auth.Admin), canManage(a, n.Owner)
 		expiryValue, expiryLabel := "off", "Turn Off"
 		if n.Expiry.IsNull() {
 			expiryValue, expiryLabel = "on", "Turn On"
@@ -164,53 +163,49 @@ func Node(n backend.Node, tags []v0.Tag) Page {
 			exitState = "Not Approved"
 		}
 
-		return layout(n.Name, "/aio/nodes",
-			back("/aio/nodes", "Nodes"),
-			heading(n.Name, n.Fqdn, g.If(admin && n.SSH, sshDialog(n))),
-			h.Div(h.Class("grid gap-4"),
-				details(
-					detail("Status", "", statusDot(status(n))),
-					detail("Owner", "", ownerLabel(n.Owner)),
-					detail("Addresses", "font-mono text-[13px]/5", g.Text(strings.Join(n.Addresses, ", "))),
-					detail("Hostname", "", g.Text(n.Hostname)),
-					detail("OS", "", g.Text(distro(n))),
-					detail("Tailscale", "flex min-h-5 flex-wrap items-center gap-2 *:[text-box:trim-both_cap_alphabetic] [&_.btn]:[text-box:trim-both_cap_alphabetic]",
-						h.Span(g.Text(n.ClientVersion)),
-						g.If(n.UpdateAvailable, locked(!manage, form("post", "/aio/nodes/"+n.Id+"/update", "Update started", h.Class("-my-0.5 flex"),
-							button("outline", "Update", h.Data("size", "xs")),
-						))),
-					),
-					g.Iff(n.Connectivity != nil, func() g.Node {
-						return g.Group{
-							detail("Connectivity", "", g.Text(connectivity(n))),
-							g.If(len(n.Connectivity.Endpoints) > 0, detail("Endpoints", "font-mono text-[13px]/5", g.Text(strings.Join(n.Connectivity.Endpoints, ", ")))),
-						}
-					}),
-					g.If(joined(n) != "", detail("Joined With", "", g.Text(joined(n)))),
-					g.If(exitState != "", detail("Exit Node", "", g.Text(exitState))),
-					detail("Last Seen", "", g.Text(since(get(n.LastSeen)))),
-					detail("Key Expires", "", g.Text(since(get(n.Expiry)))),
-					detail("Created", "", g.Text(humanize.Time(n.Created))),
+		return detailPage(n.Name, n.Fqdn, "/aio/nodes", "Nodes", g.If(admin && n.SSH, sshDialog(n)),
+			details(
+				detail("Status", "", statusDot(status(n))),
+				detail("Owner", "", ownerLabel(n.Owner)),
+				detail("Addresses", "font-mono text-[13px]/5", g.Text(strings.Join(n.Addresses, ", "))),
+				detail("Hostname", "", g.Text(n.Hostname)),
+				detail("OS", "", g.Text(distro(n))),
+				detail("Tailscale", "flex min-h-5 flex-wrap items-center gap-2 *:[text-box:trim-both_cap_alphabetic] [&_.btn]:[text-box:trim-both_cap_alphabetic]",
+					h.Span(g.Text(n.ClientVersion)),
+					g.If(n.UpdateAvailable, locked(!manage, form("post", "/aio/nodes/"+n.Id+"/update", "Update started", h.Class("-my-0.5 flex"),
+						button("outline", "Update", h.Data("size", "xs")),
+					))),
 				),
-				g.If(len(n.Problems) > 0, rows(g.Map(n.Problems, problemRow))),
-				rows(
-					locked(!manage, settingForm("Name", "Used for MagicDNS.", "/aio/nodes/"+n.Id+"/name", "Node renamed", "", nameInput("Name", n.Name))),
-					locked(!admin, tagsSetting(n, tags, admin), routesSetting(n)),
-				),
-				rows(
-					g.If(!n.Approved || config(ctx).Node.DeviceApproval, locked(!admin, approvalRow(n))),
-					locked(!admin,
-						exitRow(n),
-						actionRow("Key Expiry", "Make the node log in again when its key expires.", nil,
-							form("put", "/aio/nodes/"+n.Id+"/expiry", "Key expiry updated",
-								button("outline", expiryLabel, h.Name("expiry"), h.Value(expiryValue)),
-							),
+				g.Iff(n.Connectivity != nil, func() g.Node {
+					return g.Group{
+						detail("Connectivity", "", g.Text(connectivity(n))),
+						g.If(len(n.Connectivity.Endpoints) > 0, detail("Endpoints", "font-mono text-[13px]/5", g.Text(strings.Join(n.Connectivity.Endpoints, ", ")))),
+					}
+				}),
+				g.If(joined(n) != "", detail("Joined With", "", g.Text(joined(n)))),
+				g.If(exitState != "", detail("Exit Node", "", g.Text(exitState))),
+				detail("Last Seen", "", g.Text(since(get(n.LastSeen)))),
+				detail("Key Expires", "", g.Text(since(get(n.Expiry)))),
+				detail("Created", "", g.Text(humanize.Time(n.Created))),
+			),
+			g.If(len(n.Problems) > 0, rows(g.Map(n.Problems, problemRow))),
+			rows(
+				locked(!manage, settingForm("Name", "Used for MagicDNS.", "/aio/nodes/"+n.Id+"/name", "Node renamed", "", nameInput("Name", n.Name))),
+				locked(!admin, tagsSetting(n, tags, admin), routesSetting(n)),
+			),
+			rows(
+				g.If(!n.Approved || config(ctx).Node.DeviceApproval, locked(!admin, approvalRow(n))),
+				locked(!admin,
+					exitRow(n),
+					actionRow("Key Expiry", "Make the node log in again when its key expires.", nil,
+						form("put", "/aio/nodes/"+n.Id+"/expiry", "Key expiry updated",
+							button("outline", expiryLabel, h.Name("expiry"), h.Value(expiryValue)),
 						),
 					),
-					g.If(n.Expired || !n.Expiry.IsNull(), locked(!manage || n.Expired && !admin, expiryRow(n))),
 				),
-				locked(!manage, danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete "+n.Name+"?", action{"Delete", "destructive", "delete", "/aio/nodes/" + n.Id, "Node deleted"})),
+				g.If(n.Expired || !n.Expiry.IsNull(), locked(!manage || n.Expired && !admin, expiryRow(n))),
 			),
+			locked(!manage, danger("Delete Node", "Remove the node from your tailnet. This cannot be undone.", "Delete "+n.Name+"?", action{"Delete", "destructive", "delete", "/aio/nodes/" + n.Id, "Node deleted"})),
 		)(ctx)
 	}
 }
@@ -433,9 +428,8 @@ func expiryCell(state string, expiry time.Time) g.Node {
 
 func Key(k *v0.AuthKey, nodes []backend.Node) Page {
 	return func(ctx context.Context) g.Node {
-		a := auth.CurrentAccount(ctx)
 		title := cmp.Or(k.Description, k.Prefix)
-		manage := a.AtLeast(auth.Member) && a.CanAccess(k.Owner.GetOrEmpty().User.GetOrEmpty().Id)
+		manage := canManage(auth.CurrentAccount(ctx), k.Owner)
 
 		var nodeRows g.Group
 		for _, n := range nodes {
@@ -444,22 +438,18 @@ func Key(k *v0.AuthKey, nodes []backend.Node) Page {
 			}
 		}
 
-		return layout(title, "/aio/keys",
-			back("/aio/keys", "Keys"),
-			heading(title, ""),
-			h.Div(h.Class("grid gap-4"),
-				details(
-					detail("Status", "", keyStatus(string(k.State), get(k.Expiry))),
-					detail("Owner", "", ownerLabel(k.Owner)),
-					detail("Prefix", "font-mono text-[13px]/5", h.Span(g.Attr("data-copy"), g.Text(k.Prefix))),
-					detail("Type", "flex flex-wrap items-center gap-1", h.Span(h.Class("me-1"), g.Text(keyType(*k).Label)), keyBadges(*k)),
-					detail("Created", "", g.Text(since(get(k.Created)))),
-					detail("First Used", "", g.Text(since(get(k.FirstUsed)))),
-					g.If(!get(k.Revoked).IsZero(), detail("Revoked", "", g.Text(since(get(k.Revoked))))),
-				),
-				section("Nodes", nodeTable(nil, nodeRows)),
-				g.If(k.State == v0.AuthKeyStateValid, locked(!manage, danger("Revoke Key", "It can’t be used to join anymore. Nodes that already joined are not affected. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"}))),
+		return detailPage(title, "", "/aio/keys", "Keys", nil,
+			details(
+				detail("Status", "", keyStatus(string(k.State), get(k.Expiry))),
+				detail("Owner", "", ownerLabel(k.Owner)),
+				detail("Prefix", "font-mono text-[13px]/5", h.Span(g.Attr("data-copy"), g.Text(k.Prefix))),
+				detail("Type", "flex flex-wrap items-center gap-1", h.Span(h.Class("me-1"), g.Text(keyType(*k).Label)), keyBadges(*k)),
+				detail("Created", "", g.Text(since(get(k.Created)))),
+				detail("First Used", "", g.Text(since(get(k.FirstUsed)))),
+				g.If(!get(k.Revoked).IsZero(), detail("Revoked", "", g.Text(since(get(k.Revoked))))),
 			),
+			section("Nodes", nodeTable(nil, nodeRows)),
+			g.If(k.State == v0.AuthKeyStateValid, locked(!manage, danger("Revoke Key", "It can’t be used to join anymore. Nodes that already joined are not affected. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"}))),
 		)(ctx)
 	}
 }
@@ -472,20 +462,16 @@ func keyBadges(k v0.AuthKey) g.Node {
 }
 
 func APIKey(k *v0.APIKey) Page {
-	return layout(k.Prefix, "/aio/keys",
-		back("/aio/keys", "Keys"),
-		heading(k.Prefix, ""),
-		h.Div(h.Class("grid gap-4"),
-			details(
-				detail("Status", "", keyStatus(string(k.State), get(k.Expiry))),
-				g.If(ownerKey(k.Owner) != "", detail("Owner", "", ownerLabel(k.Owner))),
-				detail("Type", "", g.Text("API Key")),
-				detail("Created", "", g.Text(since(get(k.Created)))),
-				detail("Last Used", "", g.Text(since(get(k.LastSeen)))),
-				g.If(!get(k.Revoked).IsZero(), detail("Revoked", "", g.Text(since(get(k.Revoked))))),
-			),
-			g.If(k.State == v0.APIKeyStateValid, danger("Revoke Key", "Anything using it stops working. This cannot be undone.", "Revoke "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/api-keys/" + k.Id, "Key revoked"})),
+	return detailPage(k.Prefix, "", "/aio/keys", "Keys", nil,
+		details(
+			detail("Status", "", keyStatus(string(k.State), get(k.Expiry))),
+			g.If(ownerKey(k.Owner) != "", detail("Owner", "", ownerLabel(k.Owner))),
+			detail("Type", "", g.Text("API Key")),
+			detail("Created", "", g.Text(since(get(k.Created)))),
+			detail("Last Used", "", g.Text(since(get(k.LastSeen)))),
+			g.If(!get(k.Revoked).IsZero(), detail("Revoked", "", g.Text(since(get(k.Revoked))))),
 		),
+		g.If(k.State == v0.APIKeyStateValid, danger("Revoke Key", "Anything using it stops working. This cannot be undone.", "Revoke "+k.Prefix+"?", action{"Revoke", "destructive", "delete", "/aio/api-keys/" + k.Id, "Key revoked"})),
 	)
 }
 
@@ -499,7 +485,7 @@ func Users(users []backend.User) Page {
 					field("Role", "role", roleSelect("role", auth.Member)),
 				)),
 			),
-			filters("user", len(users), filter{"Role", choices("viewer", "member", "admin")}),
+			filters("user", len(users), filter{"Role", choices("admin", "member", "viewer")}),
 			table([]string{"Username", "Role", "Nodes", "Last Seen"}, "Username", nil, g.Map(users, func(u backend.User) g.Node {
 				acc := u.Account
 				return h.Tr(h.Data("role", string(acc.Role)),
@@ -550,24 +536,20 @@ func User(u backend.User, nodes []backend.Node, keys []v0.AuthKey, apiKeys []v0.
 			}
 		}
 
-		return layout(name, "/aio/users",
-			back("/aio/users", "Users"),
-			heading(name, ""),
-			h.Div(h.Class("grid gap-4"),
-				rows(
-					g.If(local, locked(!manage, settingForm("Username", "Used in the policy as <username>@.", url+"/name", "User renamed", "", nameInput("Username", u.Name)))),
-					g.If(u.Account.Id != "", locked(!manage, settingForm("Role", "Viewers only look, members manage their own nodes and keys, admins manage everything.", url+"/role", "Role updated", "", roleSelect("role", u.Role)))),
-					g.If(u.AtLeast(auth.Viewer), locked(!a.CanAccess(u.Id),
-						actionRow("Login Token", "Create a new token to log in with. "+whose+" current token stops working.", nil,
-							confirmButton("Create a New Token for "+name+"?", whose+" current token stops working.", action{"New Token", "outline", "post", url + "/token", ""}),
-						),
-					)),
-				),
-				g.If(userProblems(u) != "", locked(!manage, rows(repairRow(u)))),
-				section("Nodes", nodeTable(nil, nodeRows)),
-				section("Valid Keys", keyTable(nil, keyRows)),
-				locked(!manage, danger("Delete User", whose+" nodes and keys are deleted too. This cannot be undone.", "Delete "+name+"?", action{"Delete", "destructive", "delete", url, "User deleted"})),
+		return detailPage(name, "", "/aio/users", "Users", nil,
+			rows(
+				g.If(local, locked(!manage, settingForm("Username", "Used in the policy as <username>@.", url+"/name", "User renamed", "", nameInput("Username", u.Name)))),
+				g.If(u.Account.Id != "", locked(!manage, settingForm("Role", "Viewers only look, members manage their own nodes and keys, admins manage everything.", url+"/role", "Role updated", "", roleSelect("role", u.Role)))),
+				g.If(u.AtLeast(auth.Viewer), locked(!a.CanAccess(u.Id),
+					actionRow("Login Token", "Create a new token to log in with. "+whose+" current token stops working.", nil,
+						confirmButton("Create a New Token for "+name+"?", whose+" current token stops working.", action{"New Token", "outline", "post", url + "/token", ""}),
+					),
+				)),
 			),
+			section("Nodes", nodeTable(nil, nodeRows)),
+			section("Valid Keys", keyTable(nil, keyRows)),
+			g.If(userProblems(u) != "", locked(!manage, rows(repairRow(u)))),
+			locked(!manage, danger("Delete User", whose+" nodes and keys are deleted too. This cannot be undone.", "Delete "+name+"?", action{"Delete", "destructive", "delete", url, "User deleted"})),
 		)(ctx)
 	}
 }
@@ -760,7 +742,7 @@ const init = () => document.querySelectorAll('.editor').forEach(el => {
 		value: area.value,
 		mode: 'ace/mode/json5',
 		theme: { cssClass: 'ace-basecoat', cssText: '', isDark: true },
-		fontFamily: '"Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
+		fontFamily: '"Geist Mono Input", ui-monospace, SFMono-Regular, Menlo, monospace',
 		fontSize: 14,
 		highlightActiveLine: false,
 		showPrintMargin: false,
@@ -792,7 +774,7 @@ const sshScript = `
 const el = document.querySelector('.terminal');
 const dialog = document.getElementById('check');
 const check = dialog.querySelector('form');
-const term = new Terminal({ fontFamily: '"Geist Mono Variable", ui-monospace, monospace', fontSize: 14, allowTransparency: true, theme: { background: '#0000' } });
+const term = new Terminal({ fontFamily: '"Geist Mono Input", ui-monospace, monospace', fontSize: 14, allowTransparency: true, theme: { background: '#0000' } });
 const fit = new FitAddon.FitAddon();
 const line = text => term.write('\r\x1b[2K' + text);
 let session, checkID;

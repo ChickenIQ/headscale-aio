@@ -378,7 +378,7 @@ func userSelect(id, label, selected string, a auth.Account, users []backend.User
 
 func roleSelect(id string, selected auth.Role) g.Node {
 	return h.Select(h.ID(id), h.Name("role"), h.Class("select min-h-9 w-full min-w-0 flex-1"), h.Aria("label", "Role"),
-		g.Map([]auth.Role{auth.Viewer, auth.Member, auth.Admin}, func(r auth.Role) g.Node {
+		g.Map([]auth.Role{auth.Admin, auth.Member, auth.Viewer}, func(r auth.Role) g.Node {
 			return h.Option(h.Value(string(r)), g.If(r == selected, h.Selected()), g.Text(capitalize(string(r))))
 		}),
 	)

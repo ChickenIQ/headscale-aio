@@ -27,6 +27,14 @@ func layout(title, section string, children ...g.Node) Page {
 	}
 }
 
+func detailPage(title, desc, section, parent string, action g.Node, children ...g.Node) Page {
+	return layout(title, section,
+		back(section, parent),
+		heading(title, desc, action),
+		h.Div(h.Class("grid gap-4"), g.Group(children)),
+	)
+}
+
 func page(title string, header g.Node, children ...g.Node) Page {
 	return static(h.Doctype(h.HTML(h.Lang("en"), h.Class("dark"),
 		h.Head(
@@ -39,8 +47,12 @@ func page(title string, header g.Node, children ...g.Node) Page {
 			h.Meta(h.Name("turbo-refresh-scroll"), h.Content("preserve")),
 			h.TitleEl(g.Text(title+" - headscale-aio")),
 			stylesheet("https://cdn.jsdelivr.net/npm/basecoat-css@1.5.2/dist/basecoat.cdn.min.css", "sha384-qwPwcTHoLToVmLD5lx+dK2RwIwf59/YD0flYXQi4DGrMinHpzEhl/SzXzQWc+Pbe"),
-			stylesheet("https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@6.0.1/index.css", "sha384-+VHK6oVscg/dUULhH3X83sLez/eiUdFasXoNYmKI031rAShokKAHvZLvvcxikLm0"),
-			stylesheet("https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@6.0.1/index.css", "sha384-vpRYUEX3XoZaRN7IUkJnUw+uYpgiyZJwkgTMFlfpU/VTSH/g1DkDRgD8nXdMfbFI"),
+			h.StyleEl(
+				fontFace("Geist", "geist-sans/Geist-Variable.woff2", "73%", "0%"),
+				fontFace("Geist Input", "geist-sans/Geist-Variable.woff2", "101%", "28%"),
+				fontFace("Geist Mono", "geist-mono/GeistMono-Variable.woff2", "73%", "0%"),
+				fontFace("Geist Mono Input", "geist-mono/GeistMono-Variable.woff2", "normal", "normal"),
+			),
 			h.StyleEl(h.Type("text/tailwindcss"), g.Raw(style)),
 			script("https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js", "sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j", false),
 			script("https://cdn.jsdelivr.net/npm/basecoat-css@1.5.2/dist/js/basecoat.min.js", "sha384-gYT2Gfpo9wLoQs5e4qLNg4hlne5rfcfgGxGyDet15u/S1pqbDkikEs4EW0PGizEv", true),
@@ -130,10 +142,14 @@ func script(src, integrity string, deferred bool) g.Node {
 	return h.Script(h.Src(src), h.Integrity(integrity), h.CrossOrigin("anonymous"), g.If(deferred, h.Defer()))
 }
 
+func fontFace(family, file, ascent, descent string) g.Node {
+	return g.Raw(`@font-face { font-family: "` + family + `"; src: url("https://cdn.jsdelivr.net/npm/geist@1.10.0/dist/fonts/` + file + `"); font-weight: 100 900; font-display: swap; ascent-override: ` + ascent + `; descent-override: ` + descent + `; }`)
+}
+
 const style = `
 @theme {
-	--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-	--font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+	--font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 @theme inline {
 	--color-card: var(--card);
@@ -180,11 +196,14 @@ const style = `
 .btn[data-variant=outline], .badge, .input, select.select, .combobox-chips, .toast { @apply border-2; }
 [data-tooltip]::before { @apply w-max max-w-[min(18rem,65vw)] py-2.5 [text-box:trim-both_cap_alphabetic] border-2 bg-popover font-sans font-normal text-start whitespace-normal wrap-break-word text-foreground shadow-lg; }
 .combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
+input { font-family: "Geist Input", sans-serif; }
+input.font-mono { font-family: "Geist Mono Input", monospace; }
 .combobox [role=listbox] { max-height: 17rem; scrollbar-width: none; }
 .dialog > *, .combobox [data-popover] { @apply rounded-2xl; }
 .combobox [data-popover] { max-width: 100%; transition: none; }
 .combobox [role=option] { @apply rounded-md whitespace-normal wrap-anywhere; }
 .combobox-chips > input:first-child { @apply ps-1; }
+.combobox-chip ~ input:not(:focus) { @apply -ms-1.5 min-w-0; transition: 0s 0.2s; }
 .card { overflow: visible; }
 nav.tabs { @apply h-11 p-0 max-md:w-full max-md:gap-[clamp(0px,calc((100vw-320px)/5),1rem)] md:h-14; }
 nav.tabs > a { @apply h-full px-1 font-normal max-md:flex-1 max-md:border-0 md:px-3; }
@@ -243,7 +262,7 @@ select.select option::checkmark { display: none; }
 	& .ace_searchbtn_close { top: 0.875rem; right: 0.75rem; filter: invert(1); }
 }
 @layer base {
-	html { scrollbar-gutter: stable; }
+	html { scroll-behavior: auto; scrollbar-gutter: stable; }
 	*, ::before, ::after { border-color: var(--border); }
 	::selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
 	a, button, input, select, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -253,7 +272,7 @@ select.select option::checkmark { display: none; }
 }
 @layer components {
 	[data-tooltip]:not(:hover, :focus-visible)::before { @apply hidden; }
-	[data-copy] { @apply -mx-1 cursor-pointer rounded px-1 hover:bg-muted; }
+	[data-copy] { @apply -mx-1 cursor-pointer rounded p-1 hover:bg-muted; }
 	[data-copy]::after { content: ""; @apply ms-1 inline-block size-3 align-[-1px] bg-current opacity-0; mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='14' height='14' x='8' y='8' rx='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/></svg>") center / contain no-repeat; }
 	[data-copy]:hover::after { @apply opacity-100; }
 	.dialog { @apply text-start whitespace-normal; }
@@ -416,6 +435,12 @@ const settle = e => {
 	box.setValue(multiple ? [...box.value, pick] : pick ?? box.dataset.last)
 	box.close()
 }
+document.addEventListener('click', e => {
+	if (!e.target.matches('.combobox-chips')) return
+	const input = e.target.querySelector('input')
+	input.focus()
+	input.click()
+})
 document.addEventListener('focusout', settle, true)
 document.addEventListener('keydown', e => e.key === 'Enter' && settle(e))
 document.addEventListener('click', e => {

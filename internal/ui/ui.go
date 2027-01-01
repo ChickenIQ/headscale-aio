@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/dustin/go-humanize"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -228,6 +229,10 @@ func ownerFilter(owners []v0.UserOrTags) filter {
 	}
 
 	return filter{"Owner", append(unique(users), unique(tags)...)}
+}
+
+func canManage(a auth.Account, owner v0.UserOrTags) bool {
+	return a.AtLeast(auth.Member) && a.CanAccess(owner.GetOrEmpty().User.GetOrEmpty().Id)
 }
 
 func ownerKey(o v0.UserOrTags) string {
