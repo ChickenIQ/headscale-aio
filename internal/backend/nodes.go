@@ -139,6 +139,16 @@ func (b *Backend) SetNodeRoutes(ctx context.Context, id string, routes []string)
 	return check(b.v0.SetNodeRoutesWithResponse(ctx, id, nil, v0.SetNodeRoutesBody{Routes: append([]string{}, routes...)}))
 }
 
+func (b *Backend) BackfillIPs(ctx context.Context) error {
+	if !auth.CurrentAccount(ctx).AtLeast(auth.Admin) {
+		return auth.ErrDenied
+	}
+
+	_, cs, err := b.hs.GetState().BackfillNodeIPs()
+	b.hs.Change(cs...)
+	return err
+}
+
 func (b *Backend) DeleteNode(ctx context.Context, id string) error {
 	if err := b.canUpdateNode(ctx, id); err != nil {
 		return err

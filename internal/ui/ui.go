@@ -146,6 +146,13 @@ func since(t time.Time) string {
 	return capitalize(humanize.Time(t))
 }
 
+func needsBackfill(nodes []backend.Node, p types.PrefixesConfig) bool {
+	return slices.ContainsFunc(nodes, func(n backend.Node) bool {
+		addrs := strings.Join(n.Addresses, " ")
+		return strings.Contains(addrs, ".") != (p.V4 != nil) || strings.Contains(addrs, ":") != (p.V6 != nil)
+	})
+}
+
 func hasExit(routes []string) bool {
 	return slices.Contains(routes, "0.0.0.0/0")
 }

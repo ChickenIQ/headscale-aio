@@ -72,6 +72,7 @@ func SSHCheck(req *v0.AuthRequest) Page {
 
 func Nodes(nodes []backend.Node, tags []v0.Tag) Page {
 	return func(ctx context.Context) g.Node {
+		a := auth.CurrentAccount(ctx)
 		var owners []v0.UserOrTags
 		for _, n := range nodes {
 			owners = append(owners, n.Owner)
@@ -79,7 +80,10 @@ func Nodes(nodes []backend.Node, tags []v0.Tag) Page {
 
 		return layout("Nodes", "/aio/nodes",
 			heading("Nodes", "",
-				locked(!auth.CurrentAccount(ctx).AtLeast(auth.Member),
+				g.If(needsBackfill(nodes, config(ctx).Prefixes), locked(!a.AtLeast(auth.Admin),
+					confirmButton("Backfill IPs?", "Nodes get the addresses they’re missing and lose those of a range that is turned off.", action{"Backfill IPs", "outline", "post", "/aio/nodes/backfill", "IPs backfilled"}),
+				)),
+				locked(!a.AtLeast(auth.Member),
 					command("add-node", "show-modal", "", "Add Node"),
 					modal("add-node", "any", h.Div(
 						h.Header(

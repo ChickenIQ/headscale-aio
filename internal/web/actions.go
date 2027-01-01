@@ -25,6 +25,14 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) error {
 	return redirect(w, r, "/aio/login")
 }
 
+func (s *server) backfillIPs(w http.ResponseWriter, r *http.Request) error {
+	if err := s.backend.BackfillIPs(r.Context()); err != nil {
+		return err
+	}
+
+	return done(w, r)
+}
+
 func (s *server) renameNode(w http.ResponseWriter, r *http.Request) error {
 	if err := s.backend.RenameNode(r.Context(), r.PathValue("id"), strings.TrimSpace(r.FormValue("name"))); err != nil {
 		return err

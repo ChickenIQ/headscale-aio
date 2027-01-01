@@ -40,6 +40,7 @@ func Run(ctx context.Context, addr string, b *backend.Backend) error {
 
 			r.Route("/nodes", func(r chi.Router) {
 				r.Get("/", handle(s.nodesPage))
+				r.Post("/backfill", handle(s.backfillIPs))
 
 				r.Route("/{id}", func(r chi.Router) {
 					r.Get("/", handle(s.nodePage))

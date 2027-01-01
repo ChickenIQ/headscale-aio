@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"log"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -90,7 +91,7 @@ func addPage(site, path string, u auth.Account, page ui.Page) {
 }
 
 func render(u auth.Account, page ui.Page) string {
-	cfg := types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}}
+	cfg := types.Config{ServerURL: serverURL, Node: types.NodeConfig{DeviceApproval: true}, Prefixes: types.PrefixesConfig{V4: new(netip.Prefix), V6: new(netip.Prefix)}}
 	s := renderNode(page(ui.WithConfig(auth.WithAccount(context.Background(), u), cfg)))
 	return toast.ReplaceAllString(s, `data-toast="$1 (demo, nothing is saved)"`)
 }
