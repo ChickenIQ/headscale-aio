@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"os"
@@ -26,7 +27,7 @@ var (
 )
 
 var replies = map[string]string{
-	"invalid":    render(auth.Account{}, ui.ErrorToast("name is not a valid username: at least 2 characters, starting with a letter or a digit")),
+	"invalid":    render(auth.Account{}, ui.ErrorToast(errors.New("name is not a valid username: at least 2 characters, starting with a letter or a digit"))),
 	"key":        render(auth.Account{}, ui.KeySecret("hskey-auth-demo-not-a-real-key")),
 	"api-key":    render(auth.Account{}, ui.Secret("hskey-api-demo-not-a-real-key")),
 	"token":      render(auth.Account{}, ui.Secret("hsaio_DEMO-NOT-A-REAL-TOKEN")),
@@ -48,7 +49,7 @@ func main() {
 
 		seen[u.Role] = true
 		pages := sitePages(d, u)
-		addSite(string(u.Role), u, pages, allPages, "not allowed")
+		addSite(string(u.Role), u, pages, allPages)
 
 		fresh := data{users: []auth.Account{admin}, names: d.names}
 		if u.Id != admin.Id {
@@ -58,24 +59,24 @@ func main() {
 		freshPages := sitePages(fresh, u)
 		for path := range pages {
 			if _, ok := freshPages[path]; !ok {
-				freshPages[path] = ui.Error("not found")
+				freshPages[path] = ui.Error(auth.ErrNotFound)
 			}
 		}
 
-		addSite(string(u.Role)+"-fresh", u, freshPages, allPages, "not allowed")
+		addSite(string(u.Role)+"-fresh", u, freshPages, allPages)
 	}
 
 	write("index.html", `<meta http-equiv="refresh" content="0; url=admin/aio/nodes/"/>`)
 }
 
-func addSite(site string, u auth.Account, pages, allPages map[string]ui.Page, missing string) {
+func addSite(site string, u auth.Account, pages, allPages map[string]ui.Page) {
 	addPage(site, "/aio/login", auth.Account{}, ui.Login())
 	addPage(site, "/aio/setup", auth.Account{}, ui.Setup())
 
 	for path := range allPages {
 		page, ok := pages[path]
 		if !ok {
-			page = ui.Error(missing)
+			page = ui.Error(auth.ErrDenied)
 		}
 
 		addPage(site, path, u, page)
@@ -142,7 +143,7 @@ func sitePages(d data, u auth.Account) map[string]ui.Page {
 		}),
 		"/aio/recovery":    ui.Unavailable(),
 		"/aio/unavailable": ui.Unavailable(),
-		"/aio/error":       ui.Error("not found"),
+		"/aio/error":       ui.Error(auth.ErrNotFound),
 	}
 
 	if u.AtLeast(auth.Member) {

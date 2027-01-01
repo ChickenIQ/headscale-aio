@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -14,20 +15,10 @@ import (
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/chickeniq/headscale-aio/internal/ui"
+	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
-
-func handle(fn handler) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if err := fn(w, r); err != nil {
-			renderError(w, r, err)
-		}
-	}
-}
-
-func render(w http.ResponseWriter, r *http.Request, page ui.Page) error {
-	return renderStatus(w, r, http.StatusOK, page)
-}
 
 func renderStatus(w http.ResponseWriter, r *http.Request, status int, page ui.Page) error {
 	var buf bytes.Buffer
@@ -49,6 +40,47 @@ func renderStatus(w http.ResponseWriter, r *http.Request, status int, page ui.Pa
 	w.WriteHeader(status)
 	buf.WriteTo(w)
 	return nil
+}
+
+func renderError(w http.ResponseWriter, r *http.Request, err error) {
+	status := http.StatusInternalServerError
+	re, ok := errors.AsType[*v0.ResponseError](err)
+
+	switch {
+	case ok && re.Response != nil:
+		status = re.Response.StatusCode
+	case errors.Is(err, auth.ErrToken):
+		status = http.StatusUnauthorized
+	case errors.Is(err, auth.ErrDenied):
+		status = http.StatusForbidden
+	case errors.Is(err, errLimited):
+		status = http.StatusTooManyRequests
+	case errors.Is(err, auth.ErrNotFound):
+		status = http.StatusNotFound
+	case errors.Is(err, errInvalid), errors.Is(err, auth.ErrUnknownRole):
+		status = http.StatusBadRequest
+	case errors.Is(err, backend.ErrNameTaken), errors.Is(err, auth.ErrLastAdmin):
+		status = http.StatusConflict
+	}
+
+	page := ui.Error(err)
+	if wantsStream(r) {
+		page = ui.ErrorToast(err)
+	}
+
+	renderStatus(w, r, status, page)
+}
+
+func handle(fn handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := fn(w, r); err != nil {
+			renderError(w, r, err)
+		}
+	}
+}
+
+func render(w http.ResponseWriter, r *http.Request, page ui.Page) error {
+	return renderStatus(w, r, http.StatusOK, page)
 }
 
 func static(page ui.Page) http.HandlerFunc {

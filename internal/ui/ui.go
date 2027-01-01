@@ -3,6 +3,9 @@ package ui
 import (
 	"cmp"
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"html"
 	"regexp"
 	"slices"
@@ -45,6 +48,52 @@ var errorColors = []struct {
 	{regexp.MustCompile(`Fatal config error`), "text-destructive"},
 	{regexp.MustCompile(`(?m)^ +\w+:`), "text-info"},
 	{regexp.MustCompile(`line \d+, column \d+|\w+\.hujson:\d+:\d+`), "text-warning"},
+}
+
+var updateRefusedReasons = map[string]string{
+	"updatesNotAllowed": "The node doesn’t allow remote updates. Run tailscale set --auto-update on it.",
+	"timeout":           "The node didn’t answer in time.",
+	"clientRefused":     "The node refused the update.",
+	"notConnected":      "The node is offline.",
+}
+
+func errorMessage(err error) string {
+	re, ok := errors.AsType[*v0.ResponseError](err)
+	if !ok || re.Problem == nil {
+		return err.Error()
+	}
+
+	if re.Problem.Code == v0.ProblemCodeUpdateRefused {
+		reason, _ := re.Problem.Details["reason"].(string)
+		return cmp.Or(updateRefusedReasons[reason], re.Problem.Title)
+	}
+
+	var lines []string
+	if re.Problem.Code != v0.ProblemCodeInvalidField || len(re.Problem.Errors) == 0 {
+		lines = append(lines, cmp.Or(re.Problem.Detail, re.Problem.Title, err.Error()))
+	}
+
+	for _, e := range re.Problem.Errors {
+		if e.Location != "" {
+			e.Message = e.Location[strings.LastIndex(e.Location, ".")+1:] + " " + e.Message
+		}
+
+		lines = append(lines, e.Message)
+	}
+
+	var p struct{ Details v0.PolicyInvalidDetails }
+	_ = json.Unmarshal(re.Body, &p)
+
+	for _, e := range p.Details.PolicyErrors {
+		if line, err := e.Line.Get(); err == nil {
+			column, _ := e.Column.Get()
+			e.Message = fmt.Sprintf("line %d:%d: %s", line, column, e.Message)
+		}
+
+		lines = append(lines, e.Message)
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 func highlightError(s string) g.Node {

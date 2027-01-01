@@ -730,8 +730,8 @@ func Secret(value string, children ...g.Node) Page {
 	)))
 }
 
-func Error(msg string) Page {
-	return layout("Error", "", centered(card("Something Went Wrong", msg,
+func Error(err error) Page {
+	return layout("Error", "", centered(card("Something Went Wrong", errorMessage(err),
 		h.A(h.Href("/aio/nodes"), h.Class("btn"), g.Text("Back to Nodes")),
 	)))
 }

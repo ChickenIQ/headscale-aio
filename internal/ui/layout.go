@@ -9,11 +9,11 @@ import (
 	h "maragu.dev/gomponents/html"
 )
 
-func ErrorToast(msg string) Page {
+func ErrorToast(err error) Page {
 	return stream("append", g.Attr("target", "toaster"), h.Li(h.Class("toast"), h.Data("category", "error"), h.Role("alert"), h.Data("duration", "10000"),
 		h.Div(h.Class("toast-content"),
 			icon("", `<path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path>`),
-			h.Section(h.H2(h.Class("whitespace-pre-line first-letter:uppercase"), g.Text(msg))),
+			h.Section(h.H2(h.Class("whitespace-pre-line first-letter:uppercase"), g.Text(errorMessage(err)))),
 			h.Footer(h.Button(h.Type("button"), h.Class("btn"), h.Data("variant", "ghost"), h.Data("size", "icon-sm"), h.Aria("label", "Close"),
 				icon("", `<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>`),
 			)),
