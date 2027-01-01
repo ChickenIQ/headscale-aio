@@ -75,8 +75,7 @@ const (
 type data struct {
 	users   []auth.Account
 	names   map[string]string
-	nodes   []v0.Node
-	devices map[string]v2.Device
+	nodes   []backend.Node
 	tags    []v0.Tag
 	keys    []v0.AuthKey
 	apiKeys []v0.APIKey
@@ -88,8 +87,7 @@ func newData() data {
 	admin, jane, john, guest := owned("1", "admin"), owned("2", "jane"), owned("3", "john"), owned("4", "guest")
 
 	d := data{
-		devices: map[string]v2.Device{},
-		tags:    []v0.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}},
+		tags: []v0.Tag{{Tag: "tag:server", InPolicy: true}, {Tag: "tag:web", InPolicy: true}, {Tag: "tag:ci", InPolicy: true}},
 		users: []auth.Account{
 			user("1", auth.Admin, 0),
 			user("2", auth.Member, 20*time.Minute),
@@ -98,7 +96,7 @@ func newData() data {
 			user("5", auth.Admin, never),
 		},
 		names: map[string]string{"1": "admin", "2": "jane", "3": "john", "4": "guest", "5": "deploy"},
-		nodes: []v0.Node{
+		nodes: []backend.Node{
 			node(1, "jane-tablet", "android", jane, "", 0),
 			node(2, "router", "linux", server, "1", 0),
 			node(3, "nas", "linux", server, "1", 0),
@@ -138,10 +136,9 @@ func newData() data {
 	d.keys[3].Revoked = nullable.NewNullableWithValue(now.Add(-2 * day))
 	d.keys[4].Reusable = true
 
-	byName := map[string]*v0.Node{}
+	byName := map[string]*backend.Node{}
 	for i, n := range d.nodes {
 		byName[n.Name] = &d.nodes[i]
-		d.devices[n.Id] = device(i+1, n.Os)
 	}
 
 	byName["jane-tablet"].Approved = false
@@ -167,22 +164,30 @@ func user(id string, role auth.Role, seen time.Duration) auth.Account {
 	return u
 }
 
-func node(id int, name, os string, owner v0.UserOrTags, key string, seen time.Duration) v0.Node {
-	n := v0.Node{
-		Id:                 fmt.Sprint(id),
-		Name:               name,
-		Hostname:           name,
-		Fqdn:               name + ".tail.example.com",
-		Os:                 os,
-		ClientVersion:      "1.90.0",
-		Addresses:          []string{fmt.Sprintf("100.64.0.%d", id), fmt.Sprintf("fd7a:115c:a1e0::%x", id)},
-		Owner:              owner,
-		LastSeen:           nullable.NewNullableWithValue(now.Add(-seen)),
-		Created:            now.Add(-time.Duration(90-id*7) * day),
-		Expiry:             nullable.NewNullableWithValue(now.Add(time.Duration(90+id*7) * day)),
-		RegisterMethod:     v0.NodeRegisterMethodCli,
-		ConnectedToControl: seen == 0,
-		Approved:           true,
+func node(id int, name, os string, owner v0.UserOrTags, key string, seen time.Duration) backend.Node {
+	n := backend.Node{
+		Node: v0.Node{
+			Id:                 fmt.Sprint(id),
+			Name:               name,
+			Hostname:           name,
+			Fqdn:               name + ".tail.example.com",
+			Os:                 os,
+			ClientVersion:      "1.90.0",
+			Addresses:          []string{fmt.Sprintf("100.64.0.%d", id), fmt.Sprintf("fd7a:115c:a1e0::%x", id)},
+			Owner:              owner,
+			LastSeen:           nullable.NewNullableWithValue(now.Add(-seen)),
+			Created:            now.Add(-time.Duration(90-id*7) * day),
+			Expiry:             nullable.NewNullableWithValue(now.Add(time.Duration(90+id*7) * day)),
+			RegisterMethod:     v0.NodeRegisterMethodCli,
+			ConnectedToControl: seen == 0,
+			Approved:           true,
+		},
+		ShieldsUp: os == "windows",
+		Connectivity: &v2.ClientConnectivity{
+			ClientSupports:        v2.ClientSupports{Udp: true, Ipv6: id%2 == 0, Upnp: os == "windows"},
+			MappingVariesByDestIP: os == "windows",
+			Endpoints:             []string{fmt.Sprintf("203.0.113.%d:41641", id), fmt.Sprintf("192.168.1.%d:41641", 20+id)},
+		},
 	}
 
 	if key != "" {
@@ -195,29 +200,16 @@ func node(id int, name, os string, owner v0.UserOrTags, key string, seen time.Du
 		n.Expiry.SetNull()
 	}
 
-	return n
-}
-
-func device(id int, os string) v2.Device {
-	d := v2.Device{
-		BlocksIncomingConnections: os == "windows",
-		ClientConnectivity: &v2.ClientConnectivity{
-			ClientSupports:        v2.ClientSupports{Udp: true, Ipv6: id%2 == 0, Upnp: os == "windows"},
-			MappingVariesByDestIP: os == "windows",
-			Endpoints:             []string{fmt.Sprintf("203.0.113.%d:41641", id), fmt.Sprintf("192.168.1.%d:41641", 20+id)},
-		},
-	}
-
 	if os == "iOS" {
-		d.ClientConnectivity = &v2.ClientConnectivity{}
+		n.Connectivity = &v2.ClientConnectivity{}
 	}
 
 	if os == "linux" {
-		d.SshEnabled = new(true)
-		d.Distro = &v2.Distro{Name: "debian", Version: "13"}
+		n.SSH = true
+		n.Distro = &v2.Distro{Name: "debian", Version: "13"}
 	}
 
-	return d
+	return n
 }
 
 func key(id int, prefix string, owner v0.UserOrTags, state v0.AuthKeyState, desc string, expiry time.Duration) v0.AuthKey {

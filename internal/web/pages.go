@@ -2,11 +2,9 @@ package web
 
 import (
 	"net/http"
-	"slices"
 
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	v2 "github.com/juanfont/headscale/gen/client/v2"
 )
 
 func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
@@ -15,24 +13,12 @@ func (s *server) nodesPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	slices.SortStableFunc(nodes, byStatus)
-
-	devices, err := s.backend.FetchDevices(r.Context())
-	if err != nil {
-		return err
-	}
-
-	byID := map[string]v2.Device{}
-	for _, d := range devices {
-		byID[d.NodeId] = d
-	}
-
 	tags, err := s.backend.FetchTags(r.Context())
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, ui.Nodes(nodes, byID, tags))
+	return render(w, r, ui.Nodes(nodes, tags))
 }
 
 func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
@@ -41,17 +27,12 @@ func (s *server) nodePage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	d, err := s.backend.FetchDevice(r.Context(), n.Id)
-	if err != nil {
-		return err
-	}
-
 	tags, err := s.backend.FetchTags(r.Context())
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, ui.Node(n, d, tags))
+	return render(w, r, ui.Node(n, tags))
 }
 
 func (s *server) sshPage(w http.ResponseWriter, r *http.Request) error {
@@ -126,12 +107,6 @@ func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	nodes = slices.DeleteFunc(nodes, func(n v0.Node) bool {
-		id, _ := n.AuthKeyId.Get()
-		return id != k.Id
-	})
-
-	slices.SortStableFunc(nodes, byStatus)
 	return render(w, r, ui.Key(k, nodes))
 }
 
@@ -159,7 +134,17 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return render(w, r, ui.User(u))
+	keys, apiKeys, err := s.backend.FetchKeys(r.Context())
+	if err != nil {
+		return err
+	}
+
+	nodes, err := s.backend.FetchNodes(r.Context())
+	if err != nil {
+		return err
+	}
+
+	return render(w, r, ui.User(u, nodes, keys, apiKeys))
 }
 
 func (s *server) policyPage(w http.ResponseWriter, r *http.Request) error {

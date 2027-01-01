@@ -7,6 +7,7 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	v2 "github.com/juanfont/headscale/gen/client/v2"
 )
 
 func (b *Backend) canHandleRequest(ctx context.Context, req *v0.AuthRequest) error {
@@ -24,7 +25,7 @@ func (b *Backend) canHandleRequest(ctx context.Context, req *v0.AuthRequest) err
 		return err
 	}
 
-	n, err := b.FetchNode(ctx, src.Id)
+	n, err := b.fetchNode(ctx, src.Id)
 	if err != nil {
 		return err
 	}
@@ -42,7 +43,7 @@ func (b *Backend) canUpdateNode(ctx context.Context, id string) error {
 		return auth.ErrDenied
 	}
 
-	n, err := b.FetchNode(ctx, id)
+	n, err := b.fetchNode(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -105,4 +106,14 @@ func empty(res interface{ Err() error }, err error) error {
 func hasCode(err error, code v0.ProblemCode) bool {
 	re, ok := errors.AsType[*v0.ResponseError](err)
 	return ok && re.Problem != nil && re.Problem.Code == code
+}
+
+func newNode(n v0.Node, d v2.Device) Node {
+	return Node{
+		Node:         n,
+		Distro:       d.Distro,
+		Connectivity: d.ClientConnectivity,
+		ShieldsUp:    d.BlocksIncomingConnections,
+		SSH:          d.SshEnabled != nil && *d.SshEnabled,
+	}
 }

@@ -134,6 +134,14 @@ func actionRow(title, desc string, badge g.Node, children ...g.Node) g.Node {
 	)
 }
 
+func section(title string, table g.Node) g.Node {
+	if table == nil {
+		return nil
+	}
+
+	return h.Section(h.Class("mt-4 min-w-0"), h.H2(h.Class("mb-4 text-lg font-semibold tracking-tight"), g.Text(title)), table)
+}
+
 func rows(children ...g.Node) g.Node {
 	return h.Section(h.Class("divide-y rounded-xl border-2 bg-card not-has-[>*]:hidden [&>fieldset]:divide-y"), g.Group(children))
 }
@@ -227,7 +235,7 @@ func filters(noun string, total int, fs ...filter) g.Node {
 	)
 }
 
-func table(headers []string, placeholder g.Node, body g.Group) g.Node {
+func table(headers []string, sorted string, placeholder g.Node, body g.Group) g.Node {
 	if len(body) == 0 {
 		return placeholder
 	}
@@ -235,10 +243,11 @@ func table(headers []string, placeholder g.Node, body g.Group) g.Node {
 	return h.Div(h.Class("table-container rounded-xl border-2 bg-card"),
 		h.Table(h.Class("table min-w-160 [&_td]:px-4 [&_td]:py-3 [&_td]:tabular-nums [&_th]:h-10 [&_th]:bg-muted/40 [&_th]:px-4 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground"),
 			h.THead(h.Tr(g.Map(headers, func(header string) g.Node {
-				return h.Th(g.Attr("data-sort"), h.Button(h.Type("button"), h.Class("inline-flex items-center gap-1 hover:text-foreground"), g.Text(header)))
+				return h.Th(g.Attr("data-sort"), g.If(header == sorted, h.Aria("sort", "ascending")), h.Button(h.Type("button"), h.Class("inline-flex items-center gap-1 hover:text-foreground"), g.Text(header)))
 			}))),
-			h.TBody(body),
+			h.TBody(h.Style("visibility: hidden"), body),
 		),
+		scoped(sortScript),
 		h.P(h.Class("px-4 py-12 text-center text-sm text-muted-foreground"), g.Attr("data-no-matches"), g.Attr("hidden"), g.Text("Nothing matches your filters.")),
 	)
 }
@@ -374,6 +383,11 @@ func roleSelect(id string, selected auth.Role) g.Node {
 		}),
 	)
 }
+
+const sortScript = `
+const th = document.currentScript.previousElementSibling.querySelector('[aria-sort]')
+sortTable(th, th.ariaSort)
+`
 
 const joinScript = `
 const b = document.currentScript.parentElement;

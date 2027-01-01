@@ -47,7 +47,7 @@ func page(title string, header g.Node, children ...g.Node) Page {
 			script("https://cdn.jsdelivr.net/npm/basecoat-css@1.5.2/dist/js/combobox.min.js", "sha384-ROMC+YlRqm5vkeD7jJMrG9w+8xQV9DLWY/Wr/xFpSSO4dZ1tRkkq4gJ49fpBDTqp", true),
 			script("https://cdn.jsdelivr.net/npm/basecoat-css@1.5.2/dist/js/toast.min.js", "sha384-Fw0j2PZt2QRmz5VQmnFS2O2uvLU+T1mVZBlTPNo+H7ap/6jJ5/5D17ET+p3Y17un", true),
 			script("https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.23/dist/turbo.es2017-umd.js", "sha384-2ePXINFSJiSCWUJkjFJGYdr2kyM132s7uBi9k+JISp4P+AjN9DXn4H/1enWEHu36", true),
-			h.Script(g.Raw(appScript)),
+			h.Script(h.Data("turbo-track", "reload"), g.Raw(appScript)),
 			script("https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ace.js", "sha384-yFIVH+Hs0mSBfPOms35Mea9z4rgsTORbiDmp261RcsdCJO5UporcOo/Owq7SqrZ8", true),
 			script("https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/mode-json5.js", "sha384-KVBFBepxcThpCrEs0Ea8oQlrrY3+s1HUPl0Sh4V7dWORXxUTy0Ova/vc7QaPAiNs", true),
 			script("https://cdn.jsdelivr.net/npm/ace-builds@1.45.2/src-min-noconflict/ext-searchbox.js", "sha384-LRJtdX7s/2zXGXuVjTTV2HRBTxhSnH1RSz7octXy7QHaXSlmCvRe2esC66Ox4l8o", true),
@@ -351,13 +351,12 @@ const sortTable = (th, dir) => {
 	const key = (tr, i) => tr.cells[i].dataset.sort ?? tr.cells[i].textContent.trim()
 	const compare = (a, b, i) => key(a, i).localeCompare(key(b, i), undefined, { numeric: true })
 	const rows = [...body.rows].sort((a, b) => compare(a, b, th.cellIndex) || compare(a, b, 0))
-	const already = rows.every((r, i) => r === body.rows[i])
-	dir ??= th.ariaSort === 'ascending' || !th.ariaSort && already ? 'descending' : 'ascending'
+	dir ??= th.ariaSort === 'ascending' ? 'descending' : 'ascending'
 	if (dir === 'descending') rows.reverse()
 	th.parentElement.querySelectorAll('th').forEach(h => h.ariaSort = null)
 	th.ariaSort = dir
 	body.append(...rows)
-	sorted = { path: location.pathname, column: th.cellIndex, dir }
+	body.style.visibility = ''
 }
 let filtered = {}
 document.addEventListener('turbo:before-cache', () => document.querySelectorAll('#secret, .toast').forEach(e => e.remove()))
@@ -437,6 +436,8 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
 	document.querySelectorAll('details[name=filter][open]').forEach(d => d.contains(e.target) || (d.open = false))
 	const th = e.target.closest('th[data-sort]')
-	if (th) sortTable(th)
+	if (!th) return
+	sortTable(th)
+	sorted = { path: location.pathname, column: [...document.querySelectorAll('thead th')].indexOf(th), dir: th.ariaSort }
 })
 `

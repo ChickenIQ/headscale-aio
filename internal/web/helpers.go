@@ -15,7 +15,6 @@ import (
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/ui"
-	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
 func handle(fn handler) http.HandlerFunc {
@@ -125,21 +124,4 @@ func formTags(r *http.Request) ([]string, error) {
 	}
 
 	return tags, nil
-}
-
-func byStatus(a, b v0.Node) int {
-	rank := func(n v0.Node) int {
-		switch {
-		case n.Expired:
-			return 3
-		case !n.Approved:
-			return 0
-		case n.ConnectedToControl:
-			return 1
-		}
-
-		return 2
-	}
-
-	return rank(a) - rank(b)
 }

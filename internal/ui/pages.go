@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/dustin/go-humanize"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	v2 "github.com/juanfont/headscale/gen/client/v2"
 	g "maragu.dev/gomponents"
 	h "maragu.dev/gomponents/html"
 )
@@ -70,7 +70,7 @@ func SSHCheck(req *v0.AuthRequest) Page {
 	)
 }
 
-func Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) Page {
+func Nodes(nodes []backend.Node, tags []v0.Tag) Page {
 	return func(ctx context.Context) g.Node {
 		var owners []v0.UserOrTags
 		for _, n := range nodes {
@@ -97,23 +97,26 @@ func Nodes(nodes []v0.Node, devices map[string]v2.Device, tags []v0.Tag) Page {
 			filters("node", len(nodes),
 				ownerFilter(owners),
 				filter{"Route", []choice{{"exit", "Exit Node"}, {"subnets", "Subnets"}}},
-				filter{"Status", choices("pending", "online", "offline", "expired")},
+				filter{"Status", choices(nodeStatuses...)},
 			),
-			table([]string{"Name", "Addresses", "Owner", "Status"},
-				empty("No Nodes Yet", "Nodes show up here once a device joins your tailnet."),
-				g.Map(nodes, func(n v0.Node) g.Node { return nodeRow(n, devices[n.Id]) }),
-			),
+			nodeTable(empty("No Nodes Yet", "Nodes show up here once a device joins your tailnet."), g.Map(nodes, nodeRow)),
 		)(ctx)
 	}
 }
 
-func nodeRow(n v0.Node, d v2.Device) g.Node {
+func nodeTable(placeholder g.Node, body g.Group) g.Node {
+	return table([]string{"Name", "Addresses", "Owner", "Status"}, "Status", placeholder, body)
+}
+
+func nodeRow(n backend.Node) g.Node {
 	s := status(n)
+	order := strconv.Itoa(slices.Index(nodeStatuses, s))
 	lastSeen := since(get(n.LastSeen))
-	system, routes := distro(&n, &d), subnets(n.AdvertisedRoutes)
+	system, routes := distro(n), subnets(n.AdvertisedRoutes)
 	var state g.Node = statusDot(s)
 	if s == "offline" {
 		state = h.Span(h.Class("inline-flex items-center gap-2 text-muted-foreground"), dot(s), g.Text(lastSeen))
+		order += " " + strconv.Itoa(int(time.Since(get(n.LastSeen)).Seconds()))
 	}
 
 	return h.Tr(h.Data("owner", ownerKey(n.Owner)), h.Data("status", s), h.Data("route", join(" ", option{"exit", hasExit(n.AdvertisedRoutes)}, option{"subnets", len(routes) > 0})),
@@ -127,8 +130,8 @@ func nodeRow(n v0.Node, d v2.Device) g.Node {
 				g.If(system != "", h.Span(h.Class("me-1 text-xs text-muted-foreground"), g.Text(system))),
 				g.If(hasExit(n.AdvertisedRoutes), badge("Exit Node", routesVariant([]string{"0.0.0.0/0", "::/0"}, n.EnabledRoutes))),
 				g.If(len(routes) > 0, badge("Subnets", routesVariant(routes, n.EnabledRoutes))),
-				g.If(d.SshEnabled != nil && *d.SshEnabled, badge("SSH", "outline")),
-				g.If(d.BlocksIncomingConnections, badge("Shields Up", "outline")),
+				g.If(n.SSH, badge("SSH", "outline")),
+				g.If(n.ShieldsUp, badge("Shields Up", "outline")),
 				g.If(n.Ephemeral, badge("Ephemeral", "outline")),
 				g.If(get(n.Expiry).IsZero(), badge("Expiry Disabled", "outline")),
 				g.If(len(n.Problems) > 0, badge("Error", "destructive")),
@@ -139,11 +142,11 @@ func nodeRow(n v0.Node, d v2.Device) g.Node {
 			return h.Div(h.Span(g.If(strings.Contains(addr, ":"), h.Class("text-muted-foreground")), g.Attr("data-copy"), g.Text(addr)))
 		})),
 		h.Td(h.Data("sort", ownerSort(n.Owner)), ownerLabel(n.Owner)),
-		h.Td(h.Data("sort", stamp(get(n.LastSeen))), h.Span(h.Data("tooltip", "Last seen "+strings.ToLower(lastSeen)), state)),
+		h.Td(h.Data("sort", order), h.Span(h.Data("tooltip", "Last seen "+strings.ToLower(lastSeen)), state)),
 	)
 }
 
-func Node(n *v0.Node, d *v2.Device, tags []v0.Tag) Page {
+func Node(n backend.Node, tags []v0.Tag) Page {
 	return func(ctx context.Context) g.Node {
 		a := auth.CurrentAccount(ctx)
 		admin := a.AtLeast(auth.Admin)
@@ -163,24 +166,24 @@ func Node(n *v0.Node, d *v2.Device, tags []v0.Tag) Page {
 
 		return layout(n.Name, "/aio/nodes",
 			back("/aio/nodes", "Nodes"),
-			heading(n.Name, n.Fqdn, g.If(admin && d.SshEnabled != nil && *d.SshEnabled, sshDialog(n))),
+			heading(n.Name, n.Fqdn, g.If(admin && n.SSH, sshDialog(n))),
 			h.Div(h.Class("grid gap-4"),
 				details(
-					detail("Status", "", statusDot(status(*n))),
+					detail("Status", "", statusDot(status(n))),
 					detail("Owner", "", ownerLabel(n.Owner)),
 					detail("Addresses", "font-mono text-[13px]/5", g.Text(strings.Join(n.Addresses, ", "))),
 					detail("Hostname", "", g.Text(n.Hostname)),
-					detail("OS", "", g.Text(distro(n, d))),
+					detail("OS", "", g.Text(distro(n))),
 					detail("Tailscale", "flex min-h-5 flex-wrap items-center gap-2 *:[text-box:trim-both_cap_alphabetic] [&_.btn]:[text-box:trim-both_cap_alphabetic]",
 						h.Span(g.Text(n.ClientVersion)),
 						g.If(n.UpdateAvailable, locked(!manage, form("post", "/aio/nodes/"+n.Id+"/update", "Update started", h.Class("-my-0.5 flex"),
 							button("outline", "Update", h.Data("size", "xs")),
 						))),
 					),
-					g.Iff(d.ClientConnectivity != nil, func() g.Node {
+					g.Iff(n.Connectivity != nil, func() g.Node {
 						return g.Group{
-							detail("Connectivity", "", g.Text(connectivity(d))),
-							g.If(len(d.ClientConnectivity.Endpoints) > 0, detail("Endpoints", "font-mono text-[13px]/5", g.Text(strings.Join(d.ClientConnectivity.Endpoints, ", ")))),
+							detail("Connectivity", "", g.Text(connectivity(n))),
+							g.If(len(n.Connectivity.Endpoints) > 0, detail("Endpoints", "font-mono text-[13px]/5", g.Text(strings.Join(n.Connectivity.Endpoints, ", ")))),
 						}
 					}),
 					g.If(joined(n) != "", detail("Joined With", "", g.Text(joined(n)))),
@@ -212,7 +215,7 @@ func Node(n *v0.Node, d *v2.Device, tags []v0.Tag) Page {
 	}
 }
 
-func sshDialog(n *v0.Node) g.Node {
+func sshDialog(n backend.Node) g.Node {
 	return g.Group{
 		command("ssh", "show-modal", "outline", "SSH"),
 		modal("ssh", "any",
@@ -233,7 +236,7 @@ func sshDialog(n *v0.Node) g.Node {
 	}
 }
 
-func tagsSetting(n *v0.Node, tags []v0.Tag, admin bool) g.Node {
+func tagsSetting(n backend.Node, tags []v0.Tag, admin bool) g.Node {
 	desc := "Tagged nodes are owned by their tags instead of a user."
 	current := n.Owner.GetOrEmpty().Tags
 	choices := tagChoices(tags, current)
@@ -252,7 +255,7 @@ func tagsSetting(n *v0.Node, tags []v0.Tag, admin bool) g.Node {
 	)
 }
 
-func routesSetting(n *v0.Node) g.Node {
+func routesSetting(n backend.Node) g.Node {
 	advertised := subnets(n.AdvertisedRoutes)
 	listed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(advertised, subnets(n.EnabledRoutes)))))
 	if len(listed) == 0 {
@@ -278,7 +281,7 @@ func routesSetting(n *v0.Node) g.Node {
 	)
 }
 
-func exitRow(n *v0.Node) g.Node {
+func exitRow(n backend.Node) g.Node {
 	routes := g.Map(subnets(n.EnabledRoutes), func(r string) g.Node { return h.Input(h.Type("hidden"), h.Name("route"), h.Value(r)) })
 	if hasExit(n.EnabledRoutes) {
 		return actionRow("Exit Node", "Other nodes can send all their traffic through this node.", nil,
@@ -298,7 +301,7 @@ func exitRow(n *v0.Node) g.Node {
 	)
 }
 
-func expiryRow(n *v0.Node) g.Node {
+func expiryRow(n backend.Node) g.Node {
 	if n.Expired {
 		return actionRow("Node Key", "This node has to log in again before it can reach the tailnet.", badge("Expired", "destructive"),
 			form("put", "/aio/nodes/"+n.Id+"/expiry", "Node renewed",
@@ -312,7 +315,7 @@ func expiryRow(n *v0.Node) g.Node {
 	)
 }
 
-func approvalRow(n *v0.Node) g.Node {
+func approvalRow(n backend.Node) g.Node {
 	if n.Approved {
 		return actionRow("Approval", "Unapproved nodes can’t reach the tailnet.", nil,
 			confirmButton("Unapprove "+n.Name+"?", "It will lose access until it is approved again.", action{"Unapprove", "outline", "put", "/aio/nodes/" + n.Id + "/approval", "Node unapproved"}),
@@ -341,24 +344,16 @@ func Keys(keys []v0.AuthKey, apiKeys []v0.APIKey, users []backend.User, tags []v
 			types = append(types, choice{"api", "API Key"})
 		}
 
-		var valid, rest g.Group
+		var body g.Group
 		var owners []v0.UserOrTags
-		add := func(state string, owner v0.UserOrTags, row g.Node) {
-			owners = append(owners, owner)
-			if state == "valid" {
-				valid = append(valid, row)
-				return
-			}
-
-			rest = append(rest, row)
-		}
-
 		for _, k := range keys {
-			add(string(k.State), k.Owner, keyRow(k))
+			body = append(body, keyRow(k))
+			owners = append(owners, k.Owner)
 		}
 
 		for _, k := range apiKeys {
-			add(string(k.State), k.Owner, apiKeyRow(k))
+			body = append(body, apiKeyRow(k))
+			owners = append(owners, k.Owner)
 		}
 
 		return layout("Keys", "/aio/keys",
@@ -389,9 +384,13 @@ func Keys(keys []v0.AuthKey, apiKeys []v0.APIKey, users []backend.User, tags []v
 				ownerFilter(owners),
 				filter{"Status", choices("valid", "used", "expired", "revoked")},
 			),
-			table([]string{"Key", "Description", "Owner", "Expires"}, empty("No Keys Yet", hint), append(valid, rest...)),
+			keyTable(empty("No Keys Yet", hint), body),
 		)(ctx)
 	}
+}
+
+func keyTable(placeholder g.Node, body g.Group) g.Node {
+	return table([]string{"Key", "Description", "Owner", "Expires"}, "Expires", placeholder, body)
 }
 
 func keyRow(k v0.AuthKey) g.Node {
@@ -406,7 +405,7 @@ func keyRow(k v0.AuthKey) g.Node {
 		),
 		h.Td(h.Class("text-muted-foreground"), h.Data("sort", k.Description), g.Text(k.Description)),
 		h.Td(h.Data("sort", ownerSort(k.Owner)), ownerLabel(k.Owner)),
-		h.Td(h.Class("text-muted-foreground"), h.Data("sort", stamp(get(k.Expiry))), keyStatus(string(k.State), get(k.Expiry))),
+		expiryCell(string(k.State), get(k.Expiry)),
 	)
 }
 
@@ -419,15 +418,32 @@ func apiKeyRow(k v0.APIKey) g.Node {
 		),
 		h.Td(),
 		h.Td(h.Data("sort", ownerSort(k.Owner)), ownerLabel(k.Owner)),
-		h.Td(h.Class("text-muted-foreground"), h.Data("sort", stamp(get(k.Expiry))), keyStatus(string(k.State), get(k.Expiry))),
+		expiryCell(string(k.State), get(k.Expiry)),
 	)
 }
 
-func Key(k *v0.AuthKey, nodes []v0.Node) Page {
+func expiryCell(state string, expiry time.Time) g.Node {
+	order := "0 "
+	if state != "valid" {
+		order = "1 "
+	}
+
+	return h.Td(h.Class("text-muted-foreground"), h.Data("sort", order+stamp(expiry)), keyStatus(state, expiry))
+}
+
+func Key(k *v0.AuthKey, nodes []backend.Node) Page {
 	return func(ctx context.Context) g.Node {
 		a := auth.CurrentAccount(ctx)
 		title := cmp.Or(k.Description, k.Prefix)
 		manage := a.AtLeast(auth.Member) && a.CanAccess(k.Owner.GetOrEmpty().User.GetOrEmpty().Id)
+
+		var nodeRows g.Group
+		for _, n := range nodes {
+			if n.AuthKeyId.GetOrEmpty() == k.Id {
+				nodeRows = append(nodeRows, nodeRow(n))
+			}
+		}
+
 		return layout(title, "/aio/keys",
 			back("/aio/keys", "Keys"),
 			heading(title, ""),
@@ -441,19 +457,7 @@ func Key(k *v0.AuthKey, nodes []v0.Node) Page {
 					detail("First Used", "", g.Text(since(get(k.FirstUsed)))),
 					g.If(!get(k.Revoked).IsZero(), detail("Revoked", "", g.Text(since(get(k.Revoked))))),
 				),
-				table([]string{"Node", "Owner", "Last Seen"},
-					empty("No Nodes", "Nodes that join with this key show up here."),
-					g.Map(nodes, func(n v0.Node) g.Node {
-						return h.Tr(
-							h.Td(h.Data("sort", n.Name),
-								h.A(h.Href("/aio/nodes/"+n.Id), h.Class("sr-only"), g.Text(n.Name)),
-								h.Span(h.Class("font-medium"), g.Attr("data-copy"), g.Text(n.Name)),
-							),
-							h.Td(ownerLabel(n.Owner)),
-							h.Td(h.Class("text-muted-foreground"), h.Data("sort", stamp(get(n.LastSeen))), g.Text(since(get(n.LastSeen)))),
-						)
-					}),
-				),
+				section("Nodes", nodeTable(nil, nodeRows)),
 				g.If(k.State == v0.AuthKeyStateValid, locked(!manage, danger("Revoke Key", "It can’t be used to join anymore. Nodes that already joined are not affected. This cannot be undone.", "Revoke "+title+"?", action{"Revoke", "destructive", "delete", "/aio/keys/" + k.Id, "Key revoked"}))),
 			),
 		)(ctx)
@@ -496,7 +500,7 @@ func Users(users []backend.User) Page {
 				)),
 			),
 			filters("user", len(users), filter{"Role", choices("viewer", "member", "admin")}),
-			table([]string{"Username", "Role", "Nodes", "Last Seen"}, nil, g.Map(selfFirst(users, a.Id), func(u backend.User) g.Node {
+			table([]string{"Username", "Role", "Nodes", "Last Seen"}, "Username", nil, g.Map(users, func(u backend.User) g.Node {
 				acc := u.Account
 				return h.Tr(h.Data("role", string(acc.Role)),
 					h.Td(h.Class("w-1/3"), h.Data("sort", userName(u)),
@@ -516,7 +520,7 @@ func Users(users []backend.User) Page {
 	}
 }
 
-func User(u backend.User) Page {
+func User(u backend.User, nodes []backend.Node, keys []v0.AuthKey, apiKeys []v0.APIKey) Page {
 	return func(ctx context.Context) g.Node {
 		a := auth.CurrentAccount(ctx)
 		manage := a.AtLeast(auth.Admin)
@@ -525,6 +529,25 @@ func User(u backend.User) Page {
 		whose := "Their"
 		if u.Id == a.Id {
 			whose = "Your"
+		}
+
+		var nodeRows, keyRows g.Group
+		for _, n := range nodes {
+			if ownerKey(n.Owner) == u.Id {
+				nodeRows = append(nodeRows, nodeRow(n))
+			}
+		}
+
+		for _, k := range keys {
+			if ownerKey(k.Owner) == u.Id && k.State == v0.AuthKeyStateValid {
+				keyRows = append(keyRows, keyRow(k))
+			}
+		}
+
+		for _, k := range apiKeys {
+			if ownerKey(k.Owner) == u.Id && k.State == v0.APIKeyStateValid {
+				keyRows = append(keyRows, apiKeyRow(k))
+			}
 		}
 
 		return layout(name, "/aio/users",
@@ -541,6 +564,8 @@ func User(u backend.User) Page {
 					)),
 				),
 				g.If(userProblems(u) != "", locked(!manage, rows(repairRow(u)))),
+				section("Nodes", nodeTable(nil, nodeRows)),
+				section("Valid Keys", keyTable(nil, keyRows)),
 				locked(!manage, danger("Delete User", whose+" nodes and keys are deleted too. This cannot be undone.", "Delete "+name+"?", action{"Delete", "destructive", "delete", url, "User deleted"})),
 			),
 		)(ctx)
@@ -650,7 +675,7 @@ func codeArea(name, data string) g.Node {
 	}
 }
 
-func SSH(n *v0.Node, user, key string) Page {
+func SSH(n backend.Node, user, key string) Page {
 	return page(user+"@"+n.Name, nil,
 		stylesheet("https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/css/xterm.css", "sha384-n2n7twoohnW+d3myBKaUgl7DSiwidw6MkQy9oesGzkPpMjejKRR3XlnD+5yCdtBD"),
 		script("https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/lib/xterm.js", "sha384-f/1U6Z9wM4D71a5eRXEZnyOTMOvjqxr2XLwh+Go1OvIl3L3tOcvUrzudnhbECwl4", false),

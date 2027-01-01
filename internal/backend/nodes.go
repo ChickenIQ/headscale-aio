@@ -14,20 +14,46 @@ import (
 	"github.com/oapi-codegen/nullable"
 )
 
-func (b *Backend) FetchNodes(ctx context.Context) ([]v0.Node, error) {
+func (b *Backend) FetchNodes(ctx context.Context) ([]Node, error) {
 	if !auth.CurrentAccount(ctx).AtLeast(auth.Viewer) {
 		return nil, auth.ErrDenied
 	}
 
-	return b.fetchNodes(ctx)
+	hsNodes, err := b.v0.ListNodesAll(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := json200(b.v2.ListDevicesWithResponse(ctx, "-", &v2.ListDevicesParams{Fields: new("all")}))
+	if err != nil {
+		return nil, err
+	}
+
+	byID := map[string]v2.Device{}
+	for _, d := range res.Devices {
+		byID[d.NodeId] = d
+	}
+
+	var nodes []Node
+	for _, n := range hsNodes {
+		nodes = append(nodes, newNode(n, byID[n.Id]))
+	}
+
+	return nodes, nil
 }
 
-func (b *Backend) FetchNode(ctx context.Context, id string) (*v0.Node, error) {
-	if !auth.CurrentAccount(ctx).AtLeast(auth.Viewer) {
-		return nil, auth.ErrDenied
+func (b *Backend) FetchNode(ctx context.Context, id string) (Node, error) {
+	n, err := b.fetchNode(ctx, id)
+	if err != nil {
+		return Node{}, err
 	}
 
-	return value(b.v0.GetNodeWithResponse(ctx, id))
+	d, err := json200(b.v2.GetDeviceWithResponse(ctx, id, &v2.GetDeviceParams{Fields: new("all")}))
+	if err != nil {
+		return Node{}, err
+	}
+
+	return newNode(*n, *d), nil
 }
 
 func (b *Backend) SetNodeApproval(ctx context.Context, id string, approved bool) error {
@@ -121,27 +147,6 @@ func (b *Backend) DeleteNode(ctx context.Context, id string) error {
 	return b.deleteNode(ctx, id)
 }
 
-func (b *Backend) FetchDevice(ctx context.Context, id string) (*v2.Device, error) {
-	if _, err := b.FetchNode(ctx, id); err != nil {
-		return nil, err
-	}
-
-	return json200(b.v2.GetDeviceWithResponse(ctx, id, &v2.GetDeviceParams{Fields: new("all")}))
-}
-
-func (b *Backend) FetchDevices(ctx context.Context) ([]v2.Device, error) {
-	if !auth.CurrentAccount(ctx).AtLeast(auth.Viewer) {
-		return nil, auth.ErrDenied
-	}
-
-	res, err := json200(b.v2.ListDevicesWithResponse(ctx, "-", &v2.ListDevicesParams{Fields: new("all")}))
-	if err != nil {
-		return nil, err
-	}
-
-	return res.Devices, nil
-}
-
 func (b *Backend) FetchAuthRequest(ctx context.Context, id string, kind v0.AuthRequestKind) (*v0.AuthRequest, error) {
 	req, err := value(b.v0.GetAuthRequestWithResponse(ctx, id))
 	if err != nil {
@@ -191,8 +196,12 @@ func (b *Backend) updateNode(ctx context.Context, id string, body v0.UpdateNodeB
 	return check(b.v0.UpdateNodeWithResponse(ctx, id, nil, body))
 }
 
-func (b *Backend) fetchNodes(ctx context.Context) ([]v0.Node, error) {
-	return b.v0.ListNodesAll(ctx, nil)
+func (b *Backend) fetchNode(ctx context.Context, id string) (*v0.Node, error) {
+	if !auth.CurrentAccount(ctx).AtLeast(auth.Viewer) {
+		return nil, auth.ErrDenied
+	}
+
+	return value(b.v0.GetNodeWithResponse(ctx, id))
 }
 
 func (b *Backend) deleteNode(ctx context.Context, id string) error {

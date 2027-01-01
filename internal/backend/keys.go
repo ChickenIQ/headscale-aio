@@ -162,7 +162,7 @@ func (b *Backend) CreateSSHKey(ctx context.Context) (string, error) {
 		}
 	}
 
-	nodes, err := b.fetchNodes(ctx)
+	nodes, err := b.v0.ListNodesAll(ctx, nil)
 	if err != nil {
 		return "", err
 	}

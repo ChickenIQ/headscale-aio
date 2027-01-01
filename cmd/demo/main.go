@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
@@ -133,7 +132,7 @@ func sitePages(d data, u auth.Account) map[string]ui.Page {
 	users = append(users, d.broken...)
 
 	pages := map[string]ui.Page{
-		"/aio/nodes": ui.Nodes(d.nodes, d.devices, d.tags),
+		"/aio/nodes": ui.Nodes(d.nodes, d.tags),
 		"/aio/keys":  ui.Keys(d.keys, d.apiKeys, users, d.tags),
 		"/aio/users": ui.Users(users),
 		"/aio/ssh-check/demo": ui.SSHCheck(&v0.AuthRequest{
@@ -157,20 +156,14 @@ func sitePages(d data, u auth.Account) map[string]ui.Page {
 	}
 
 	for _, n := range d.nodes {
-		device := d.devices[n.Id]
-		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags)
-		if u.AtLeast(auth.Admin) && device.SshEnabled != nil {
-			pages["/aio/nodes/"+n.Id+"/ssh"] = ui.SSH(&n, "root", "")
+		pages["/aio/nodes/"+n.Id] = ui.Node(n, d.tags)
+		if u.AtLeast(auth.Admin) && n.SSH {
+			pages["/aio/nodes/"+n.Id+"/ssh"] = ui.SSH(n, "root", "")
 		}
 	}
 
 	for _, k := range d.keys {
-		nodes := slices.DeleteFunc(slices.Clone(d.nodes), func(n v0.Node) bool {
-			id, _ := n.AuthKeyId.Get()
-			return id != k.Id
-		})
-
-		pages["/aio/keys/"+k.Id] = ui.Key(&k, nodes)
+		pages["/aio/keys/"+k.Id] = ui.Key(&k, d.nodes)
 	}
 
 	for _, k := range d.apiKeys {
@@ -178,7 +171,7 @@ func sitePages(d data, u auth.Account) map[string]ui.Page {
 	}
 
 	for _, o := range users {
-		pages["/aio/users/"+o.Id] = ui.User(o)
+		pages["/aio/users/"+o.Id] = ui.User(o, d.nodes, d.keys, d.apiKeys)
 	}
 
 	return pages

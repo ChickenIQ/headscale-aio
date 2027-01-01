@@ -13,7 +13,6 @@ import (
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/dustin/go-humanize"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/juanfont/headscale/hscontrol/types"
 	"github.com/oapi-codegen/nullable"
 	g "maragu.dev/gomponents"
@@ -57,7 +56,9 @@ func highlightError(s string) g.Node {
 	return g.Raw(s)
 }
 
-func status(n v0.Node) string {
+var nodeStatuses = []string{"pending", "online", "offline", "expired"}
+
+func status(n backend.Node) string {
 	switch {
 	case n.Expired:
 		return "expired"
@@ -235,37 +236,28 @@ func count(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
-func selfFirst(users []backend.User, id string) []backend.User {
-	i := slices.IndexFunc(users, func(u backend.User) bool { return u.Id == id })
-	if i <= 0 {
-		return users
-	}
-
-	return slices.Concat(users[i:i+1], users[:i], users[i+1:])
-}
-
-func distro(n *v0.Node, d *v2.Device) string {
-	if d.Distro == nil || d.Distro.Name == "" {
+func distro(n backend.Node) string {
+	if n.Distro == nil || n.Distro.Name == "" {
 		return n.Os
 	}
 
-	return d.Distro.Name + " " + d.Distro.Version
+	return n.Distro.Name + " " + n.Distro.Version
 }
 
-func connectivity(d *v2.Device) string {
-	c, s := d.ClientConnectivity, d.ClientConnectivity.ClientSupports
+func connectivity(n backend.Node) string {
+	s := n.Connectivity.ClientSupports
 	return cmp.Or(join(", ",
-		option{"Shields Up", d.BlocksIncomingConnections},
+		option{"Shields Up", n.ShieldsUp},
 		option{"UDP", s.Udp},
 		option{"IPv6", s.Ipv6},
 		option{"UPnP", s.Upnp},
 		option{"NAT-PMP", s.Pmp},
 		option{"PCP", s.Pcp},
-		option{"Hard NAT", c.MappingVariesByDestIP},
+		option{"Hard NAT", n.Connectivity.MappingVariesByDestIP},
 	), "Relay only")
 }
 
-func joined(n *v0.Node) string {
+func joined(n backend.Node) string {
 	method := map[v0.NodeRegisterMethod]string{
 		v0.NodeRegisterMethodAuthKey: "Auth key",
 		v0.NodeRegisterMethodCli:     "Login link",

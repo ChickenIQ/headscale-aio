@@ -28,6 +28,14 @@ type Backend struct {
 	ready   chan struct{}
 }
 
+type Node struct {
+	Connectivity *v2.ClientConnectivity
+	Distro       *v2.Distro
+	ShieldsUp    bool
+	SSH          bool
+	v0.Node
+}
+
 type User struct {
 	auth.Account
 	Id string
