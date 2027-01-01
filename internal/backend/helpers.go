@@ -102,7 +102,7 @@ func empty(res interface{ Err() error }, err error) error {
 	return res.Err()
 }
 
-func hasStatus(err error, code int) bool {
+func hasCode(err error, code v0.ProblemCode) bool {
 	re, ok := errors.AsType[*v0.ResponseError](err)
-	return ok && re.Response != nil && re.Response.StatusCode == code
+	return ok && re.Problem != nil && re.Problem.Code == code
 }

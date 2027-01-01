@@ -29,6 +29,7 @@ var (
 var replies = map[string]string{
 	"invalid":    render(auth.Account{}, ui.ErrorToast("name is not a valid username: at least 2 characters, starting with a letter or a digit")),
 	"key":        render(auth.Account{}, ui.KeySecret("hskey-auth-demo-not-a-real-key")),
+	"api-key":    render(auth.Account{}, ui.Secret("hskey-api-demo-not-a-real-key")),
 	"token":      render(auth.Account{}, ui.Secret("hsaio_DEMO-NOT-A-REAL-TOKEN")),
 	"restarting": render(auth.Account{}, ui.Restarting()),
 }
@@ -122,16 +123,18 @@ func sitePages(d data, u auth.Account) map[string]ui.Page {
 
 	var users []backend.User
 	for _, o := range d.users {
-		users = append(users, backend.User{Id: o.Id, User: v0.User{Id: o.Id, Name: d.names[o.Id], NodeCount: nodes[o.Id]}, Account: o})
+		users = append(users, backend.User{Id: o.Id, User: v0.User{Id: o.Id, Name: d.names[o.Id], Provider: v0.UserProviderLocal, NodeCount: nodes[o.Id]}, Account: o})
 	}
 
 	if !u.AtLeast(auth.Admin) {
-		d.tags = nil
+		d.tags, d.apiKeys = nil, nil
 	}
+
+	users = append(users, d.broken...)
 
 	pages := map[string]ui.Page{
 		"/aio/nodes": ui.Nodes(d.nodes, d.devices, d.tags),
-		"/aio/keys":  ui.Keys(d.keys, users, d.tags),
+		"/aio/keys":  ui.Keys(d.keys, d.apiKeys, users, d.tags),
 		"/aio/users": ui.Users(users),
 		"/aio/ssh-check/demo": ui.SSHCheck(&v0.AuthRequest{
 			Id:          "demo",
@@ -153,10 +156,6 @@ func sitePages(d data, u auth.Account) map[string]ui.Page {
 		pages["/aio/policy"] = ui.Policy(policy)
 	}
 
-	if u.AtLeast(auth.Admin) {
-		pages["/aio/pending"] = ui.Pending(ui.PendingItems{Users: d.unassigned, Unsupported: d.unsupported, Orphans: d.orphaned, JoinKeys: d.joinKeys, APIKeys: d.memberAPIKeys, Accounts: map[string]auth.Account{"3": {Id: "3", Role: auth.Member}}})
-	}
-
 	for _, n := range d.nodes {
 		device := d.devices[n.Id]
 		pages["/aio/nodes/"+n.Id] = ui.Node(&n, &device, d.tags)
@@ -174,13 +173,12 @@ func sitePages(d data, u auth.Account) map[string]ui.Page {
 		pages["/aio/keys/"+k.Id] = ui.Key(&k, nodes)
 	}
 
-	for _, o := range users {
-		var apiKeys []v0.APIKey
-		if o.AtLeast(auth.Admin) && u.AtLeast(auth.Admin) {
-			apiKeys = d.apiKeys
-		}
+	for _, k := range d.apiKeys {
+		pages["/aio/api-keys/"+k.Id] = ui.APIKey(&k)
+	}
 
-		pages["/aio/users/"+o.Id] = ui.User(o.User, o.Account, apiKeys)
+	for _, o := range users {
+		pages["/aio/users/"+o.Id] = ui.User(o)
 	}
 
 	return pages

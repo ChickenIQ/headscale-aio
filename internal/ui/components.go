@@ -134,8 +134,12 @@ func actionRow(title, desc string, badge g.Node, children ...g.Node) g.Node {
 	)
 }
 
-func rows(tone string, children ...g.Node) g.Node {
-	return h.Section(h.Class("divide-y rounded-xl border-2 bg-card not-has-[>*]:hidden"), g.If(tone != "", h.Data("tone", tone)), g.Group(children))
+func rows(children ...g.Node) g.Node {
+	return h.Section(h.Class("divide-y rounded-xl border-2 bg-card not-has-[>*]:hidden [&>fieldset]:divide-y"), g.Group(children))
+}
+
+func locked(lock bool, children ...g.Node) g.Node {
+	return h.FieldSet(h.Class("min-w-0"), g.If(lock, g.Group{h.Disabled(), h.Title("Ask an admin to change this.")}), g.Group(children))
 }
 
 func button(variant, label string, attrs ...g.Node) g.Node {
@@ -154,8 +158,20 @@ func badge(label, variant string) g.Node {
 	return h.Span(h.Class("badge"), h.Data("variant", variant), g.Text(label))
 }
 
+func problemRow(code string) g.Node {
+	title, desc := "Unknown Error", "headscale reports "+code+" for this node."
+	switch code {
+	case "node_name_invalid":
+		title, desc = "Invalid Name", "The name isn’t a valid DNS name, so the node can’t connect. Rename it."
+	case "node_expiry_invalid":
+		title, desc = "Invalid Key Expiry", "The stored key expiry is out of range, so the node can’t connect. Turn key expiry off or expire the node."
+	}
+
+	return actionRow(title, desc, badge("Error", "destructive"))
+}
+
 func danger(title, desc, confirm string, submit action) g.Node {
-	return rows("danger", actionRow(title, desc, nil, confirmButton(confirm, desc, submit)))
+	return rows(h.Data("tone", "danger"), actionRow(title, desc, nil, confirmButton(confirm, desc, submit)))
 }
 
 func confirmButton(title, text string, submit action, children ...g.Node) g.Node {
@@ -173,7 +189,12 @@ func empty(title, desc string) g.Node {
 }
 
 func filters(noun string, total int, fs ...filter) g.Node {
-	return h.Div(h.ID("filters-"+noun), h.Class("relative mb-4 flex flex-wrap items-center gap-2"), g.Attr("data-filters"), h.Data("noun", noun),
+	if total == 0 {
+		return nil
+	}
+
+	label := count(total, noun)
+	return h.Div(h.ID("filters-"+noun), h.Class("relative mb-4 flex flex-wrap items-center gap-2"), g.Attr("data-filters"),
 		h.Div(h.Class("relative max-sm:flex-1"),
 			icon("pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground", `<circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>`),
 			h.Input(h.Type("search"), h.Class("input w-64 pl-9 max-sm:w-full"), h.Placeholder("Search"), h.Aria("label", "Search"), noAutofill),
@@ -191,10 +212,10 @@ func filters(noun string, total int, fs ...filter) g.Node {
 						icon("text-muted-foreground max-sm:ml-auto", `<path d="m6 9 6 6 6-6"></path>`),
 					),
 					h.Div(h.Class("absolute top-full left-0 z-10 mt-1 grid max-h-80 min-w-44 gap-0.5 overflow-y-auto rounded-2xl border-2 bg-popover p-1 shadow-lg max-sm:w-full"),
-						g.If(f.Search, h.Input(h.Type("text"), h.Class("mb-1 border-b bg-transparent px-2 py-1.5 text-base outline-none sm:text-sm"), h.Placeholder("Search "+strings.ToLower(f.Label)+"s"), h.Aria("label", "Search "+f.Label), noAutofill, g.Attr("data-choices"))),
+						g.If(f.Label == "Owner", h.Input(h.Type("text"), h.Class("mb-1 border-b bg-transparent px-2 py-1.5 text-base outline-none sm:text-sm"), h.Placeholder("Search owners"), h.Aria("label", "Search Owner"), noAutofill, g.Attr("data-choices"))),
 						g.Map(f.Choices, func(c choice) g.Node {
 							return h.Label(h.Class("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm whitespace-nowrap hover:bg-accent"),
-								h.Input(h.Type("checkbox"), h.Class("input"), h.Name(f.Name), h.Value(c.Value)),
+								h.Input(h.Type("checkbox"), h.Class("input"), h.Name(strings.ToLower(f.Label)), h.Value(c.Value)),
 								g.Text(c.Label),
 							)
 						}),
@@ -202,44 +223,43 @@ func filters(noun string, total int, fs ...filter) g.Node {
 				)
 			}),
 		),
-		h.Span(h.Class("ml-auto text-sm whitespace-nowrap text-muted-foreground tabular-nums max-sm:ml-2"), g.Attr("data-count"), g.Text(count(total, noun))),
+		h.Span(h.Class("ml-auto text-sm whitespace-nowrap text-muted-foreground tabular-nums max-sm:ml-2"), h.Data("count", label), g.Text(label)),
 	)
 }
 
-func table(headers []string, children ...g.Node) g.Node {
+func table(headers []string, placeholder g.Node, body g.Group) g.Node {
+	if len(body) == 0 {
+		return placeholder
+	}
+
 	return h.Div(h.Class("table-container rounded-xl border-2 bg-card"),
 		h.Table(h.Class("table min-w-160 [&_td]:px-4 [&_td]:py-3 [&_td]:tabular-nums [&_th]:h-10 [&_th]:bg-muted/40 [&_th]:px-4 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted-foreground"),
 			h.THead(h.Tr(g.Map(headers, func(header string) g.Node {
-				if header == "" {
-					return h.Th(h.Class("w-px"))
-				}
-
 				return h.Th(g.Attr("data-sort"), h.Button(h.Type("button"), h.Class("inline-flex items-center gap-1 hover:text-foreground"), g.Text(header)))
 			}))),
-			h.TBody(g.Group(children)),
+			h.TBody(body),
 		),
 		h.P(h.Class("px-4 py-12 text-center text-sm text-muted-foreground"), g.Attr("data-no-matches"), g.Attr("hidden"), g.Text("Nothing matches your filters.")),
 	)
 }
 
-func dialog(trigger, variant, title string, submit action, alt *action, children ...g.Node) g.Node {
-	return g.Group{
-		command(submit.url, "show-modal", variant, trigger),
-		modal(submit.url, "any",
-			form(submit.method, submit.url, submit.toast,
-				h.Header(h.H2(g.Text(title))),
-				h.Section(h.Class("grid gap-4"), g.Group(children)),
-				h.P(h.Class("rounded-lg border-2 border-destructive/25 px-3 py-2 text-sm whitespace-pre-line wrap-break-word first-letter:uppercase empty:hidden"), h.Role("alert"), g.Attr("data-error")),
-				h.Footer(
-					command(submit.url, "close", "outline", "Cancel"),
-					h.Button(h.Class("btn order-1"), g.If(submit.variant != "", h.Data("variant", submit.variant)), g.Text(submit.label)),
-					g.Iff(alt != nil, func() g.Node {
-						return button(alt.variant, alt.label, h.FormMethod(alt.method), h.FormAction(alt.url), h.Data("toast", alt.toast), h.FormNoValidate())
-					}),
-				),
+func dialog(trigger, variant, title string, submit action, children ...g.Node) g.Node {
+	return g.Group{command(submit.url, "show-modal", variant, trigger), formModal(title, submit, nil, children...)}
+}
+
+func formModal(title string, submit action, extra g.Node, children ...g.Node) g.Node {
+	return modal(submit.url, "any",
+		form(submit.method, submit.url, submit.toast,
+			h.Header(h.H2(g.Text(title))),
+			h.Section(h.Class("grid gap-4"), g.Group(children)),
+			h.P(h.Class("rounded-lg border-2 border-destructive/25 px-3 py-2 text-sm whitespace-pre-line wrap-break-word first-letter:uppercase empty:hidden"), h.Role("alert"), g.Attr("data-error")),
+			h.Footer(
+				extra,
+				command(submit.url, "close", "outline", "Cancel"),
+				button(submit.variant, submit.label),
 			),
 		),
-	}
+	)
 }
 
 var noAutofill = g.Group{h.AutoComplete("off"), h.SpellCheck("false")}
@@ -260,9 +280,9 @@ func tokenField(label, autocomplete string) g.Node {
 	)
 }
 
-func daysField(value string) g.Node {
-	return field("Expires in days (0 = never)", "days",
-		h.Input(h.ID("days"), h.Class("input"), h.Type("number"), h.Name("days"), h.Value(value), h.Min("0"), h.Required()),
+func daysField(id, value string) g.Node {
+	return field("Expires in days (0 = never)", id,
+		h.Input(h.ID(id), h.Class("input"), h.Type("number"), h.Name("days"), h.Value(value), h.Min("0"), h.Required()),
 	)
 }
 
@@ -304,9 +324,7 @@ func copyField(value string) g.Node {
 }
 
 func logout() g.Node {
-	return h.Form(h.Method("post"), h.Action("/aio/logout"),
-		button("outline", "Log Out", h.Data("size", "sm")),
-	)
+	return form("post", "/aio/logout", "", button("outline", "Log Out", h.Data("size", "sm")))
 }
 
 func dot(s string) g.Node {
@@ -314,21 +332,44 @@ func dot(s string) g.Node {
 }
 
 func keyStatus(state string, expiry time.Time) g.Node {
-	d := expiryDate(expiry)
-	return h.Span(h.Class("inline-flex items-center gap-2"), g.If(d != "", h.Data("tooltip", d)), dot(state), g.Text(expires(state, expiry)))
+	label, verb := capitalize(state), "Expires "
+	if state == "valid" {
+		label = since(expiry)
+	}
+
+	if expiry.Before(time.Now()) {
+		verb = "Expired "
+	}
+
+	return h.Span(h.Class("inline-flex items-center gap-2"),
+		g.If(since(expiry) != "Never", h.Data("tooltip", verb+expiry.Format("Jan 2, 2006 15:04 MST"))),
+		dot(state), g.Text(label),
+	)
 }
 
 func statusDot(s string) g.Node {
 	return h.Span(h.Class("inline-flex items-center gap-2 capitalize"), dot(s), g.Text(s))
 }
 
-func userSelect(a auth.Account, users []backend.User) g.Node {
-	return field("User", "user", combobox("user", "user", "Search users", false, userChoices(a, users), []string{a.Id}))
+func userSelect(id, label, selected string, a auth.Account, users []backend.User) g.Node {
+	var choices []choice
+	placeholder := "Search users"
+	if selected == "" {
+		placeholder, choices = "None", []choice{{"", "None"}}
+	}
+
+	for _, u := range users {
+		if a.CanAccess(u.Id) && u.Account.Id != "" && u.User.Id != "" {
+			choices = append(choices, choice{u.Id, u.Name})
+		}
+	}
+
+	return field(label, id, combobox(id, id, placeholder, false, choices, []string{selected}))
 }
 
 func roleSelect(id string, selected auth.Role) g.Node {
 	return h.Select(h.ID(id), h.Name("role"), h.Class("select min-h-9 w-full min-w-0 flex-1"), h.Aria("label", "Role"),
-		g.Map([]auth.Role{auth.Admin, auth.Member, auth.Viewer}, func(r auth.Role) g.Node {
+		g.Map([]auth.Role{auth.Viewer, auth.Member, auth.Admin}, func(r auth.Role) g.Node {
 			return h.Option(h.Value(string(r)), g.If(r == selected, h.Selected()), g.Text(capitalize(string(r))))
 		}),
 	)
@@ -347,7 +388,6 @@ const update = () => {
 	}
 	b.querySelector('input[readonly]').value = cmd.join(' ');
 };
-b.addEventListener('input', update);
-b.addEventListener('change', update);
+b.oninput = b.onchange = update;
 update();
 `

@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,12 +18,12 @@ import (
 )
 
 func RunSetup(ctx context.Context, addr string, b *backend.Backend) error {
-	token := auth.NewToken()
 	bar := strings.Repeat("=", 72)
-	log.Printf("\n%s\n\n  Open /aio/setup and enter this setup token:\n\n  %s\n\n%s", bar, token, bar)
-
+	token := auth.NewToken()
 	var mu sync.Mutex
 	var used bool
+	log.Printf("\n%s\n\n  Open /aio/setup and enter this setup token:\n\n  %s\n\n%s", bar, token, bar)
+
 	setup := func(w http.ResponseWriter, r *http.Request) error {
 		if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(r.FormValue("token"))), []byte(token)) != 1 {
 			return auth.ErrToken
@@ -59,8 +58,11 @@ func RunSetup(ctx context.Context, addr string, b *backend.Backend) error {
 
 		id := ""
 		name := strings.TrimSpace(r.FormValue("name"))
-		if i := slices.IndexFunc(users, func(u backend.User) bool { return u.User.Id != "" && u.Name == name }); i >= 0 {
-			id = users[i].Id
+		for _, u := range users {
+			if u.Name == name {
+				id = u.Id
+				break
+			}
 		}
 
 		if id == "" {
@@ -72,11 +74,7 @@ func RunSetup(ctx context.Context, addr string, b *backend.Backend) error {
 			id = a.Id
 		}
 
-		if _, err := b.FixUser(ctx, id, name, auth.Admin); err != nil {
-			return err
-		}
-
-		if err := b.SetUserRole(ctx, id, auth.Admin); err != nil {
+		if _, _, err := b.RepairUser(ctx, id, name, auth.Admin); err != nil {
 			return err
 		}
 
@@ -162,8 +160,7 @@ func RunRecovery(ctx context.Context, addr string, st *store.Store, a *auth.Auth
 	}
 
 	r := newRouter()
-	r.Use(a.LoadAndSave)
-	r.Use(loadAccount(a))
+	r.Use(loadSession(a))
 
 	r.Route("/aio", func(r chi.Router) {
 		r.Get("/*", redirectTo("/aio/recovery"))

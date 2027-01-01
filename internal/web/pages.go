@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/ui"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	v2 "github.com/juanfont/headscale/gen/client/v2"
@@ -103,29 +102,17 @@ func (s *server) keysPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	keys, err := s.backend.FetchKeys(r.Context())
+	keys, apiKeys, err := s.backend.FetchKeys(r.Context())
 	if err != nil {
 		return err
 	}
-
-	rank := func(k v0.AuthKey) int {
-		if k.State == v0.AuthKeyStateValid {
-			return 0
-		}
-
-		return 1
-	}
-
-	slices.SortStableFunc(keys, func(a, b v0.AuthKey) int {
-		return rank(a) - rank(b)
-	})
 
 	tags, err := s.backend.FetchTags(r.Context())
 	if err != nil {
 		return err
 	}
 
-	return render(w, r, ui.Keys(keys, users, tags))
+	return render(w, r, ui.Keys(keys, apiKeys, users, tags))
 }
 
 func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
@@ -148,6 +135,15 @@ func (s *server) keyPage(w http.ResponseWriter, r *http.Request) error {
 	return render(w, r, ui.Key(k, nodes))
 }
 
+func (s *server) apiKeyPage(w http.ResponseWriter, r *http.Request) error {
+	k, err := s.backend.FetchAPIKey(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+
+	return render(w, r, ui.APIKey(k))
+}
+
 func (s *server) usersPage(w http.ResponseWriter, r *http.Request) error {
 	users, err := s.backend.FetchUsers(r.Context())
 	if err != nil {
@@ -163,65 +159,7 @@ func (s *server) userPage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	var apiKeys []v0.APIKey
-	if u.AtLeast(auth.Admin) && auth.CurrentAccount(r.Context()).AtLeast(auth.Admin) {
-		apiKeys, err = s.backend.FetchAPIKeys(r.Context())
-		if err != nil {
-			return err
-		}
-
-		apiKeys = slices.DeleteFunc(apiKeys, func(k v0.APIKey) bool { return k.Owner.GetOrEmpty().User.GetOrEmpty().Id != u.Id })
-	}
-
-	return render(w, r, ui.User(u.User, u.Account, apiKeys))
-}
-
-func (s *server) pendingPage(w http.ResponseWriter, r *http.Request) error {
-	users, err := s.backend.FetchUsers(r.Context())
-	if err != nil {
-		return err
-	}
-
-	apiKeys, err := s.backend.FetchAPIKeys(r.Context())
-	if err != nil {
-		return err
-	}
-
-	joinKeys, err := s.backend.FetchKeys(r.Context())
-	if err != nil {
-		return err
-	}
-
-	p := ui.PendingItems{Accounts: map[string]auth.Account{}}
-	for _, u := range users {
-		if u.User.Id == "" {
-			p.Orphans = append(p.Orphans, u.Account)
-			continue
-		}
-
-		if u.Email != "" || u.DisplayName != "" || u.ProfilePicUrl != "" || u.Provider != v0.UserProviderLocal {
-			p.Unsupported = append(p.Unsupported, u.User)
-		}
-
-		if u.Account.Id == "" {
-			p.Users = append(p.Users, u.User)
-			continue
-		}
-
-		p.Accounts[u.Id] = u.Account
-	}
-
-	p.APIKeys = slices.DeleteFunc(apiKeys, func(k v0.APIKey) bool {
-		return k.State != v0.APIKeyStateValid || p.Accounts[k.Owner.GetOrEmpty().User.GetOrEmpty().Id].AtLeast(auth.Admin)
-	})
-
-	p.JoinKeys = slices.DeleteFunc(joinKeys, func(k v0.AuthKey) bool {
-		id := k.Owner.GetOrEmpty().User.GetOrEmpty().Id
-		_, ok := p.Accounts[id]
-		return k.State != v0.AuthKeyStateValid || id == "" || ok
-	})
-
-	return render(w, r, ui.Pending(p))
+	return render(w, r, ui.User(u))
 }
 
 func (s *server) policyPage(w http.ResponseWriter, r *http.Request) error {

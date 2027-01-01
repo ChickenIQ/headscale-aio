@@ -17,9 +17,9 @@ import (
 	"github.com/realclientip/realclientip-go"
 )
 
-func loadAccount(a *auth.Auth) func(http.Handler) http.Handler {
+func loadSession(a *auth.Auth) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		return a.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ac, err := a.FromSession(r.Context())
 			if errors.Is(err, auth.ErrNotFound) {
 				next.ServeHTTP(w, r)
@@ -32,7 +32,7 @@ func loadAccount(a *auth.Auth) func(http.Handler) http.Handler {
 			}
 
 			next.ServeHTTP(w, r.WithContext(auth.WithAccount(r.Context(), ac)))
-		})
+		}))
 	}
 }
 

@@ -2,7 +2,6 @@ package backend
 
 import (
 	"context"
-	"net/http"
 	"slices"
 	"time"
 
@@ -10,42 +9,41 @@ import (
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 )
 
-func (b *Backend) CreateAPIKey(ctx context.Context, userID string, expiry *time.Time) (string, error) {
-	if !auth.CurrentAccount(ctx).AtLeast(auth.Admin) {
-		return "", auth.ErrDenied
+func (b *Backend) FetchKeys(ctx context.Context) ([]v0.AuthKey, []v0.APIKey, error) {
+	actor := auth.CurrentAccount(ctx)
+	if !actor.AtLeast(auth.Viewer) {
+		return nil, nil, auth.ErrDenied
 	}
 
-	target, err := b.auth.FindAccount(userID)
+	keys, err := b.v0.ListAuthKeysAll(ctx, nil)
 	if err != nil {
-		return "", err
+		return nil, nil, err
 	}
 
-	if !target.AtLeast(auth.Admin) {
-		return "", auth.ErrDenied
+	keys = slices.DeleteFunc(keys, func(k v0.AuthKey) bool { return k.Description == internalDescription })
+	if !actor.AtLeast(auth.Admin) {
+		return keys, nil, nil
 	}
 
-	key, err := value(b.v0.CreateAPIKeyWithResponse(ctx, v0.CreateAPIKeyBody{Expiry: expiry, UserId: &userID}))
-	if err != nil {
-		return "", err
-	}
-
-	return key.Key, nil
+	apiKeys, err := b.v0.ListAPIKeysAll(ctx, nil)
+	return keys, apiKeys, err
 }
 
-func (b *Backend) FetchAPIKeys(ctx context.Context) ([]v0.APIKey, error) {
-	if !auth.CurrentAccount(ctx).AtLeast(auth.Admin) {
+func (b *Backend) FetchKey(ctx context.Context, id string) (*v0.AuthKey, error) {
+	if !auth.CurrentAccount(ctx).AtLeast(auth.Viewer) {
 		return nil, auth.ErrDenied
 	}
 
-	return b.v0.ListAPIKeysAll(ctx, nil)
-}
-
-func (b *Backend) RevokeAPIKey(ctx context.Context, id string) error {
-	if !auth.CurrentAccount(ctx).AtLeast(auth.Admin) {
-		return auth.ErrDenied
+	k, err := value(b.v0.GetAuthKeyWithResponse(ctx, id))
+	if err != nil {
+		return nil, err
 	}
 
-	return empty(b.v0.DeleteAPIKeyWithResponse(ctx, id))
+	if k.Description == internalDescription {
+		return nil, auth.ErrNotFound
+	}
+
+	return k, nil
 }
 
 func (b *Backend) CreateKey(ctx context.Context, body v0.CreateAuthKeyBody) (string, error) {
@@ -84,36 +82,6 @@ func (b *Backend) CreateKey(ctx context.Context, body v0.CreateAuthKeyBody) (str
 	return b.createKey(ctx, body)
 }
 
-func (b *Backend) FetchKeys(ctx context.Context) ([]v0.AuthKey, error) {
-	if !auth.CurrentAccount(ctx).AtLeast(auth.Viewer) {
-		return nil, auth.ErrDenied
-	}
-
-	keys, err := b.v0.ListAuthKeysAll(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.DeleteFunc(keys, func(k v0.AuthKey) bool { return k.Description == internalDescription }), nil
-}
-
-func (b *Backend) FetchKey(ctx context.Context, id string) (*v0.AuthKey, error) {
-	if !auth.CurrentAccount(ctx).AtLeast(auth.Viewer) {
-		return nil, auth.ErrDenied
-	}
-
-	k, err := value(b.v0.GetAuthKeyWithResponse(ctx, id))
-	if err != nil {
-		return nil, err
-	}
-
-	if k.Description == internalDescription {
-		return nil, auth.ErrNotFound
-	}
-
-	return k, nil
-}
-
 func (b *Backend) RevokeKey(ctx context.Context, id string) error {
 	actor := auth.CurrentAccount(ctx)
 	if !actor.AtLeast(auth.Member) {
@@ -130,6 +98,40 @@ func (b *Backend) RevokeKey(ctx context.Context, id string) error {
 	}
 
 	return b.revokeKey(ctx, id)
+}
+
+func (b *Backend) CreateAPIKey(ctx context.Context, userID string, expiry *time.Time) (string, error) {
+	if !auth.CurrentAccount(ctx).AtLeast(auth.Admin) {
+		return "", auth.ErrDenied
+	}
+
+	body := v0.CreateAPIKeyBody{Expiry: expiry}
+	if userID != "" {
+		body.UserId = &userID
+	}
+
+	key, err := value(b.v0.CreateAPIKeyWithResponse(ctx, body))
+	if err != nil {
+		return "", err
+	}
+
+	return key.Key, nil
+}
+
+func (b *Backend) FetchAPIKey(ctx context.Context, id string) (*v0.APIKey, error) {
+	if !auth.CurrentAccount(ctx).AtLeast(auth.Admin) {
+		return nil, auth.ErrDenied
+	}
+
+	return value(b.v0.GetAPIKeyWithResponse(ctx, id))
+}
+
+func (b *Backend) RevokeAPIKey(ctx context.Context, id string) error {
+	if !auth.CurrentAccount(ctx).AtLeast(auth.Admin) {
+		return auth.ErrDenied
+	}
+
+	return empty(b.v0.DeleteAPIKeyWithResponse(ctx, id))
 }
 
 func (b *Backend) CreateSSHKey(ctx context.Context) (string, error) {
@@ -155,7 +157,7 @@ func (b *Backend) CreateSSHKey(ctx context.Context) (string, error) {
 			continue
 		}
 
-		if err := b.revokeKey(ctx, k.Id); err != nil && !hasStatus(err, http.StatusNotFound) {
+		if err := b.revokeKey(ctx, k.Id); err != nil && !hasCode(err, v0.ProblemCodeNotFound) {
 			return "", err
 		}
 	}
@@ -170,7 +172,7 @@ func (b *Backend) CreateSSHKey(ctx context.Context) (string, error) {
 			continue
 		}
 
-		if err := b.deleteNode(ctx, n.Id); err != nil && !hasStatus(err, http.StatusNotFound) {
+		if err := b.deleteNode(ctx, n.Id); err != nil && !hasCode(err, v0.ProblemCodeNotFound) {
 			return "", err
 		}
 	}

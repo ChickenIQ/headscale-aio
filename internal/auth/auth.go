@@ -36,6 +36,10 @@ func (s *Auth) Login(ctx context.Context, token string) error {
 		return err
 	}
 
+	if !a.AtLeast(Viewer) {
+		return ErrDenied
+	}
+
 	if err := s.RenewToken(ctx); err != nil {
 		return err
 	}

@@ -91,14 +91,15 @@ window.fetch = async (input, init = {}) => {
 	if (body?.get('name') === '') return stream('invalid', 422)
 	if (/^(config|recovery)/.test(path)) return stream('restarting')
 	if (path === 'keys') return stream('key')
+	if (path === 'api-keys') return stream('api-key')
 	if (path === 'setup') return stream('token', 200, base + 'nodes/')
-	if (/^users$|\/(token|api-keys)$/.test(path) || (path.startsWith('pending/') && body?.get('role'))) return stream('token')
+	if (/^users$|\/token$/.test(path) || (path.endsWith('/repair') && body?.get('role'))) return stream('token')
 	if (/^(login|ssh-check)/.test(path)) return redirect('nodes')
 	if (path === 'logout') return redirect('login')
 	if (path.startsWith('register/')) return redirect(post && !base.endsWith('-fresh/aio/') ? 'nodes/1' : 'nodes')
 
 	const here = location.pathname.slice(new URL(base).pathname.length).replace(/\/$/, '')
-	if (method === 'DELETE' && here === path) return redirect(path.replace(/\/[^/]*$/, ''))
+	if (method === 'DELETE' && here === path) return redirect(path.replace('api-', '').replace(/\/[^/]*$/, ''))
 	return redirect(here)
 }
 

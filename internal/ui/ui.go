@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/chickeniq/headscale-aio/internal/auth"
 	"github.com/chickeniq/headscale-aio/internal/backend"
 	"github.com/dustin/go-humanize"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
@@ -58,28 +57,17 @@ func highlightError(s string) g.Node {
 	return g.Raw(s)
 }
 
-func joinText(approval bool) string {
-	if approval {
-		return "It will join your tailnet once an admin approves it."
-	}
-
-	return "It will join your tailnet."
-}
-
 func status(n v0.Node) string {
-	if n.Expired {
+	switch {
+	case n.Expired:
 		return "expired"
-	}
-
-	if !n.Approved {
+	case !n.Approved:
 		return "pending"
-	}
-
-	if n.ConnectedToControl {
+	case n.ConnectedToControl:
 		return "online"
+	default:
+		return "offline"
 	}
-
-	return "offline"
 }
 
 func capitalize(s string) string {
@@ -90,14 +78,6 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-func expires(state string, expiry time.Time) string {
-	if state != "valid" {
-		return capitalize(state)
-	}
-
-	return since(expiry)
-}
-
 func get(t nullable.Nullable[time.Time]) time.Time {
 	v, _ := t.Get()
 	return v
@@ -105,19 +85,6 @@ func get(t nullable.Nullable[time.Time]) time.Time {
 
 func stamp(t time.Time) string {
 	return strconv.FormatInt(max(t.Unix(), 0), 10)
-}
-
-func expiryDate(t time.Time) string {
-	if since(t) == "Never" {
-		return ""
-	}
-
-	verb := "Expires "
-	if t.Before(time.Now()) {
-		verb = "Expired "
-	}
-
-	return verb + t.Format("Jan 2, 2006 15:04 MST")
 }
 
 func since(t time.Time) string {
@@ -144,31 +111,9 @@ func subnets(routes []string) []string {
 	return slices.DeleteFunc(slices.Clone(routes), func(r string) bool { return r == "0.0.0.0/0" || r == "::/0" })
 }
 
-var problems = map[string][2]string{
-	"node_name_invalid":   {"Invalid Name", "The name isn’t a valid DNS name, so the node can’t connect. Rename it."},
-	"node_expiry_invalid": {"Invalid Key Expiry", "The stored key expiry is out of range, so the node can’t connect. Turn key expiry off or expire the node."},
-}
-
-func problem(code string) [2]string {
-	if p, ok := problems[code]; ok {
-		return p
-	}
-
-	return [2]string{"Unknown Error", "headscale reports " + code + " for this node."}
-}
-
 type choice struct{ Value, Label string }
 
 type action struct{ label, variant, method, url, toast string }
-
-type PendingItems struct {
-	Users       []v0.User
-	Unsupported []v0.User
-	Orphans     []auth.Account
-	JoinKeys    []v0.AuthKey
-	APIKeys     []v0.APIKey
-	Accounts    map[string]auth.Account
-}
 
 var joinFlags = []choice{
 	{"--ssh", "Tailscale SSH"},
@@ -180,20 +125,26 @@ var joinFlags = []choice{
 }
 
 func tagChoices(tags []v0.Tag, current []string) []choice {
-	var choices []choice
+	names := slices.Clone(current)
 	for _, t := range tags {
-		if t.InPolicy || slices.Contains(current, t.Tag) {
-			choices = append(choices, choice{t.Tag, t.Tag})
+		if t.InPolicy {
+			names = append(names, t.Tag)
 		}
+	}
+
+	slices.Sort(names)
+
+	var choices []choice
+	for _, name := range slices.Compact(names) {
+		choices = append(choices, choice{name, name})
 	}
 
 	return choices
 }
 
 type filter struct {
-	Name, Label string
-	Choices     []choice
-	Search      bool
+	Label   string
+	Choices []choice
 }
 
 func choices(values ...string) []choice {
@@ -205,32 +156,28 @@ func choices(values ...string) []choice {
 	return c
 }
 
-func ownerFilter[T any](items []T, owner func(T) v0.UserOrTags) filter {
-	var owners, tags []choice
-	seen := map[string]bool{}
-	for _, it := range items {
-		o := owner(it).GetOrEmpty()
+func ownerFilter(owners []v0.UserOrTags) filter {
+	var users, tags []choice
+	for _, owner := range owners {
+		o := owner.GetOrEmpty()
+		if u, err := o.User.Get(); err == nil {
+			users = append(users, choice{u.Id, cmp.Or(u.Name, u.LoginName)})
+		}
+
 		for _, t := range o.Tags {
-			if !seen[t] {
-				seen[t] = true
-				tags = append(tags, choice{t, t})
-			}
+			tags = append(tags, choice{t, t})
 		}
-
-		u, err := o.User.Get()
-		if err != nil || seen[u.Id] {
-			continue
-		}
-
-		seen[u.Id] = true
-		owners = append(owners, choice{u.Id, cmp.Or(u.Name, u.LoginName)})
 	}
 
-	byLabel := func(a, b choice) int { return strings.Compare(a.Label, b.Label) }
-	slices.SortFunc(owners, byLabel)
-	slices.SortFunc(tags, byLabel)
+	unique := func(c []choice) []choice {
+		slices.SortFunc(c, func(a, b choice) int {
+			return cmp.Or(strings.Compare(a.Label, b.Label), strings.Compare(a.Value, b.Value))
+		})
 
-	return filter{"owner", "Owner", append(owners, tags...), true}
+		return slices.Compact(c)
+	}
+
+	return filter{"Owner", append(unique(users), unique(tags)...)}
 }
 
 func ownerKey(o v0.UserOrTags) string {
@@ -252,25 +199,32 @@ func ownerSort(o v0.UserOrTags) string {
 	return "1 " + strconv.Itoa(len(v.Tags)) + " " + strings.Join(v.Tags, " ")
 }
 
-func routeKinds(routes []string) string {
-	var kinds []string
-	if hasExit(routes) {
-		kinds = append(kinds, "exit")
-	}
-
-	if len(subnets(routes)) > 0 {
-		kinds = append(kinds, "subnets")
-	}
-
-	return strings.Join(kinds, " ")
+type option struct {
+	name string
+	on   bool
 }
 
-func usage(k v0.AuthKey) string {
-	if k.Reusable {
-		return "Reusable"
+func enabled(options ...option) []string {
+	var names []string
+	for _, o := range options {
+		if o.on {
+			names = append(names, o.name)
+		}
 	}
 
-	return "Single Use"
+	return names
+}
+
+func join(sep string, options ...option) string {
+	return strings.Join(enabled(options...), sep)
+}
+
+func keyType(k v0.AuthKey) choice {
+	if k.Reusable {
+		return choice{"reusable", "Reusable"}
+	}
+
+	return choice{"single-use", "Single Use"}
 }
 
 func count(n int, noun string) string {
@@ -290,17 +244,6 @@ func selfFirst(users []backend.User, id string) []backend.User {
 	return slices.Concat(users[i:i+1], users[:i], users[i+1:])
 }
 
-func userChoices(a auth.Account, users []backend.User) []choice {
-	var choices []choice
-	for _, u := range users {
-		if a.CanAccess(u.Id) {
-			choices = append(choices, choice{u.Id, u.Name})
-		}
-	}
-
-	return choices
-}
-
 func distro(n *v0.Node, d *v2.Device) string {
 	if d.Distro == nil || d.Distro.Name == "" {
 		return n.Os
@@ -311,19 +254,15 @@ func distro(n *v0.Node, d *v2.Device) string {
 
 func connectivity(d *v2.Device) string {
 	c, s := d.ClientConnectivity, d.ClientConnectivity.ClientSupports
-	features := []struct {
-		name string
-		ok   bool
-	}{{"Shields Up", d.BlocksIncomingConnections}, {"UDP", s.Udp}, {"IPv6", s.Ipv6}, {"UPnP", s.Upnp}, {"NAT-PMP", s.Pmp}, {"PCP", s.Pcp}, {"Hard NAT", c.MappingVariesByDestIP}}
-
-	var parts []string
-	for _, f := range features {
-		if f.ok {
-			parts = append(parts, f.name)
-		}
-	}
-
-	return cmp.Or(strings.Join(parts, ", "), "Relay only")
+	return cmp.Or(join(", ",
+		option{"Shields Up", d.BlocksIncomingConnections},
+		option{"UDP", s.Udp},
+		option{"IPv6", s.Ipv6},
+		option{"UPnP", s.Upnp},
+		option{"NAT-PMP", s.Pmp},
+		option{"PCP", s.Pcp},
+		option{"Hard NAT", c.MappingVariesByDestIP},
+	), "Relay only")
 }
 
 func joined(n *v0.Node) string {
@@ -341,22 +280,34 @@ func joined(n *v0.Node) string {
 	return method + " (" + by.LoginName + ")"
 }
 
-func unsupportedFields(u v0.User) string {
-	var fields []string
-	for _, f := range []struct{ value, name string }{{u.Email, "email"}, {u.DisplayName, "display name"}, {u.ProfilePicUrl, "profile picture"}} {
-		if f.value != "" {
-			fields = append(fields, f.name)
-		}
-	}
+func userName(u backend.User) string {
+	return cmp.Or(u.Name, u.LoginName, "User #"+u.Id)
+}
 
-	var text []string
-	if len(fields) > 0 {
-		text = append(text, "Unused fields: "+strings.Join(fields, ", ")+".")
-	}
+func userProblems(u backend.User) string {
+	fields := profileFields(u.User)
+	return join(" ",
+		option{"Missing in headscale.", u.User.Id == ""},
+		option{"Has no role.", u.Account.Id == ""},
+		option{"Has a leftover " + fields + ".", fields != ""},
+	)
+}
 
-	if u.Provider != v0.UserProviderLocal {
-		text = append(text, strings.ToUpper(string(u.Provider))+" user.")
-	}
+func userRepairs(u backend.User) []string {
+	fields := profileFields(u.User)
+	return enabled(
+		option{"Recreate them in headscale with the same role and token", u.User.Id == ""},
+		option{"Give them this role and a login token", u.Account.Id == ""},
+		option{"Remove their " + fields, fields != ""},
+		option{"Break policy rules that use their email or OIDC link", u.Email != "" || u.Provider == v0.UserProviderOidc},
+	)
+}
 
-	return strings.Join(text, " ")
+func profileFields(u v0.User) string {
+	return join(", ",
+		option{"email", u.Email != ""},
+		option{"display name", u.DisplayName != ""},
+		option{"profile picture", u.ProfilePicUrl != ""},
+		option{"OIDC link", u.Provider == v0.UserProviderOidc},
+	)
 }

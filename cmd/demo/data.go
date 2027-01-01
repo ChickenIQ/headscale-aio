@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
+	"github.com/chickeniq/headscale-aio/internal/backend"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	v2 "github.com/juanfont/headscale/gen/client/v2"
 	"github.com/oapi-codegen/nullable"
@@ -72,23 +73,19 @@ const (
 )
 
 type data struct {
-	users         []auth.Account
-	names         map[string]string
-	nodes         []v0.Node
-	devices       map[string]v2.Device
-	tags          []v0.Tag
-	keys          []v0.AuthKey
-	apiKeys       []v0.APIKey
-	unassigned    []v0.User
-	unsupported   []v0.User
-	orphaned      []auth.Account
-	joinKeys      []v0.AuthKey
-	memberAPIKeys []v0.APIKey
+	users   []auth.Account
+	names   map[string]string
+	nodes   []v0.Node
+	devices map[string]v2.Device
+	tags    []v0.Tag
+	keys    []v0.AuthKey
+	apiKeys []v0.APIKey
+	broken  []backend.User
 }
 
 func newData() data {
 	server, web, ci := tagged("tag:server"), tagged("tag:web"), tagged("tag:ci")
-	admin, jane, john, guest, deploy := owned("1", "admin"), owned("2", "jane"), owned("3", "john"), owned("4", "guest"), owned("5", "deploy")
+	admin, jane, john, guest := owned("1", "admin"), owned("2", "jane"), owned("3", "john"), owned("4", "guest")
 
 	d := data{
 		devices: map[string]v2.Device{},
@@ -122,20 +119,18 @@ func newData() data {
 			key(4, "e1d97a5c3b08", guest, v0.AuthKeyStateRevoked, "", 6*day),
 			key(5, "92ac4f17be6d", web, v0.AuthKeyStateExpired, "Old web servers", -3*day),
 		},
+
 		apiKeys: []v0.APIKey{
-			apiKey(1, "b7d04e9a62c1", deploy, v0.APIKeyStateValid, 60*day, 5*time.Minute),
-			apiKey(2, "03f8c5a17de4", deploy, v0.APIKeyStateExpired, -12*day, 13*day),
+			apiKey(1, "b7d04e9a62c1", nil, v0.APIKeyStateValid, 60*day, 5*time.Minute),
+			apiKey(2, "d19a6f3c80b5", admin, v0.APIKeyStateValid, 30*day, 2*day),
+			apiKey(3, "03f8c5a17de4", nil, v0.APIKeyStateExpired, -12*day, 13*day),
 		},
 
-		unassigned: []v0.User{{Id: "6", Name: "contractor", Provider: v0.UserProviderLocal, NodeCount: 1}},
-		unsupported: []v0.User{
-			{Id: "4", Name: "guest", Provider: v0.UserProviderLocal, Email: "guest@example.com"},
-			{Id: "7", Name: "intern", Provider: "oidc", DisplayName: "Intern"},
-			{Id: "9", Name: "partner", Provider: "oidc"},
+		broken: []backend.User{
+			{Id: "6", User: v0.User{Id: "6", Name: "contractor", Provider: v0.UserProviderLocal, Email: "contractor@example.com"}},
+			{Id: "7", User: v0.User{Id: "7", Name: "intern", Provider: "oidc", DisplayName: "Intern"}, Account: user("7", auth.Viewer, never)},
+			{Id: "8", Account: user("8", auth.Member, 12*day)},
 		},
-		orphaned:      []auth.Account{{Id: "8", Role: auth.Member}},
-		joinKeys:      []v0.AuthKey{key(6, "5ce21b90f7a3", owned("6", "contractor"), v0.AuthKeyStateValid, "", 2*day)},
-		memberAPIKeys: []v0.APIKey{apiKey(3, "d19a6f3c80b5", john, v0.APIKeyStateValid, 30*day, 2*day)},
 	}
 
 	d.keys[0].Reusable, d.keys[0].Preapproved = true, true
@@ -249,6 +244,7 @@ func apiKey(id int, prefix string, owner v0.UserOrTags, state v0.APIKeyState, ex
 		Prefix:   prefix,
 		Owner:    owner,
 		State:    state,
+		Created:  nullable.NewNullableWithValue(now.Add(-95 * day)),
 		Expiry:   nullable.NewNullableWithValue(now.Add(expiry)),
 		LastSeen: nullable.NewNullableWithValue(now.Add(-seen)),
 	}

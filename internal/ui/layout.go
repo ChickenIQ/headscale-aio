@@ -10,25 +10,25 @@ import (
 )
 
 func ErrorToast(msg string) Page {
-	return func(context.Context) g.Node {
-		return stream("append", g.Attr("target", "toaster"), h.Li(h.Class("toast"), h.Data("category", "error"), h.Role("alert"), h.Data("duration", "10000"),
-			h.Div(h.Class("toast-content"),
-				icon("", `<path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path>`),
-				h.Section(h.H2(h.Class("whitespace-pre-line first-letter:uppercase"), g.Text(msg))),
-				h.Footer(h.Button(h.Type("button"), h.Class("btn"), h.Data("variant", "ghost"), h.Data("size", "icon-sm"), h.Aria("label", "Close"),
-					icon("", `<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>`),
-				)),
-			),
-		))
+	return stream("append", g.Attr("target", "toaster"), h.Li(h.Class("toast"), h.Data("category", "error"), h.Role("alert"), h.Data("duration", "10000"),
+		h.Div(h.Class("toast-content"),
+			icon("", `<path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path>`),
+			h.Section(h.H2(h.Class("whitespace-pre-line first-letter:uppercase"), g.Text(msg))),
+			h.Footer(h.Button(h.Type("button"), h.Class("btn"), h.Data("variant", "ghost"), h.Data("size", "icon-sm"), h.Aria("label", "Close"),
+				icon("", `<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>`),
+			)),
+		),
+	))
+}
+
+func layout(title, section string, children ...g.Node) Page {
+	return func(ctx context.Context) g.Node {
+		return page(title, nav(ctx, section), children...)(ctx)
 	}
 }
 
-func layout(ctx context.Context, title, section string, children ...g.Node) g.Node {
-	return page(title, nav(ctx, section), children...)
-}
-
-func page(title string, header g.Node, children ...g.Node) g.Node {
-	return h.Doctype(h.HTML(h.Lang("en"), h.Class("dark"),
+func page(title string, header g.Node, children ...g.Node) Page {
+	return static(h.Doctype(h.HTML(h.Lang("en"), h.Class("dark"),
 		h.Head(
 			h.Meta(h.Charset("utf-8")),
 			h.Meta(h.Name("viewport"), h.Content("width=device-width, initial-scale=1, interactive-widget=resizes-content")),
@@ -68,7 +68,11 @@ func page(title string, header g.Node, children ...g.Node) g.Node {
 			h.Div(h.ID("backdrop")),
 			h.Ol(h.ID("toaster"), h.Class("toaster"), h.Aria("live", "polite")),
 		),
-	))
+	)))
+}
+
+func static(n g.Node) Page {
+	return func(context.Context) g.Node { return n }
 }
 
 func nav(ctx context.Context, section string) g.Node {
@@ -83,7 +87,7 @@ func nav(ctx context.Context, section string) g.Node {
 			h.A(h.Href("/aio/"), h.Class("shrink-0 font-semibold tracking-tight"), g.Text("headscale-aio")),
 			h.Div(h.Class("max-md:hidden"), tabs(a, section)),
 			h.Div(h.Class("ml-auto flex min-w-0 items-center gap-3"),
-				g.If(a.AtLeast(auth.Admin), h.A(h.Href("/aio/config"), h.Class("badge"), h.Data("variant", "warning"), h.Data("server-url", url), h.Data("tooltip", "Devices connect to "+url+", not this address."), h.Data("side", "bottom"), h.Data("align", "end"), g.Attr("hidden"), g.Text("URL Mismatch"))),
+				g.If(a.AtLeast(auth.Admin), h.A(h.Href("/aio/config"), h.Class("badge"), h.Data("variant", "warning"), h.Data("server-url", url), h.Data("tooltip", "Devices connect to "+url+", not this address."), h.Data("side", "bottom"), g.Attr("hidden"), g.Text("URL Mismatch"))),
 				logout(),
 			),
 		),
@@ -95,11 +99,10 @@ func tabs(a auth.Account, section string) g.Node {
 	admin := a.AtLeast(auth.Admin)
 	return h.Nav(h.Aria("label", "Main"), h.Class("tabs"), h.Data("variant", "line"),
 		navLink(section, "/aio/nodes", "Nodes"),
-		navLink(section, "/aio/keys", "Keys"),
 		navLink(section, "/aio/users", "Users"),
+		navLink(section, "/aio/keys", "Keys"),
 		g.If(admin, navLink(section, "/aio/policy", "Policy")),
 		g.If(admin, navLink(section, "/aio/config", "Config")),
-		g.If(admin, navLink(section, "/aio/pending", "Pending")),
 	)
 }
 
@@ -115,8 +118,8 @@ func scoped(js string) g.Node {
 	return h.Script(g.Raw("{\n" + js + "}"))
 }
 
-func stream(action string, target g.Node, children ...g.Node) g.Node {
-	return g.El("turbo-stream", g.Attr("action", action), target, h.Template(children...))
+func stream(action string, target g.Node, children ...g.Node) Page {
+	return static(g.El("turbo-stream", g.Attr("action", action), target, h.Template(children...)))
 }
 
 func stylesheet(href, integrity string) g.Node {
@@ -168,7 +171,6 @@ const style = `
 	--input: var(--border);
 	--radius: 0.375rem;
 	--radius-sm: 0.25rem;
-	--radius-md: var(--radius);
 	--radius-lg: var(--radius);
 	--radius-xl: var(--radius);
 	--radius-2xl: 0.75rem;
@@ -176,7 +178,7 @@ const style = `
 [data-tone=danger] { @apply border-destructive/25; }
 .card, .dialog > *, .combobox [data-popover] { --tw-ring-shadow: 0 0 0 2px var(--border); }
 .btn[data-variant=outline], .badge, .input, select.select, .combobox-chips, .toast { @apply border-2; }
-[data-tooltip]::before { @apply border-2 bg-popover font-sans font-normal text-foreground shadow-lg; }
+[data-tooltip]::before { @apply w-max max-w-[min(18rem,65vw)] py-2.5 [text-box:trim-both_cap_alphabetic] border-2 bg-popover font-sans font-normal text-start whitespace-normal wrap-break-word text-foreground shadow-lg; }
 .combobox:has([aria-selected=true]) input::placeholder { color: transparent; }
 .combobox [role=listbox] { max-height: 17rem; scrollbar-width: none; }
 .dialog > *, .combobox [data-popover] { @apply rounded-2xl; }
@@ -187,7 +189,8 @@ const style = `
 nav.tabs { @apply h-11 p-0 max-md:w-full max-md:gap-[clamp(0px,calc((100vw-320px)/5),1rem)] md:h-14; }
 nav.tabs > a { @apply h-full px-1 font-normal max-md:flex-1 max-md:border-0 md:px-3; }
 nav.tabs > a::after { @apply inset-x-1 bottom-0 rounded-full md:inset-x-3; }
-.badge { @apply h-auto rounded-md; }
+.badge { @apply h-auto overflow-visible rounded-md; }
+fieldset:disabled :is(label, .combobox) { @apply pointer-events-none opacity-50; }
 .btn[data-variant=destructive] { @apply bg-[#b4232a] text-white hover:bg-[#b4232a]/80; }
 .badge[data-variant=destructive] { @apply border-destructive/25 bg-transparent text-destructive; }
 .badge[data-variant=warning] { @apply border-warning/25 bg-transparent text-warning; }
@@ -206,20 +209,17 @@ select.select option:is(:hover, :focus-visible, :checked) { @apply bg-accent; }
 select.select option::checkmark { display: none; }
 .ace_editor.ace-basecoat {
 	background: var(--card);
-	color: var(--foreground);
 	line-height: 1.6;
 
 	& .ace_gutter { background: var(--card); color: var(--muted-foreground); }
 	& .ace_gutter-active-line { background: none; }
 	&.ace_focus .ace_gutter-selected { color: var(--foreground); }
 	& .ace_selection { background: color-mix(in oklab, var(--foreground) 15%, transparent); }
-	& .ace_cursor { color: var(--foreground); }
 	& .ace_hidden-cursors .ace_cursor { opacity: 0; }
 	& .ace_bracket { border: 1px solid var(--border); }
 	& .ace_fold { background: var(--accent); border: none; border-radius: 4px; color: var(--muted-foreground); height: auto; margin: 0; vertical-align: baseline; line-height: inherit; pointer-events: none; }
 	& .ace_indent-guide { background: none; box-shadow: inset -1px 0 var(--border); }
 	& .ace_comment { color: #6f6f6f; font-style: italic; }
-	& :is(.ace_paren, .ace_punctuation) { color: var(--foreground); }
 	& :is(.ace_variable, .ace_meta.ace_tag) { color: var(--info); }
 	& .ace_string { color: var(--success); }
 	& .ace_constant { color: #78a9ff; }
@@ -265,14 +265,10 @@ select.select option::checkmark { display: none; }
 	@media (max-height: 40rem), (max-width: 639px) and (max-height: 48rem) {
 		.dialog > * > section { @apply -m-1 overflow-y-auto p-1 outline-none; }
 	}
-	form[aria-busy=true] button:not([type=button], [form]) { @apply pointer-events-none; }
-	form[aria-busy=true] button:not([type=button], [form])::before {
-		content: "";
-		@apply size-0 shrink-0 rounded-full border-0 border-current border-r-transparent -me-2 opacity-0;
-		animation: appear 0s 200ms forwards;
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		form[aria-busy=true] button:not([type=button], [form])::before { animation: spin 0.6s linear infinite, appear 0s 200ms forwards; }
+	form[aria-busy=true] button:not([type=button], [form]) {
+		@apply pointer-events-none;
+		&::before { content: ""; @apply size-0 shrink-0 rounded-full border-0 border-current border-r-transparent -me-2 opacity-0; animation: appear 0s 200ms forwards, spin 0.6s linear infinite; }
+		@media (prefers-reduced-motion) { &::before { animation-name: appear; } }
 	}
 	@keyframes spin { to { rotate: 360deg; } }
 	@keyframes appear { to { width: 0.875rem; height: 0.875rem; border-width: 2px; margin-inline-end: 0; opacity: 1; } }
@@ -289,11 +285,13 @@ document.addEventListener('keydown', e => {
 })
 let notice
 document.addEventListener('turbo:submit-end', e => {
+	submitting--
+	syncBackdrop()
 	if (!e.detail.success) return
 	forget()
 	if (e.detail.fetchResponse.location.pathname === '/aio/login') return
 	e.target.closest('dialog')?.close()
-	notice = e.detail.formSubmission.submitter?.dataset.toast ?? e.target.dataset.toast
+	notice = e.target.dataset.toast
 })
 document.addEventListener('turbo:before-stream-render', e => {
 	const error = document.querySelector('dialog[open] [data-error]')
@@ -313,7 +311,6 @@ const syncBackdrop = () => {
 }
 document.addEventListener('toggle', syncBackdrop, true)
 document.addEventListener('turbo:submit-start', () => submitting++)
-document.addEventListener('turbo:submit-end', () => { submitting--; syncBackdrop() })
 document.addEventListener('click', e => {
 	const done = e.target.closest('[data-done]')
 	if (!done || !window.Turbo) return
@@ -369,13 +366,13 @@ document.addEventListener('turbo:load', () => {
 	if (notice) document.getElementById('toaster').toast({ category: 'success', title: notice })
 	notice = ''
 	document.querySelectorAll('[data-server-url]').forEach(b => b.hidden = URL.parse(b.dataset.serverUrl)?.origin === location.origin)
-	if (location.pathname === filtered.path && !location.search) history.replaceState(history.state, '', filtered.search)
+	if (location.pathname === filtered.path && !location.search) history.replaceState(history.state, '', location.pathname + filtered.search)
 	const params = new URLSearchParams(location.search)
 	document.querySelectorAll('[data-filters]').forEach(bar => {
 		bar.querySelector('[type=search]').value = params.get('q') ?? ''
-		bar.querySelectorAll('[type=checkbox]').forEach(c => c.checked = params.getAll(c.name).includes(c.value))
+		bar.querySelectorAll('[type=checkbox]').forEach(c => c.checked = !!params.get(c.name)?.split(',').includes(c.value))
+		bar.dispatchEvent(new Event('input', { bubbles: true }))
 	})
-	document.querySelectorAll('[data-filters] [type=search]').forEach(s => s.dispatchEvent(new Event('input', { bubbles: true })))
 	if (sorted.path !== location.pathname) sorted = {}
 	const th = document.querySelectorAll('thead th')[sorted.column]
 	if (th) sortTable(th, sorted.dir)
@@ -395,16 +392,15 @@ document.addEventListener('input', e => {
 	bar.querySelectorAll(':checked').forEach(c => (picked[c.name] ??= []).push(c.value))
 	bar.querySelectorAll('details').forEach(d => d.querySelector('[data-n]').textContent = d.querySelectorAll(':checked').length || '')
 	const rows = [...bar.nextElementSibling.querySelectorAll('tbody tr')]
-	const text = tr => [...tr.querySelectorAll('dialog')].reduce((t, d) => t.replace(d.textContent, ''), tr.textContent).toLowerCase()
-	const match = tr => text(tr).includes(q) && Object.entries(picked).every(([k, vs]) => vs.some(v => tr.dataset[k]?.split(' ').includes(v)))
+	const match = tr => tr.textContent.toLowerCase().includes(q) && Object.entries(picked).every(([k, vs]) => tr.dataset[k]?.split(' ').some(v => vs.includes(v)))
 	rows.forEach(tr => tr.hidden = !match(tr))
 	const shown = rows.filter(tr => !tr.hidden).length
 	bar.nextElementSibling.querySelector('[data-no-matches]')?.toggleAttribute('hidden', shown || !rows.length)
-	const total = rows.length + ' ' + bar.dataset.noun + (rows.length === 1 ? '' : 's')
-	bar.querySelector('[data-count]').textContent = shown < rows.length ? shown + ' of ' + total : total
-	const url = new URLSearchParams([...bar.querySelectorAll(':checked')].map(c => [c.name, c.value]))
-	if (search.value) url.set('q', search.value)
-	history.replaceState(history.state, '', url.size ? '?' + url : location.pathname)
+	const total = bar.querySelector('[data-count]')
+	total.textContent = (shown < rows.length ? shown + ' of ' : '') + total.dataset.count
+	const params = new URLSearchParams(picked)
+	if (search.value) params.set('q', search.value)
+	history.replaceState(history.state, '', location.pathname + (params.size ? '?' + params.toString().replaceAll('%2C', ',') : ''))
 	filtered = { path: location.pathname, search: location.search }
 })
 document.addEventListener('input', e => {

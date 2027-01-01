@@ -159,6 +159,28 @@ func (s *server) revokeKey(w http.ResponseWriter, r *http.Request) error {
 	return done(w, r)
 }
 
+func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
+	expiry, err := formExpiry(r)
+	if err != nil {
+		return err
+	}
+
+	key, err := s.backend.CreateAPIKey(r.Context(), r.FormValue("owner"), expiry)
+	if err != nil {
+		return err
+	}
+
+	return render(w, r, ui.Secret(key))
+}
+
+func (s *server) revokeAPIKey(w http.ResponseWriter, r *http.Request) error {
+	if err := s.backend.RevokeAPIKey(r.Context(), r.PathValue("id")); err != nil {
+		return err
+	}
+
+	return redirect(w, r, "/aio/keys")
+}
+
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) error {
 	role, err := auth.ParseRole(r.FormValue("role"))
 	if err != nil {
@@ -202,6 +224,24 @@ func (s *server) setUserRole(w http.ResponseWriter, r *http.Request) error {
 	return done(w, r)
 }
 
+func (s *server) repairUser(w http.ResponseWriter, r *http.Request) error {
+	role, err := auth.ParseRole(r.FormValue("role"))
+	if r.Form.Has("role") && err != nil {
+		return err
+	}
+
+	id, token, err := s.backend.RepairUser(r.Context(), r.PathValue("id"), strings.TrimSpace(r.FormValue("name")), role)
+	if err != nil {
+		return err
+	}
+
+	if token != "" {
+		return render(w, r, ui.Secret(token))
+	}
+
+	return redirect(w, r, "/aio/users/"+id)
+}
+
 func (s *server) renameUser(w http.ResponseWriter, r *http.Request) error {
 	if err := s.backend.RenameUser(r.Context(), r.PathValue("id"), strings.TrimSpace(r.FormValue("name"))); err != nil {
 		return err
@@ -216,46 +256,6 @@ func (s *server) deleteUser(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return done(w, r)
-}
-
-func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
-	expiry, err := formExpiry(r)
-	if err != nil {
-		return err
-	}
-
-	key, err := s.backend.CreateAPIKey(r.Context(), r.PathValue("id"), expiry)
-	if err != nil {
-		return err
-	}
-
-	return render(w, r, ui.Secret(key))
-}
-
-func (s *server) revokeAPIKey(w http.ResponseWriter, r *http.Request) error {
-	if err := s.backend.RevokeAPIKey(r.Context(), r.PathValue("id")); err != nil {
-		return err
-	}
-
-	return done(w, r)
-}
-
-func (s *server) fixUser(w http.ResponseWriter, r *http.Request) error {
-	role, err := auth.ParseRole(r.FormValue("role"))
-	if r.Form.Has("role") && err != nil {
-		return err
-	}
-
-	token, err := s.backend.FixUser(r.Context(), r.PathValue("id"), strings.TrimSpace(r.FormValue("name")), role)
-	if err != nil {
-		return err
-	}
-
-	if token == "" {
-		return done(w, r)
-	}
-
-	return render(w, r, ui.Secret(token))
 }
 
 func (s *server) savePolicy(w http.ResponseWriter, r *http.Request) error {

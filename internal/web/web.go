@@ -18,13 +18,12 @@ func Run(ctx context.Context, addr string, b *backend.Backend) error {
 	s := &server{backend: b}
 
 	r := newRouter()
-	r.Use(b.Auth().LoadAndSave)
+	r.Use(loadSession(b.Auth()))
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			next.ServeHTTP(w, r.WithContext(ui.WithConfig(r.Context(), b.RunningConfig())))
 		})
 	})
-	r.Use(loadAccount(b.Auth()))
 
 	r.Route("/aio", func(r chi.Router) {
 		r.Get("/*", redirectTo("/aio/nodes"))
@@ -84,19 +83,18 @@ func Run(ctx context.Context, addr string, b *backend.Backend) error {
 
 				r.Route("/{id}", func(r chi.Router) {
 					r.Get("/", handle(s.userPage))
+					r.Post("/repair", handle(s.repairUser))
 					r.Post("/token", handle(s.resetToken))
 					r.Put("/role", handle(s.setUserRole))
 					r.Put("/name", handle(s.renameUser))
 					r.Delete("/", handle(s.deleteUser))
-					r.Post("/api-keys", handle(s.createAPIKey))
 				})
 			})
 
-			r.Delete("/api-keys/{id}", handle(s.revokeAPIKey))
-
-			r.Route("/pending", func(r chi.Router) {
-				r.Get("/", handle(s.pendingPage))
-				r.Post("/users/{id}", handle(s.fixUser))
+			r.Route("/api-keys", func(r chi.Router) {
+				r.Post("/", handle(s.createAPIKey))
+				r.Get("/{id}", handle(s.apiKeyPage))
+				r.Delete("/{id}", handle(s.revokeAPIKey))
 			})
 
 			r.Get("/policy", handle(s.policyPage))

@@ -1,12 +1,16 @@
 package backend
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"net/http"
+	"slices"
+	"strconv"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/juanfont/headscale/hscontrol/types"
+	"gorm.io/gorm"
 )
 
 func (b *Backend) FetchUsers(ctx context.Context) ([]User, error) {
@@ -45,21 +49,17 @@ func (b *Backend) FetchUsers(ctx context.Context) ([]User, error) {
 }
 
 func (b *Backend) FetchUser(ctx context.Context, id string) (User, error) {
-	if !auth.CurrentAccount(ctx).AtLeast(auth.Viewer) {
-		return User{}, auth.ErrDenied
-	}
-
-	a, err := b.auth.FindAccount(id)
+	users, err := b.FetchUsers(ctx)
 	if err != nil {
 		return User{}, err
 	}
 
-	u, err := value(b.v0.GetUserWithResponse(ctx, id))
-	if err != nil {
-		return User{}, err
+	i := slices.IndexFunc(users, func(u User) bool { return u.Id == id })
+	if i < 0 {
+		return User{}, auth.ErrNotFound
 	}
 
-	return User{Id: id, User: *u, Account: a}, nil
+	return users[i], nil
 }
 
 func (b *Backend) CreateUser(ctx context.Context, name string, role auth.Role) (auth.Account, string, error) {
@@ -81,7 +81,7 @@ func (b *Backend) RenameUser(ctx context.Context, id, name string) error {
 	}
 
 	err := check(b.v0.UpdateUserWithResponse(ctx, id, v0.UpdateUserBody{Name: &name}))
-	if hasStatus(err, http.StatusConflict) {
+	if hasCode(err, v0.ProblemCodeNameTaken) {
 		return ErrNameTaken
 	}
 
@@ -119,53 +119,64 @@ func (b *Backend) DeleteUser(ctx context.Context, id string) error {
 	}
 
 	err = b.deleteHsUser(ctx, id)
-	if hasStatus(err, http.StatusNotFound) && target.Id != "" {
+	if hasCode(err, v0.ProblemCodeNotFound) && target.Id != "" {
 		return nil
 	}
 
 	return err
 }
 
-func (b *Backend) FixUser(ctx context.Context, id, name string, role auth.Role) (string, error) {
+func (b *Backend) RepairUser(ctx context.Context, id, name string, role auth.Role) (userID, token string, err error) {
 	if !auth.CurrentAccount(ctx).AtLeast(auth.Admin) {
-		return "", auth.ErrDenied
+		return "", "", auth.ErrDenied
 	}
 
-	target, err := b.auth.FindAccount(id)
-	if err != nil && !errors.Is(err, auth.ErrNotFound) {
-		return "", err
+	u, err := b.FetchUser(ctx, id)
+	if err != nil {
+		return "", "", err
 	}
 
-	hu, err := value(b.v0.GetUserWithResponse(ctx, id))
-	if hasStatus(err, http.StatusNotFound) && target.Id != "" {
+	if u.User.Id == "" {
 		hu, err := b.createHsUser(ctx, name)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 
 		if err := b.auth.MoveAccount(id, hu.Id); err != nil {
-			return "", errors.Join(err, b.deleteHsUser(ctx, hu.Id))
+			return "", "", errors.Join(err, b.deleteHsUser(ctx, hu.Id))
 		}
 
-		return "", nil
+		return hu.Id, "", nil
+	}
+
+	uid, err := strconv.ParseUint(id, 10, 64)
+	if err != nil {
+		return "", "", err
+	}
+
+	_, c, err := b.hs.GetState().UpdateUser(types.UserID(uid), func(hu *types.User) error {
+		*hu = types.User{Model: hu.Model, Name: cmp.Or(hu.Name, "user-"+id)}
+		return nil
+	})
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return "", "", ErrNameTaken
 	}
 
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
-	if hu.Email != "" || hu.DisplayName != "" || hu.ProfilePicUrl != "" {
-		if err := check(b.v0.UpdateUserWithResponse(ctx, id, v0.UpdateUserBody{DisplayName: new(""), Email: new(""), ProfilePicUrl: new("")})); err != nil {
-			return "", err
-		}
+	b.hs.Change(c)
+	if role == "" || role == u.Role {
+		return id, "", nil
 	}
 
-	if target.Id != "" || role == "" {
-		return "", nil
+	if u.Account.Id != "" {
+		return id, "", b.auth.SetAccountRole(id, role)
 	}
 
-	_, token, err := b.auth.CreateAccount(hu.Id, role)
-	return token, err
+	_, token, err = b.auth.CreateAccount(id, role)
+	return id, token, err
 }
 
 func (b *Backend) deleteHsUser(ctx context.Context, id string) error {
@@ -174,7 +185,7 @@ func (b *Backend) deleteHsUser(ctx context.Context, id string) error {
 
 func (b *Backend) createHsUser(ctx context.Context, name string) (*v0.User, error) {
 	hu, err := value(b.v0.CreateUserWithResponse(ctx, v0.CreateUserBody{Name: name}))
-	if hasStatus(err, http.StatusConflict) {
+	if hasCode(err, v0.ProblemCodeNameTaken) {
 		return nil, ErrNameTaken
 	}
 
