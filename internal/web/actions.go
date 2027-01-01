@@ -100,12 +100,12 @@ func (s *server) setNodeApproval(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *server) registerNode(w http.ResponseWriter, r *http.Request) error {
-	n, err := s.backend.RegisterNode(r.Context(), r.PathValue("id"), formUserID(r))
+	id, err := s.backend.RegisterNode(r.Context(), r.PathValue("id"), formUserID(r))
 	if err != nil {
 		return err
 	}
 
-	return redirect(w, r, "/aio/nodes/"+n.Id)
+	return redirect(w, r, "/aio/nodes/"+id)
 }
 
 func (s *server) rejectRequest(w http.ResponseWriter, r *http.Request) error {

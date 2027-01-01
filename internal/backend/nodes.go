@@ -3,13 +3,14 @@ package backend
 import (
 	"cmp"
 	"context"
-	"errors"
-	"slices"
+	"strconv"
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
 	v0 "github.com/juanfont/headscale/gen/client/headscale/v0"
 	v2 "github.com/juanfont/headscale/gen/client/v2"
+	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/juanfont/headscale/hscontrol/util"
 	"github.com/oapi-codegen/nullable"
 )
 
@@ -34,7 +35,7 @@ func (b *Backend) SetNodeApproval(ctx context.Context, id string, approved bool)
 		return auth.ErrDenied
 	}
 
-	return b.setNodeApproval(ctx, id, approved)
+	return check(b.v0.SetNodeApprovalWithResponse(ctx, id, nil, v0.SetNodeApprovalBody{Approved: approved}))
 }
 
 func (b *Backend) ApproveSSHCheck(ctx context.Context, authID, token string) error {
@@ -158,49 +159,32 @@ func (b *Backend) FetchAuthRequest(ctx context.Context, id string, kind v0.AuthR
 	return req, nil
 }
 
-func (b *Backend) RegisterNode(ctx context.Context, authID, userID string) (*v0.Node, error) {
+func (b *Backend) RegisterNode(ctx context.Context, authID, userID string) (string, error) {
 	if _, err := b.FetchAuthRequest(ctx, authID, v0.AuthRequestKindRegistration); err != nil {
-		return nil, err
+		return "", err
 	}
 
-	actor := auth.CurrentAccount(ctx)
-	if !actor.AtLeast(auth.Member) || !actor.CanAccess(userID) {
-		return nil, auth.ErrDenied
+	if !auth.CurrentAccount(ctx).CanAccess(userID) {
+		return "", auth.ErrDenied
 	}
 
 	if _, err := b.auth.FindAccount(userID); err != nil {
-		return nil, err
+		return "", err
 	}
 
-	nodes, err := b.fetchNodes(ctx)
+	uid, err := strconv.ParseUint(userID, 10, 64)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 
-	n, err := value(b.v0.RegisterAuthRequestWithResponse(ctx, authID, v0.RegisterAuthRequestBody{UserId: userID}))
+	// Hack, see https://github.com/juanfont/headscale/issues/3953
+	n, c, err := b.hs.GetState().HandleNodeFromAuthPath(types.AuthID(authID), types.UserID(uid), nil, util.RegisterMethodOIDC)
+	b.hs.Change(c)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 
-	known := slices.ContainsFunc(nodes, func(m v0.Node) bool {
-		return m.MachineKey == n.MachineKey && m.Approved && m.Owner.GetOrEmpty().User.GetOrEmpty().Id == userID
-	})
-
-	// Until hs adds a better way
-	// https://github.com/juanfont/headscale/issues/3953
-	if !b.config.Node.DeviceApproval || known {
-		return n, nil
-	}
-
-	if err := b.setNodeApproval(ctx, n.Id, false); err != nil {
-		return nil, errors.Join(err, b.deleteNode(ctx, n.Id))
-	}
-
-	return n, nil
-}
-
-func (b *Backend) setNodeApproval(ctx context.Context, id string, approved bool) error {
-	return check(b.v0.SetNodeApprovalWithResponse(ctx, id, nil, v0.SetNodeApprovalBody{Approved: approved}))
+	return n.ID().String(), nil
 }
 
 func (b *Backend) updateNode(ctx context.Context, id string, body v0.UpdateNodeBody) error {

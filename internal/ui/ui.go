@@ -269,7 +269,7 @@ func joined(n *v0.Node) string {
 	method := map[v0.NodeRegisterMethod]string{
 		v0.NodeRegisterMethodAuthKey: "Auth key",
 		v0.NodeRegisterMethodCli:     "Login link",
-		v0.NodeRegisterMethodOidc:    "OIDC",
+		v0.NodeRegisterMethodOidc:    "Login link",
 	}[n.RegisterMethod]
 
 	by, err := n.CreatedBy.Get()
