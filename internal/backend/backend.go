@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"time"
 
 	"github.com/chickeniq/headscale-aio/internal/auth"
@@ -22,6 +23,7 @@ func New(ctx context.Context, st *store.Store, a *auth.Auth) (*Backend, error) {
 		return nil, err
 	}
 
+	hscontrol.UseLogConfig(b.config, os.Stderr)
 	if b.hs, err = hscontrol.NewHeadscale(ctx, b.config); err != nil {
 		return nil, err
 	}
